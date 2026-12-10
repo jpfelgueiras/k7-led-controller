@@ -432,7 +432,7 @@ The runtime contract is defined in
     K7_PORT=8266                    # 1..65535
     K7_BIND_IP=                     # optional source IP
     K7_CONNECT_TIMEOUT=500ms        # >0 and <=1m
-    K7_RESPONSE_TIMEOUT=500ms       # >0 and <=1m
+    K7_RESPONSE_TIMEOUT=5s          # full lamp state response; >0 and <=1m
     HTTP_HOST=<required LAN IP>     # specific unicast IP
     HTTP_PORT=8080                  # 1..65535
     DATA_DIR=/data                  # absolute writable path
@@ -913,7 +913,7 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Phase 0.6 complete - Runtime Contract Resolution.
+Current phase: Stage 1/2 integration assessment and contract review; no workstream has been merged.
 
 Phase 0 repository analysis is complete and approved. The selected
 architecture is a separate Go Linux controller that builds on the PC
@@ -925,18 +925,27 @@ Phase 0.5 strategy and workstream prompts are approved. Phase 0.6 adds the
 shared runtime environment parser, data-directory validation, process and
 health response contracts, executable/build paths and task requirements.
 The `feature/docker-controller` branch contains shared contracts and config
-scaffolding only. Transport, automation, API and test-harness implementation
-commits exist in their isolated worktrees but are not integrated here;
-packaging can resume after syncing the resolved runtime contract. The
-executable, integrated runtime lifecycle and Docker image are not yet
-implemented.
-Active worktrees from baseline `3ea41f0` must synchronize the runtime-contract
-commit after preserving their owned-path changes: branches still at baseline
-can fast-forward; branches with task commits should cherry-pick that coordinator
-commit. Workstreams 01–05
-retain the exclusive ownership boundaries in
+scaffolding only. Transport, automation, API, packaging and test-harness
+implementation commits remain isolated in their worktrees. Stage 1 found
+remediation blockers in transport race/cancellation, API health/status routes,
+packaging assets, and cross-component test coverage; automation needs timed-mode
+validation and Lunar behavior tests. The executable, assembled lifecycle and
+Docker image are not yet implemented. Stage 1/2 findings and the approved
+merge/remediation sequence are in `docs/docker-controller/integration/`.
+Do not merge a workstream until its branch has synchronized the common baseline
+and passed its documented remediation gates.
+
+The original runtime contract is committed as `0f39ab1`. The user approved
+the 5s `K7_RESPONSE_TIMEOUT`, additive `contracts.HealthProvider`, bounded
+count-driven read parsing with explicit rejection of fewer than 24 rows, and
+the separate `RuntimeState.LunarActive` state with source-derived precedence.
+These coordinator changes are being committed as the common remediation
+baseline. Each existing implementation branch must preserve its commits and
+cherry-pick that new baseline before remediation. The implementation branches
+remain unmerged. Workstreams 01–05 retain exclusive ownership boundaries in
 `docs/docker-controller/parallel-development.md`; workstream 06 remains
-sequential integration work.
+sequential integration work. The exact Lunar behavior and unresolved races are
+recorded in `docs/docker-controller/decisions/lunar-precedence.md`.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed
