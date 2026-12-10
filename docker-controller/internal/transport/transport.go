@@ -37,7 +37,7 @@ func (c Config) normalized() (Config, error) {
 		return c, fmt.Errorf("lamp port must be between 1 and 65535")
 	}
 	if c.ConnectTimeout == 0 {
-		c.ConnectTimeout = 2 * time.Second
+		c.ConnectTimeout = 500 * time.Millisecond
 	}
 	if c.ReadTimeout == 0 {
 		c.ReadTimeout = 5 * time.Second
@@ -72,10 +72,11 @@ func (c Config) normalized() (Config, error) {
 // Transport owns all socket operations and serializes complete command
 // exchanges so responses can never be consumed by a competing caller.
 type Transport struct {
-	config Config
-	mu     sync.Mutex
-	status contracts.TransportStatus
-	now    func() time.Time
+	config   Config
+	owner    chan struct{}
+	statusMu sync.RWMutex
+	status   contracts.TransportStatus
+	now      func() time.Time
 }
 
 func New(config Config) (*Transport, error) {
@@ -83,17 +84,32 @@ func New(config Config) (*Transport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Transport{config: normalized, now: time.Now, status: contracts.TransportStatus{Connection: contracts.ConnectionUnknown}}, nil
+	return &Transport{
+		config: normalized,
+		owner:  make(chan struct{}, 1),
+		now:    time.Now,
+		status: contracts.TransportStatus{Connection: contracts.ConnectionUnknown},
+	}, nil
 }
 
 func (t *Transport) Status() contracts.TransportStatus {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.status
+	t.statusMu.RLock()
+	defer t.statusMu.RUnlock()
+	snapshot := t.status
+	if t.status.LastExchangeAt != nil {
+		at := *t.status.LastExchangeAt
+		snapshot.LastExchangeAt = &at
+	}
+	if t.status.LastAttemptAt != nil {
+		at := *t.status.LastAttemptAt
+		snapshot.LastAttemptAt = &at
+	}
+	return snapshot
 }
 
 func (t *Transport) ReadState(ctx context.Context) (domain.LampSnapshot, error) {
-	var result domain.LampSnapshot
+	var state domain.LampSnapshot
+	var parseErr error
 	err := t.execute(ctx, cmdAllRead, true, func(ctx context.Context) error {
 		conn, err := t.connect(ctx)
 		if err != nil {
@@ -112,10 +128,24 @@ func (t *Transport) ReadState(ctx context.Context) (domain.LampSnapshot, error) 
 		if err != nil {
 			return fmt.Errorf("read model echo/state response: %w", err)
 		}
-		result, err = decodeState(frame, t.now())
-		return err
+		// Decode while this command owns the transport so status for a later
+		// command cannot be overwritten by this response's parse result.
+		state, parseErr = decodeState(frame, t.now())
+		if parseErr != nil {
+			parseErr = commandError(cmdAllRead, parseErr)
+			t.statusMu.Lock()
+			t.status.LastError = parseErr.Error()
+			t.statusMu.Unlock()
+		}
+		return nil
 	})
-	return result, err
+	if err != nil {
+		return domain.LampSnapshot{}, err
+	}
+	// A complete TCP response records a connected transport even when the
+	// payload is malformed or incomplete. Parse errors do not imply an
+	// acknowledgement and do not trigger transport retries.
+	return state, parseErr
 }
 
 func (t *Transport) SetManual(ctx context.Context, values domain.Channels) error {
@@ -189,12 +219,20 @@ func (t *Transport) send(ctx context.Context, cmd command, data []byte, drain, r
 }
 
 func interruptOnCancel(ctx context.Context, conn net.Conn) func() bool {
-	return context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
+	return context.AfterFunc(ctx, func() { _ = conn.Close() })
 }
 
 func (t *Transport) execute(ctx context.Context, cmd command, retry bool, operation func(context.Context) error) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	select {
+	case t.owner <- struct{}{}:
+	case <-ctx.Done():
+		return commandError(cmd, ctx.Err())
+	}
+	defer func() { <-t.owner }()
+	if err := ctx.Err(); err != nil {
+		return commandError(cmd, err)
+	}
+
 	attempts := 1
 	if retry {
 		attempts = t.config.RetryAttempts
@@ -202,18 +240,23 @@ func (t *Transport) execute(ctx context.Context, cmd command, retry bool, operat
 	var lastErr error
 	for i := 0; i < attempts; i++ {
 		if err := ctx.Err(); err != nil {
-			return t.finish(cmd, err, false)
+			return commandError(cmd, err)
 		}
 		at := t.now()
+		t.statusMu.Lock()
 		t.status.LastAttemptAt = &at
 		t.status.LastCommand = cmd.String()
 		t.status.Connection = contracts.ConnectionDisconnected
+		t.status.LastError = ""
+		t.statusMu.Unlock()
 		err := operation(ctx)
+		err = preferContextError(ctx, err)
 		if err == nil {
+			t.statusMu.Lock()
 			t.status.Connection = contracts.ConnectionConnected
 			exchangedAt := t.now()
 			t.status.LastExchangeAt = &exchangedAt
-			t.status.LastError = ""
+			t.statusMu.Unlock()
 			return nil
 		}
 		lastErr = err
@@ -233,7 +276,23 @@ func (t *Transport) execute(ctx context.Context, cmd command, retry bool, operat
 	return t.finish(cmd, lastErr, true)
 }
 
+func commandError(cmd command, err error) error {
+	return fmt.Errorf("lamp %s: %w", cmd, err)
+}
+
+func preferContextError(ctx context.Context, operationErr error) error {
+	if contextErr := ctx.Err(); contextErr != nil {
+		return contextErr
+	}
+	if contextDeadline, ok := ctx.Deadline(); ok && !time.Now().Before(contextDeadline) {
+		return context.DeadlineExceeded
+	}
+	return operationErr
+}
+
 func (t *Transport) finish(cmd command, err error, disconnected bool) error {
+	t.statusMu.Lock()
+	defer t.statusMu.Unlock()
 	if disconnected {
 		t.status.Connection = contracts.ConnectionDisconnected
 	}
@@ -256,6 +315,9 @@ func (t *Transport) connect(ctx context.Context) (net.Conn, error) {
 }
 
 func (t *Transport) write(ctx context.Context, conn net.Conn, packet []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	deadline := time.Now().Add(t.config.WriteTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
@@ -264,6 +326,9 @@ func (t *Transport) write(ctx context.Context, conn net.Conn, packet []byte) err
 		return fmt.Errorf("set write deadline: %w", err)
 	}
 	for len(packet) > 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		n, err := conn.Write(packet)
 		if err != nil {
 			return fmt.Errorf("write command: %w", err)
@@ -277,53 +342,80 @@ func (t *Transport) write(ctx context.Context, conn net.Conn, packet []byte) err
 }
 
 func (t *Transport) readStateFrame(ctx context.Context, conn net.Conn) ([]byte, error) {
-	buf := make([]byte, 64)
-	var frame []byte
 	readDeadline := deadline(ctx, t.config.ReadTimeout)
-	for len(frame) < 2 {
-		if err := conn.SetReadDeadline(readDeadline); err != nil {
+	// Upstream consumes up to 32 bytes as a model echo, but does not document
+	// its contents or framing. Scan that bounded prefix for a structurally
+	// complete response marker without assigning meaning to the discarded
+	// bytes. Retaining the buffer also handles an echo and response coalesced
+	// into one TCP read.
+	maximumBytes := maxEchoSize + maxFrameSize
+	buf := make([]byte, 0, maximumBytes)
+	for {
+		if frame, ok := locateStateFrame(buf); ok {
+			return frame, nil
+		}
+		if len(buf) == maximumBytes {
+			return nil, fmt.Errorf("read state: no bounded response frame within %d bytes", maximumBytes)
+		}
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		n, err := conn.Read(buf)
+		if err := conn.SetReadDeadline(readDeadline); err != nil {
+			return nil, fmt.Errorf("set response read deadline: %w", err)
+		}
+		chunkSize := min(64, maximumBytes-len(buf))
+		chunk := make([]byte, chunkSize)
+		n, err := conn.Read(chunk)
+		if n > 0 {
+			buf = append(buf, chunk[:n]...)
+			if frame, ok := locateStateFrame(buf); ok {
+				return frame, nil
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
 		if n == 0 {
 			return nil, io.ErrNoProgress
 		}
-		chunk := append(frame, buf[:n]...)
-		start := -1
-		for i := 0; i+1 < len(chunk); i++ {
-			if chunk[i] == response0 && chunk[i+1] == response1 {
-				start = i
+	}
+}
+
+func locateStateFrame(stream []byte) ([]byte, bool) {
+	lastCandidate := min(maxEchoSize, len(stream)-2)
+	for start := 0; start <= lastCandidate; start++ {
+		if stream[start] != response0 || stream[start+1] != response1 {
+			continue
+		}
+		headerEnd := start + 4 + channels + 1
+		if len(stream) < headerEnd {
+			continue
+		}
+		rowCount := int(stream[start+4+channels])
+		if rowCount > maxRows {
+			continue
+		}
+		modeEnd := headerEnd + rowCount*8 + 1
+		if len(stream) < modeEnd {
+			continue
+		}
+		for nameLength := 0; nameLength <= maxNameSize; nameLength++ {
+			terminator := modeEnd + nameLength
+			if terminator >= len(stream) {
 				break
 			}
-		}
-		if start >= 0 {
-			frame = append([]byte(nil), chunk[start:]...)
-			break
-		}
-		frame = nil
-		if len(chunk) > 0 && chunk[len(chunk)-1] == response0 {
-			frame = []byte{response0}
+			if stream[terminator] == frameEnd {
+				return stream[start : terminator+1], true
+			}
 		}
 	}
-	frameSize := 4 + channels + 1 + domain.ScheduleRows*8 + 1 + maxNameSize + 1
-	if len(frame) > frameSize {
-		return nil, fmt.Errorf("state response exceeded %d bytes", frameSize)
-	}
-	have := len(frame)
-	frame = append(frame, make([]byte, frameSize-len(frame))...)
-	if err := conn.SetReadDeadline(readDeadline); err != nil {
-		return nil, err
-	}
-	if _, err := io.ReadFull(conn, frame[have:]); err != nil {
-		return nil, err
-	}
-	return frame, nil
+	return nil, false
 }
 
 func (t *Transport) drainResponse(ctx context.Context, conn net.Conn) {
+	if err := ctx.Err(); err != nil {
+		return
+	}
 	_ = conn.SetReadDeadline(deadline(ctx, 150*time.Millisecond))
 	var b [64]byte
 	_, _ = conn.Read(b[:]) // Firmware's control response semantics are unknown.

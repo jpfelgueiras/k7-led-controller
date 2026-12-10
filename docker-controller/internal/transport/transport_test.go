@@ -2,8 +2,10 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -11,6 +13,10 @@ import (
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
+
+// fixtureModelEcho comes from the provisional loopback simulator fixture; it
+// is test input only and is not treated as verified hardware echo behavior.
+var fixtureModelEcho = []byte{response0, response1, 'K', '7', 'P', 'r', 'o', frameEnd}
 
 func testSchedule() domain.Schedule {
 	var schedule domain.Schedule
@@ -38,14 +44,27 @@ func TestDecodeStateAndRejectMalformedFrames(t *testing.T) {
 	if state.Model != domain.ModelPro || state.Name != "K7Pro" || state.Schedule[23].MinuteOfDay != 1380 {
 		t.Fatalf("unexpected decoded state: %+v", state)
 	}
+	if !state.ObservedAt.Equal(time.Unix(1, 0)) {
+		t.Fatalf("observed time = %s", state.ObservedAt)
+	}
+	fillerResponse := append([]byte(nil), frame...)
+	fillerResponse[2], fillerResponse[3] = 0x12, 0x34
+	if _, err := decodeState(fillerResponse, time.Time{}); err != nil {
+		t.Fatalf("upstream response filler was treated as a response command: %v", err)
+	}
 	for name, mutate := range map[string]func([]byte) []byte{
-		"magic":          func(b []byte) []byte { b[0] = 0; return b },
-		"terminator":     func(b []byte) []byte { b[len(b)-1] = 0; return b },
-		"truncated":      func(b []byte) []byte { return b[:len(b)-1] },
-		"count":          func(b []byte) []byte { b[10] = 23; return b },
-		"channel bounds": func(b []byte) []byte { b[4] = 101; return b },
-		"row time":       func(b []byte) []byte { b[11] = 24; return b },
-		"unknown model":  func(b []byte) []byte { copy(b[len(b)-12:len(b)-1], []byte("unknown\x00\x00\x00\x00")); return b },
+		"magic":                func(b []byte) []byte { b[0] = 0; return b },
+		"terminator":           func(b []byte) []byte { b[len(b)-1] = 0; return b },
+		"truncated terminator": func(b []byte) []byte { return b[:len(b)-1] },
+		"oversized count":      func(b []byte) []byte { b[10] = 25; return b },
+		"channel bounds":       func(b []byte) []byte { b[4] = 101; return b },
+		"row time":             func(b []byte) []byte { b[11] = 24; return b },
+		"oversized name": func(b []byte) []byte {
+			return stateFrame(domain.ScheduleRows, []byte("K7Pro1234567"))
+		},
+		"unknown model": func(b []byte) []byte {
+			return stateFrame(domain.ScheduleRows, []byte("UnknownName"))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			copyOf := append([]byte(nil), frame...)
@@ -53,6 +72,66 @@ func TestDecodeStateAndRejectMalformedFrames(t *testing.T) {
 				t.Fatal("expected malformed frame error")
 			}
 		})
+	}
+}
+
+func TestDecodeStateAcceptsEveryBoundedScheduleRowCount(t *testing.T) {
+	for count := 0; count <= domain.ScheduleRows; count++ {
+		t.Run(strings.Repeat("r", count), func(t *testing.T) {
+			frame := stateFrame(count, []byte("K7Pro"))
+			state, err := decodeState(frame, time.Time{})
+			if count == domain.ScheduleRows {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if state.Schedule[23].MinuteOfDay != 1380 {
+					t.Fatalf("last row time = %d", state.Schedule[23].MinuteOfDay)
+				}
+				return
+			}
+			if !errors.Is(err, contracts.ErrIncompleteSchedule) {
+				t.Fatalf("row count %d error = %v, want ErrIncompleteSchedule", count, err)
+			}
+			if state != (domain.LampSnapshot{}) {
+				t.Fatalf("partial state escaped with incomplete schedule: %+v", state)
+			}
+		})
+	}
+
+	tooMany := stateFrame(0, []byte("K7Pro"))
+	tooMany[10] = domain.ScheduleRows + 1
+	if _, err := decodeState(tooMany, time.Time{}); err == nil || errors.Is(err, contracts.ErrIncompleteSchedule) {
+		t.Fatalf("row count above bound error = %v", err)
+	}
+}
+
+func TestDecodeStateAcceptsVariableBoundedModelNameLengths(t *testing.T) {
+	for length := 0; length <= maxNameSize; length++ {
+		name := []byte(strings.Repeat("x", max(0, length-5)) + "K7Pro")
+		if length < 5 {
+			name = []byte("K7Pro")[:length]
+		}
+		frame := stateFrame(domain.ScheduleRows-1, name)
+		_, err := decodeState(frame, time.Time{})
+		if length < 5 {
+			if err == nil || !strings.Contains(err.Error(), "unrecognized device model/name") {
+				t.Fatalf("name length %d error = %v, want model validation error", length, err)
+			}
+			continue
+		}
+		if !errors.Is(err, contracts.ErrIncompleteSchedule) {
+			t.Fatalf("name length %d error = %v, expected incomplete schedule after bounded parse", length, err)
+		}
+		if length >= 5 {
+			fullFrame := stateFrame(domain.ScheduleRows, name)
+			state, err := decodeState(fullFrame, time.Time{})
+			if err != nil {
+				t.Fatalf("name length %d: %v", length, err)
+			}
+			if len(state.Name) != length {
+				t.Fatalf("name length %d parsed as %d (%q)", length, len(state.Name), state.Name)
+			}
+		}
 	}
 }
 
@@ -64,20 +143,76 @@ func TestReadStateHandlesFragmentedTCPResponse(t *testing.T) {
 			return
 		}
 		defer conn.Close()
-		_, _ = readFrame(conn)
-		_, _ = conn.Write([]byte("K7Pro"))
+		request, err := readFrame(conn)
+		if err != nil || decodeCommand(request) != cmdAllRead {
+			return
+		}
 		frame := validStateFrame()
-		_, _ = conn.Write(frame[:7])
+		combined := append(append([]byte(nil), fixtureModelEcho...), frame[:7]...)
+		_, _ = conn.Write(combined)
 		time.Sleep(5 * time.Millisecond)
 		_, _ = conn.Write(frame[7:])
 	}()
-	tr := newTestTransport(t, listener, 30*time.Millisecond, 1)
+	tr := newTestTransport(t, listener, 500*time.Millisecond, 1)
 	state, err := tr.ReadState(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if state.Model != domain.ModelPro || state.Schedule[0].Channels != (domain.Channels{1, 2, 3, 4, 5, 6}) {
 		t.Fatalf("bad state: %+v", state)
+	}
+}
+
+func TestReadStateDoesNotInterpretUnverifiedEchoBytes(t *testing.T) {
+	for name, prefix := range map[string][]byte{
+		"no echo":          nil,
+		"unmarked echo":    {0xaa, 0xa5, 0x10, 0x08, frameEnd, 0x12, 0x34},
+		"marker-like echo": fixtureModelEcho,
+		"embedded marker":  {response0, response1, 0, 0, 0, 0, 0, 0, 0, 0, 25},
+	} {
+		t.Run(name, func(t *testing.T) {
+			listener := listen(t)
+			go func() {
+				conn, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				request, err := readFrame(conn)
+				if err != nil || decodeCommand(request) != cmdAllRead {
+					return
+				}
+				if len(prefix) > 0 {
+					_, _ = conn.Write(prefix)
+				}
+				_, _ = conn.Write(validStateFrame())
+			}()
+			tr := newTestTransport(t, listener, 500*time.Millisecond, 1)
+			state, err := tr.ReadState(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if state.Model != domain.ModelPro {
+				t.Fatalf("model = %q", state.Model)
+			}
+		})
+	}
+}
+
+func TestReadStateRejectsOversizedResponsePrefix(t *testing.T) {
+	listener := listen(t)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = readFrame(conn)
+		_, _ = conn.Write(make([]byte, maxEchoSize+maxFrameSize+1))
+	}()
+	tr := newTestTransport(t, listener, 500*time.Millisecond, 1)
+	if _, err := tr.ReadState(context.Background()); err == nil || !strings.Contains(err.Error(), "no bounded response frame") {
+		t.Fatalf("oversized response prefix error = %v", err)
 	}
 }
 
@@ -91,7 +226,7 @@ func TestReadStateCancellationReleasesCommandOwner(t *testing.T) {
 		}
 		defer conn.Close()
 		_, _ = readFrame(conn)
-		_, _ = conn.Write([]byte("K7Pro"))
+		_, _ = conn.Write(fixtureModelEcho)
 		close(connected)
 		var b [1]byte
 		_, _ = conn.Read(b[:])
@@ -104,11 +239,119 @@ func TestReadStateCancellationReleasesCommandOwner(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if err == nil {
-			t.Fatal("expected cancellation")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("read error = %v, want context cancellation", err)
 		}
 	case <-time.After(300 * time.Millisecond):
 		t.Fatal("cancellation did not release command owner")
+	}
+}
+
+func TestReadStateDeadlineCancellationIsNotOverwritten(t *testing.T) {
+	listener := listen(t)
+	connected := make(chan struct{})
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = readFrame(conn)
+		_, _ = conn.Write(fixtureModelEcho)
+		close(connected)
+		var b [1]byte
+		_, _ = conn.Read(b[:])
+	}()
+	tr := newTestTransport(t, listener, time.Second, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	done := make(chan error, 1)
+	go func() { _, err := tr.ReadState(ctx); done <- err }()
+	<-connected
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("read error = %v, want context deadline", err)
+		}
+	case <-time.After(300 * time.Millisecond):
+		t.Fatal("context deadline was overwritten by a later socket deadline")
+	}
+	if time.Since(start) > 250*time.Millisecond {
+		t.Fatal("deadline cancellation did not interrupt the read promptly")
+	}
+}
+
+func TestReadStateReturnsIncompleteScheduleWithoutBlockingStatus(t *testing.T) {
+	listener := listen(t)
+	requestRead := make(chan struct{})
+	continueRead := make(chan struct{})
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = readFrame(conn)
+		_, _ = conn.Write(fixtureModelEcho)
+		close(requestRead)
+		<-continueRead
+		_, _ = conn.Write(stateFrame(domain.ScheduleRows-1, []byte("K7Pro")))
+	}()
+	tr := newTestTransport(t, listener, 2*time.Second, 1)
+	readDone := make(chan error, 1)
+	go func() { _, err := tr.ReadState(context.Background()); readDone <- err }()
+	<-requestRead
+	start := time.Now()
+	status := tr.Status()
+	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
+		t.Fatalf("status blocked for %s during lamp read", elapsed)
+	}
+	if status.LastCommand != "read_state" || status.LastAttemptAt == nil {
+		t.Fatalf("status snapshot missing in-flight attempt: %+v", status)
+	}
+	close(continueRead)
+	if err := <-readDone; !errors.Is(err, contracts.ErrIncompleteSchedule) {
+		t.Fatalf("incomplete state error = %v", err)
+	}
+	finalStatus := tr.Status()
+	if finalStatus.Connection != contracts.ConnectionConnected || finalStatus.LastExchangeAt == nil {
+		t.Fatalf("completed TCP response with parse error must remain transport-connected: %+v", finalStatus)
+	}
+	if !strings.Contains(finalStatus.LastError, contracts.ErrIncompleteSchedule.Error()) {
+		t.Fatalf("parse error missing from transport status: %+v", finalStatus)
+	}
+}
+
+func TestCanceledQueuedCommandDoesNotReachLamp(t *testing.T) {
+	listener := listen(t)
+	tr := newTestTransport(t, listener, 100*time.Millisecond, 1)
+	tr.owner <- struct{}{}
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		close(started)
+		done <- tr.SetManual(ctx, domain.Channels{})
+	}()
+	<-started
+	time.Sleep(10 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("queued command error = %v", err)
+		}
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("queued command did not return after cancellation")
+	}
+	<-tr.owner
+	_ = listener.(*net.TCPListener).SetDeadline(time.Now().Add(60 * time.Millisecond))
+	if conn, err := listener.Accept(); err == nil {
+		_ = conn.Close()
+		t.Fatal("canceled command connected after command owner was released")
+	} else if !isTimeout(err) {
+		t.Fatalf("listener accept error = %v", err)
 	}
 }
 
@@ -121,7 +364,7 @@ func TestReadStateDeadlineReturnsOfflineError(t *testing.T) {
 		}
 		defer conn.Close()
 		_, _ = readFrame(conn)
-		_, _ = conn.Write([]byte("K7Pro"))
+		_, _ = conn.Write(fixtureModelEcho)
 		var b [1]byte
 		_, _ = conn.Read(b[:])
 	}()
@@ -138,6 +381,19 @@ func TestReadStateDeadlineReturnsOfflineError(t *testing.T) {
 	}
 }
 
+func TestClockAndSchedulePayloadsUseUTC(t *testing.T) {
+	location := time.FixedZone("UTC+05:30", 5*60*60+30*60)
+	at := time.Date(2025, time.March, 4, 1, 2, 3, 0, location)
+	if got, want := encodeTime(at), []byte{19, 32, 3}; string(got) != string(want) {
+		t.Fatalf("clock payload = %v, want UTC %v", got, want)
+	}
+	data := encodeSchedule(testSchedule(), domain.Channels{}, 1, at)
+	clockOffset := channels + 1 + domain.ScheduleRows*8 + 1
+	if got, want := data[clockOffset:], []byte{19, 32, 3}; string(got) != string(want) {
+		t.Fatalf("schedule clock payload = %v, want UTC %v", got, want)
+	}
+}
+
 func TestConcurrentCommandsAreSerializedAndReportNoAckConfidence(t *testing.T) {
 	listener := listen(t)
 	const callers = 8
@@ -149,9 +405,9 @@ func TestConcurrentCommandsAreSerializedAndReportNoAckConfidence(t *testing.T) {
 			if err != nil {
 				return
 			}
-			server.Done()
 			_, _ = readFrame(conn)
 			_ = conn.Close()
+			server.Done()
 		}
 	}()
 	tr := newTestTransport(t, listener, 100*time.Millisecond, 1)
@@ -202,6 +458,13 @@ func TestPushScheduleUsesSingleAttemptAndScheduleCommand(t *testing.T) {
 }
 
 func TestConfigValidation(t *testing.T) {
+	defaults, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := defaults.config.ConnectTimeout, 500*time.Millisecond; got != want {
+		t.Fatalf("default connect timeout = %s, want %s", got, want)
+	}
 	if _, err := New(Config{SourceIP: "not-an-ip"}); err == nil {
 		t.Fatal("expected source IP validation error")
 	}
@@ -210,6 +473,27 @@ func TestConfigValidation(t *testing.T) {
 	}
 	if _, err := New(Config{RetryAttempts: 6}); err == nil {
 		t.Fatal("expected retry limit validation error")
+	}
+}
+
+func TestStatusSnapshotDoesNotExposeMutableTimestamps(t *testing.T) {
+	tr, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt := time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)
+	exchange := attempt.Add(time.Second)
+	tr.statusMu.Lock()
+	tr.status.LastAttemptAt = &attempt
+	tr.status.LastExchangeAt = &exchange
+	tr.statusMu.Unlock()
+
+	snapshot := tr.Status()
+	*snapshot.LastAttemptAt = time.Time{}
+	*snapshot.LastExchangeAt = time.Time{}
+	current := tr.Status()
+	if !current.LastAttemptAt.Equal(attempt) || !current.LastExchangeAt.Equal(exchange) {
+		t.Fatalf("mutating returned status changed internal timestamps: %+v", current)
 	}
 }
 
@@ -266,16 +550,15 @@ func TestRetryBoundedAndStatusOffline(t *testing.T) {
 	}
 }
 
-func validStateFrame() []byte {
-	frame := []byte{response0, response1, 0x10, 0x08}
-	frame = append(frame, 0, 0, 0, 0, 0, 0, domain.ScheduleRows)
-	for i := 0; i < domain.ScheduleRows; i++ {
+func validStateFrame() []byte { return stateFrame(domain.ScheduleRows, []byte("K7Pro")) }
+
+func stateFrame(rowCount int, modelName []byte) []byte {
+	frame := []byte{response0, response1, 0, 0, 0, 0, 0, 0, 0, 0, byte(rowCount)}
+	for i := 0; i < rowCount; i++ {
 		frame = append(frame, byte(i), 0, 1, 2, 3, 4, 5, 6)
 	}
 	frame = append(frame, 1)
-	name := make([]byte, maxNameSize)
-	copy(name, "K7Pro")
-	frame = append(frame, name...)
+	frame = append(frame, modelName...)
 	return append(frame, frameEnd)
 }
 
@@ -309,4 +592,9 @@ func readFrame(conn net.Conn) ([]byte, error) {
 		buf = append(buf, one[0])
 	}
 	return buf, nil
+}
+
+func isTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
 }
