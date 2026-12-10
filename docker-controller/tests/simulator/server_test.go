@@ -2,6 +2,7 @@ package simulator
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"testing"
@@ -66,6 +67,57 @@ func TestReadAllModes(t *testing.T) {
 				t.Fatalf("expected invalid row count, got %x", response)
 			}
 		})
+	}
+}
+
+func TestReadResponseSupportsAdvertisedScheduleCounts(t *testing.T) {
+	for _, count := range []int{0, 1, 23, 24} {
+		t.Run(fmt.Sprintf("rows_%d", count), func(t *testing.T) {
+			schedule := make([][8]byte, count)
+			for i := range schedule {
+				schedule[i][0] = byte(i)
+			}
+			s, err := Start(Options{Schedule: schedule, Name: "K7Pro"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+
+			conn, err := net.DialTimeout("tcp", s.Addr(), time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			_ = conn.SetDeadline(time.Now().Add(time.Second))
+			if _, err := conn.Write([]byte{0xaa, 0xa5, 0x10, 0x08, 0xbb}); err != nil {
+				t.Fatal(err)
+			}
+			frame, err := io.ReadAll(conn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := responsePart(frame)
+			if len(response) != 24+8*count {
+				t.Fatalf("response length = %d, want %d for %d rows: %x", len(response), 24+8*count, count, response)
+			}
+			if got := int(response[10]); got != count {
+				t.Fatalf("advertised row count = %d, want %d", got, count)
+			}
+			for i := range schedule {
+				if got := response[11+i*8]; got != byte(i) {
+					t.Errorf("row %d starts with %d, want %d", i, got, i)
+				}
+			}
+			if response[len(response)-1] != 0xbb {
+				t.Fatalf("response terminator = %02x, want bb", response[len(response)-1])
+			}
+		})
+	}
+}
+
+func TestStartRejectsMoreThanTwentyFourScheduleRows(t *testing.T) {
+	if _, err := Start(Options{Schedule: make([][8]byte, 25)}); err == nil {
+		t.Fatal("expected simulator to reject more than 24 schedule rows")
 	}
 }
 
