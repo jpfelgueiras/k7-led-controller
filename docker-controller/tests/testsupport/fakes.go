@@ -58,6 +58,40 @@ type RecordingLamp struct {
 	StatusValue contracts.TransportStatus
 }
 
+// StaticHealthProvider returns caller-supplied in-memory health snapshots.
+// It has no transport dependency, so offline API tests can verify that handler
+// reads remain separate from lamp connectivity.
+type StaticHealthProvider struct {
+	mu     sync.RWMutex
+	Live   contracts.LivenessResponse
+	Ready  contracts.ReadinessResponse
+	Status contracts.ControllerStatus
+}
+
+func (p *StaticHealthProvider) Liveness() contracts.LivenessResponse {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.Live
+}
+
+func (p *StaticHealthProvider) Readiness() contracts.ReadinessResponse {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.Ready
+}
+
+func (p *StaticHealthProvider) ControllerStatus() contracts.ControllerStatus {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.Status
+}
+
+func (p *StaticHealthProvider) Set(live contracts.LivenessResponse, ready contracts.ReadinessResponse, status contracts.ControllerStatus) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Live, p.Ready, p.Status = live, ready, status
+}
+
 func (l *RecordingLamp) record(call Call) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

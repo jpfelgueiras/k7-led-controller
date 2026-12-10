@@ -23,13 +23,17 @@ Simulator modes: `success`, `delayed`, `fragmented`, `bad_magic`,
 `bad_terminator`, `bad_length`, `silent`, and `disconnect_mid_body`. Silence is
 bounded so a test can close the server without leaving a handler behind.
 Configure small delays for tests and use client deadlines rather than relying
-on the simulator's default delay.
+on the simulator's default delay. Read-all responses can advertise 0, 1, 23,
+or 24 schedule rows; the simulator rejects more than 24.
 
 ## Shared fakes
 
 `tests/testsupport` provides an explicit-time clock, an in-memory store with
 load/save error injection, and a recording `contracts.Lamp` fake. Fakes live
-under tests and are not an alternative production implementation.
+under tests and are not an alternative production implementation. The static
+`contracts.HealthProvider` fake returns caller-supplied in-memory snapshots and
+has no lamp dependency; it is available for API tests once that package is
+present on this branch.
 
 ## ESP32 golden data
 
