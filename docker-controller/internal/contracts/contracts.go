@@ -4,10 +4,16 @@ package contracts
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
+
+// ErrIncompleteSchedule marks a valid, bounded lamp state response that
+// advertises fewer than the 24 rows required by domain.Schedule. Callers must
+// preserve persisted schedule data when this error is returned.
+var ErrIncompleteSchedule = errors.New("lamp returned an incomplete schedule")
 
 type LampMode string
 
@@ -111,6 +117,15 @@ type ReadinessChecks struct {
 type ReadinessResponse struct {
 	Status string          `json:"status"`
 	Checks ReadinessChecks `json:"checks"`
+}
+
+// HealthProvider supplies local runtime snapshots to HTTP handlers. Methods
+// must be fast, in-memory reads that do not wait on transport locks or perform
+// lamp I/O. Implementations must not hold snapshot locks during network I/O.
+type HealthProvider interface {
+	Liveness() LivenessResponse
+	Readiness() ReadinessResponse
+	ControllerStatus() ControllerStatus
 }
 
 // Application is the API-facing use-case boundary. Feature-specific methods
