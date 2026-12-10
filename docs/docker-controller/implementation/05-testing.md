@@ -186,6 +186,7 @@ There are no deviations from the approved Go architecture. The only task/plan di
 3. In workstream 02, consume `testdata/parity/esp32-golden.json` after agreeing on a stable fixture schema. Add tests that execute `AutomationEngine.Evaluate` and compare the calculated output to the fixtures; keep source provenance attached.
 4. In workstream 03, add route-level tests using the recording fakes and actual method/payload/response/capability schemas. Add API fixture data only once those schemas are confirmed.
 5. In workstream 06, run the integrated module checks and exercise the app with the simulator. Keep integration tests offline and separate hardware verification.
+6. Execute [the post-integration testing plan](../tasks/remediation/05-testing-post-integration.md): Stage A after workstreams 01–03 are integrated and before task 06; Stage B only after task 06 assembles the real application. Use production components at each consumer boundary and record each test command/result.
 
 **Dependencies:** task 01 transport, task 02 automation, task 03 API handlers/schemas, and task 06 assembly. Workstream 04 should validate packaging against the assembled executable; this branch introduces no packaging dependency.
 
@@ -205,8 +206,9 @@ There are no deviations from the approved Go architecture. The only task/plan di
 - **Original implementation commit:** `85310e4` — `test(docker): add lamp simulator and parity harness`.
 - **Original report commit:** `2df7bab`.
 - **Remediation implementation commit:** `bbb1c548ed34139817e5cc0f8ed239e2e10ed6cd` — `test(docker): extend consumer harness remediation`.
-- **Remediation report commit:** recorded in Git history after this update is committed.
-- **Working tree:** this report update is the only remaining change before its report commit; the remediation implementation commit is clean.
+- **Remediation report commit:** `b7981ed2c112e39be5f1e3ae89f5e2175e4e9e69`.
+- **Post-integration plan commit:** `174fd603e8475ce579df7540a288081ea4e22552` — `docs(docker): plan post-integration testing`.
+- **Current report update:** records the future execution plan only. No production-consumer tests were run by this documentation change; the prior test evidence remains in section 6.
 - No merge or push was performed.
 
 ## 11. Acceptance Criteria
@@ -233,6 +235,7 @@ There are no deviations from the approved Go architecture. The only task/plan di
 | Health/status remains responsive during blocked transport work. | **Not satisfied** | Requires API plus application/transport wiring; neither is present here. |
 | No fabricated ACK or hardware claim. | **Satisfied** | Simulator still emits no control ACK; model echo remains explicitly provisional; no physical lamp used. |
 | Required checks pass and unavailable integration layers are named accurately. | **Satisfied for current branch** | `make check`, `make test-race`, tests under `tests/...`, and `git diff --check` passed; missing consumers are listed in this report. |
+| Provide an executable post-integration test plan with component dependencies, stages, acceptance criteria, and exact commands. | **Satisfied as documentation** | `docs/docker-controller/tasks/remediation/05-testing-post-integration.md` defines pre-task-06 and post-task-06 gates. The planned integration tests have not yet run. |
 
 ## 12. Final Assessment
 
@@ -241,3 +244,9 @@ There are no deviations from the approved Go architecture. The only task/plan di
 **Readiness for integration:** independent test support is ready for consumers, but workstream 05 is not complete or ready to pass its integration gate. The production components required by the task are absent. After tasks 01–03 land, add real transport, automation fixture, and API route tests; after task 06, add persistence preservation and blocked-I/O integration checks.
 
 **Outstanding blockers and next steps:** follow the approved merge order (01, 02, 03, 04, 05, 06), then implement each consumer test only after its production package is present. Add task 06 persistence-preservation checks and run supported Linux Go 1.22 CI after assembly. Keep the model echo and all ACK semantics unverified; physical lamp validation remains separately approved and was not performed.
+
+## 13. Post-Integration Testing Plan
+
+The independent harness remediation has been accepted subject to production consumer and application integration tests. The standalone plan at `docs/docker-controller/tasks/remediation/05-testing-post-integration.md` is the execution checklist for that follow-up. It identifies the real transport, automation engine, API handlers, and task 06 application/persistence/reconciliation packages required for each scenario; separates Stage A (after 01–03, before task 06) from Stage B (after task 06); and specifies exact package, full-suite, race, build, and diff checks.
+
+The plan does not represent test results. No transport consumer, engine golden evaluation, API route, or assembled application test is claimed as run or passed until the integrated production components are present and the listed commands have been executed. Physical hardware remains outside the plan.
