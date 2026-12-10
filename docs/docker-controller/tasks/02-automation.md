@@ -18,7 +18,7 @@ Do not edit other `docker-controller` paths, existing ESP32/Android/PC Bridge so
 
 ## Dependencies and contracts
 
-Requires approved interface contracts and scaffold. Use the `DeviceModel`, six-channel, fixed 24-row schedule, config/runtime, `AutomationInput` and `AutomationResult` semantics in `interface-contracts.md`. Coordinate fixture shape with task 05 without editing its files. The engine is invoked with explicit instant and timezone and returns effective schedule, desired output, active source/mode, warnings and next evaluation instant.
+Requires approved interface contracts and scaffold. Use the `DeviceModel`, six-channel, fixed 24-row schedule, config/runtime, `AutomationInput` and `AutomationResult` semantics in `interface-contracts.md`. `RuntimeState.LunarActive` and `LunarStopped` are independent; implement their approved source-derived behavior from `decisions/lunar-precedence.md`. Treat bootstrap `internal/domain/model.go` and `model_test.go` as read-only unless the coordinator explicitly reviews a change. Coordinate fixture shape with task 05 without editing its files. The engine is invoked with explicit instant and timezone and returns effective schedule, desired output, active source/mode, warnings and next evaluation instant.
 
 ## Implementation requirements
 

@@ -10,7 +10,7 @@ Read `AGENTS.md`, all `docs/docker-controller/*.md` relevant to architecture/con
 
 ## Assigned files and directories
 
-Own only `docker-controller/cmd/**`, `docker-controller/internal/app/**`, `docker-controller/internal/config/**`, `docker-controller/internal/persistence/**`, and `docker-controller/internal/reconcile/**`. The Phase 0.6 files `internal/config/config.go` and `internal/config/config_test.go` are shared coordinator scaffolding: preserve their contract and extend them only with coordinator review. The shared `go.mod` and root build configuration are bootstrap-owned; change them only with coordinator approval. Coordinate any new test files with task 05; integration-specific tests must remain under `docker-controller/tests/integration/**` if approved.
+Own only `docker-controller/cmd/**`, `docker-controller/internal/app/**`, `docker-controller/internal/config/**`, `docker-controller/internal/persistence/**`, and `docker-controller/internal/reconcile/**`. The Phase 0.6 files `internal/config/config.go` and `internal/config/config_test.go` are shared coordinator scaffolding: preserve their contract and extend them only with coordinator review. The shared `go.mod` and root build configuration are bootstrap-owned; change them only with coordinator approval. Tests colocated in task 06-owned package directories follow task 06 ownership. Task 05 exclusively owns `docker-controller/tests/**` and `docker-controller/testdata/**`; coordinate consumer/end-to-end cases with it rather than creating duplicate files.
 
 ## Must not modify
 
@@ -20,7 +20,7 @@ Do not edit task-owned `internal/{transport,domain,automation,api}/`, `tests/**`
 
 Requires approved contracts and reviewed outputs from tasks 01–05. Use their interfaces; do not clone calculations or protocol behavior. Persistence schema remains versioned and preserves accepted config/backup fields. Config variable names/defaults must align with `networking.md` and approved packaging. Timed modes store absolute expiry, not monotonic timestamps.
 
-Phase 0.6 supplies `internal/config` parsing/data-directory scaffolding and the exact runtime/health contract. Implement `cmd/k7-controller/main.go` at the agreed path and wire the required environment variables, exact `HTTP_HOST:HTTP_PORT` bind, health endpoints, controller status, foreground lifecycle and `k7-controller healthcheck` subcommand. Preserve the contract's distinction between liveness, readiness and lamp connection state.
+Phase 0.6 and the remediation baseline supply `internal/config` parsing/data-directory scaffolding and the exact runtime/health contract. Implement `cmd/k7-controller/main.go` at the agreed path and wire the required environment variables, exact `HTTP_HOST:HTTP_PORT` bind, health endpoints, controller status, foreground lifecycle and `k7-controller healthcheck` subcommand. Preserve the contract's distinction between liveness, readiness and lamp connection state. Health/status snapshots must be fast in-memory reads, independent of transport locks/I/O. Treat `contracts.ErrIncompleteSchedule` as a failed read and preserve the last valid persisted 24-row schedule. Map `LunarActive` and `LunarStopped` per the approved decision table.
 
 ## Implementation requirements
 

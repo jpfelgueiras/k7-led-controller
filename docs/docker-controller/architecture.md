@@ -37,7 +37,7 @@ Observed schedule path in `Effects.cpp` is:
 4. Apply master brightness (`applyMasterBrightness`).
 5. If lunar is allowed, apply lunar overlay after the master multiplier; the overlay raises blue (and Pro cyan) to moon-derived values.
 
-This order is safety relevant: lunar overlay is not scaled by master brightness in the current ESP32 call path. The current mode can supersede scheduled output: Maintenance is selected in `lampWorkerTask`, then regular schedule output, manual output, or timed Feed/Ramp/Lunar task behavior. Verify exact task interactions and races in the full `Effects.cpp` before extracting code. `siestaTimeAllowed()` restricts configured siesta to a high-output interval derived by scanning the effective schedule in 15-minute steps; warnings and UI status also rely on these calculations.
+This order is safety relevant: lunar overlay is not scaled by master brightness in the current ESP32 call path. The source-derived steady-state interaction between schedule, manual, Ramp, Feed, Maintenance and explicit Lunar activation is recorded in the decision table at `decisions/lunar-precedence.md`. The ESP32 API/tasks can race while issuing transient restores; those transient winners are not deterministic from source alone and are not represented as a proven Linux behavior. `siestaTimeAllowed()` restricts configured siesta to a high-output interval derived by scanning the effective schedule in 15-minute steps; warnings and UI status also rely on these calculations.
 
 Other behavior in `Effects.cpp` and `Moon.cpp` includes:
 
