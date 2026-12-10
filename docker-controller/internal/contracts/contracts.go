@@ -91,6 +91,28 @@ type ControllerStatus struct {
 	Output     domain.OutputSnapshot `json:"output"`
 }
 
+// LivenessResponse describes whether the process can respond to health probes.
+// It must never depend on lamp transport connectivity.
+type LivenessResponse struct {
+	Status        string `json:"status"`
+	Version       string `json:"version"`
+	UptimeSeconds int64  `json:"uptime_seconds"`
+}
+
+type ReadinessChecks struct {
+	Configuration string `json:"configuration"`
+	Persistence   string `json:"persistence"`
+	Automation    string `json:"automation"`
+}
+
+// ReadinessResponse reports local prerequisites for serving controller work.
+// Lamp connectivity is intentionally reported by ControllerStatus, not used
+// as a readiness condition.
+type ReadinessResponse struct {
+	Status string          `json:"status"`
+	Checks ReadinessChecks `json:"checks"`
+}
+
 // Application is the API-facing use-case boundary. Feature-specific methods
 // may be added after endpoint schemas are traced from the canonical UI/API.
 type Application interface {

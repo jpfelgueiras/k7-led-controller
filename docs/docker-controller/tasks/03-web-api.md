@@ -25,6 +25,8 @@ Requires approved contracts/scaffold. Define handler-facing interfaces in the AP
 - Implement all applicable UI routes: version/capabilities/devices/config/state; lamp read, preview, manual/hand, push, master and time; presets/community presets/profiles; backup; ramp/feed/maintenance/siesta/lunar/acclimation/seasonal; warning and output status.
 - Build an endpoint matrix from source and cover methods, payloads, response fields and capability-dependent behavior. Explicitly document any route that cannot be implemented without a decision.
 - Keep liveness/static UI/state routes operational if lamp transport is unavailable; map dependency errors to 503 while retaining diagnostics.
+- Implement and test `GET /health/live` and `GET /health/ready` with the exact response schemas/status rules in `interface-contracts.md`. Liveness reports only process/runtime health; readiness checks configuration, persistence and automation startup, and excludes lamp connectivity.
+- Implement `GET /api/controller/status` from the injected application status, returning HTTP 200 while the lamp is unknown/disconnected and preserving transport/output unknown semantics.
 - Validate payloads and return stable JSON errors. Do not expose secrets, paths or stack traces.
 - Serve the canonical `shared-ui` assets through a mechanism compatible with the approved module layout; do not fork or edit UI.
 - Advertise truthful capabilities. Unknown ACK state remains unknown; do not label write attempt as acknowledged.
@@ -38,6 +40,7 @@ Test each handler's method, status, JSON shape, validation errors, missing resou
 
 - Endpoint matrix and handler behavior align with canonical UI and firmware schemas.
 - API remains available and serves cached state while fake lamp reports offline.
+- Liveness remains HTTP 200 during lamp offline; readiness reflects only local prerequisites; controller status explicitly reports `unknown` or `disconnected` lamp state.
 - Capabilities accurately represent implemented service support.
 - `gofmt` and API tests pass; report exact commands/results and routes deferred.
 

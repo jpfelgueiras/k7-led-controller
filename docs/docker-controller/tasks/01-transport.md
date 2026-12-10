@@ -20,6 +20,8 @@ Do not modify `arduino/`, `android/`, `pc-bridge/`, `shared-ui/`, root build fil
 
 Requires approved contract and scaffold. Implement the consumer-facing behavior in `interface-contracts.md`: read state, transient manual/preview, mode/time/schedule operations, status, cancellation. Preserve six-channel wire order. Current firmware and Go both discard ACK content; do not report confirmed/acknowledged output without proven response semantics. The protocol is `AA A5 cmdHi cmdLo [data] BB`; read-all consumes model echo and then a response. Use only commands found in source.
 
+The coordinator-owned `internal/config` parser resolves `K7_HOST`, `K7_PORT`, optional `K7_BIND_IP`, `K7_CONNECT_TIMEOUT` and `K7_RESPONSE_TIMEOUT`; the app passes parsed values into the transport. Do not read environment variables directly or duplicate their defaults/validation in the transport package.
+
 ## Implementation requirements
 
 - Use Go standard library and `context.Context` for operations/deadlines.

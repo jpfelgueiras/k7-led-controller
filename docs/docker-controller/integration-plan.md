@@ -2,22 +2,22 @@
 
 ## Bootstrap status and implementation gate
 
-Phase 0 and Phase 0.5 are approved. Shared model/interface/build scaffolding is prepared on `feature/docker-controller`; this bootstrap commit must be the common base for all task worktrees. It contains no workstream functionality. The coordinator creates the task worktrees after recording the bootstrap commit hash; independent work may start only within assigned paths and after the commit is verified.
+Phase 0, Phase 0.5 and Phase 0.6 are approved. Shared model/interface/build/runtime-configuration scaffolding is on `feature/docker-controller`. Baseline `3ea41f0` is the common ancestor and the runtime-contract resolution is now committed on the coordinator branch. Workstream branches with commits after `3ea41f0` should cherry-pick the contract commit after preserving their own work; a branch still at `3ea41f0` can fast-forward to it. Do not merge unfinished workstream branches into the coordinator branch.
 
 ## Proposed Git and worktree strategy
 
 1. Preserve existing `master` and all uncommitted user files. Confirm `origin` and `upstream` remotes and the repository's default branch without changing them.
 2. The approved bootstrap is on `feature/docker-controller`; do not use `master` for agent implementation.
-3. Create one sibling worktree per independent task, each on a topic branch based on the bootstrap commit: `feature/docker-transport`, `feature/docker-automation`, `feature/docker-api`, `feature/docker-packaging`, and `feature/docker-tests`. Workstream 06 integration stays in the coordinator worktree/branch and starts after the independent branches are reviewed.
+3. Existing sibling worktrees are assigned as follows: `docker/transport`, `docker/automation`, `docker/web-api`, `docker/packaging`, and `docker/tests`. Do not rename or recreate them while they contain active work. Workstream 06 integration stays in the coordinator worktree/branch and starts after the independent branches are reviewed.
 4. Give each agent its standalone task prompt plus `AGENTS.md` and the referenced docs. Assign exact owned paths from `parallel-development.md`. Agents do not merge, rebase or cherry-pick one another's work.
 5. Agents report completion with branch, changed paths, test/build commands and actual results, unresolved assumptions, interface deviations and blockers. Do not commit unless separately asked. If commits are approved later, keep one reviewable Conventional Commit per workstream; do not push.
 6. Coordinator reviews `git diff --check`, file ownership, API/interface deviations and test evidence in each branch. Integrate in the order below. Use merge commits or cherry-picks only after reviewing the chosen repository workflow; preserve all source history and never force-push.
 
-All worktrees share Git objects but not files. Keep worktree directories outside the main repository directory, such as sibling `../k7-led-controller-wt-transport`. The coordinator creates the five independent worktrees from the shared scaffold commit; do not launch implementation until the bootstrap commit and worktree bases are verified. Avoid parallel writes to shared documentation; task 06 updates integration docs only after collecting outcomes.
+All worktrees share Git objects but not files. Existing paths are sibling `../k7-led-controller-wt-transport`, `-automation`, `-api`, `-packaging`, and `-tests`. Workstream branches with commits after baseline `3ea41f0` should cherry-pick the runtime-contract commit from `feature/docker-controller` after their own work is committed and clean; packaging, still at baseline when inspected, can fast-forward merge it. Avoid parallel writes to shared documentation; task 06 updates integration docs only after collecting outcomes.
 
-## Shared scaffold delivered by Phase 0.5
+## Shared scaffold delivered by Phase 0.5 and 0.6
 
-Phase 0.5 provides `docker-controller/go.mod` (Go 1.22), common directories, `internal/domain` models and validation, `internal/contracts` component interfaces, root build/test targets, and documented interface contracts. This is shared scaffolding, not production behavior. Agents must treat bootstrap model/contract files and common build files as coordinator-owned. Do not let agents race to modify them.
+Phase 0.5 provides `docker-controller/go.mod` (Go 1.22), common directories, `internal/domain` models and validation, `internal/contracts` component interfaces, root build/test targets, and documented interface contracts. Phase 0.6 adds `internal/config` environment parsing/data-directory validation and health response DTOs plus runtime lifecycle/API contracts. This is shared scaffolding, not production behavior: the executable, handlers, app wiring and Docker packaging are still unimplemented. Agents must treat bootstrap model/contract/config files and common build files as coordinator-owned. Do not let agents race to modify them.
 
 Do not lock a storage technology yet. First define snapshot semantics and schema in interface docs; integration can choose versioned JSON with atomic replace unless a specific requirement favors SQLite.
 

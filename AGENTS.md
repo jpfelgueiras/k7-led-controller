@@ -422,20 +422,26 @@ Support Linux ARM64 where dependencies permit.
 
 Document any architecture-specific limitations.
 
-### 8.1 Proposed Configuration
+### 8.1 Approved Runtime Configuration
 
-The following environment variables are proposed:
+The runtime contract is defined in
+`docs/docker-controller/interface-contracts.md`. Supported variables are:
 
-    TZ=Europe/Lisbon
-    K7_HOST=192.168.4.1
-    K7_PORT=8266
-    K7_BIND_IP=
-    HTTP_HOST=
-    HTTP_PORT=8080
-    DATA_DIR=/data
-    LOG_LEVEL=info
+    TZ=Europe/Lisbon                 # IANA timezone
+    K7_HOST=192.168.4.1             # specific unicast IP literal
+    K7_PORT=8266                    # 1..65535
+    K7_BIND_IP=                     # optional source IP
+    K7_CONNECT_TIMEOUT=500ms        # >0 and <=1m
+    K7_RESPONSE_TIMEOUT=500ms       # >0 and <=1m
+    HTTP_HOST=<required LAN IP>     # specific unicast IP
+    HTTP_PORT=8080                  # 1..65535
+    DATA_DIR=/data                  # absolute writable path
+    LOG_LEVEL=info                  # debug|info|warn|error
 
-Final configuration names must be documented and consistent.
+`HTTP_HOST` is required and binds exactly the selected LAN IP; unspecified,
+multicast and IPv4 limited-broadcast addresses are rejected. There is no
+wildcard/default bind. The Go config package validates syntax and limits;
+the operating system bind confirms the configured address is available.
 
 Provide an `.env.example` file.
 
@@ -475,6 +481,14 @@ Distinguish between:
 - Application readiness.
 - Lamp connectivity.
 - Automation engine status.
+
+Runtime endpoints are `GET /health/live`, `GET /health/ready`, and
+`GET /api/controller/status`. Docker health checks call
+`k7-controller healthcheck`, which probes liveness only. Lamp connectivity
+must never change liveness or local readiness. The executable is
+`docker-controller/cmd/k7-controller/main.go` and is installed as
+`/usr/local/bin/k7-controller` in the image. See the shared interface
+contract for exact JSON responses and shutdown semantics.
 
 A disconnected lamp must not automatically mean that the
 container is unhealthy.
@@ -899,7 +913,7 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Phase 0.5 complete - Parallel Development Preparation.
+Current phase: Phase 0.6 complete - Runtime Contract Resolution.
 
 Phase 0 repository analysis is complete and approved. The selected
 architecture is a separate Go Linux controller that builds on the PC
@@ -907,14 +921,22 @@ Bridge's native HTTP/TCP patterns, with ESP32 behavior ported into
 deterministic Go automation and parity fixtures. A narrow shared pure
 core extraction may be reconsidered after parity is established.
 
-Phase 0.5 strategy and workstream prompts are approved. Shared Go models,
-component interfaces, common build targets, and standalone task prompts are
-included in the approved bootstrap commit on `feature/docker-controller`.
-That commit contains scaffolding only; no transport, automation, API,
-packaging, simulator or runtime functionality is implemented. Start
-workstreams 01–05 only from the committed baseline and within the exclusive
-ownership boundaries in `docs/docker-controller/parallel-development.md`.
-Workstream 06 remains sequential integration work.
+Phase 0.5 strategy and workstream prompts are approved. Phase 0.6 adds the
+shared runtime environment parser, data-directory validation, process and
+health response contracts, executable/build paths and task requirements.
+The `feature/docker-controller` branch contains shared contracts and config
+scaffolding only. Transport, automation, API and test-harness implementation
+commits exist in their isolated worktrees but are not integrated here;
+packaging can resume after syncing the resolved runtime contract. The
+executable, integrated runtime lifecycle and Docker image are not yet
+implemented.
+Active worktrees from baseline `3ea41f0` must synchronize the runtime-contract
+commit after preserving their owned-path changes: branches still at baseline
+can fast-forward; branches with task commits should cherry-pick that coordinator
+commit. Workstreams 01–05
+retain the exclusive ownership boundaries in
+`docs/docker-controller/parallel-development.md`; workstream 06 remains
+sequential integration work.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

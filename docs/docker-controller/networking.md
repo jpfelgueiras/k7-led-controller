@@ -17,24 +17,30 @@ Keep Ethernet as the default route. Configure the lamp Wi-Fi route as a connecte
 
 **Initial candidate: Docker host networking on Linux**, as required by project guidance, because it exposes host routes and source addresses directly and avoids an extra bridge route to an isolated lamp subnet. The application still must bind its HTTP server to an explicit LAN address where practical. Validate that Go socket dialing can bind to `K7_BIND_IP` (source IP) and that `HTTP_HOST`/`HTTP_PORT` do not conflict with host services.
 
-Host networking has no Docker port mapping/isolation and makes the app share the host network namespace. The host firewall controls exposure. Never bind to `0.0.0.0` by default without a documented choice; an unset `HTTP_HOST` should either fail clearly or bind to a deliberate configured interface. If the LAN address is dynamic, document how it is refreshed and whether wildcard binding plus host firewall is an acceptable installation choice.
+Host networking has no Docker port mapping/isolation and makes the app share the host network namespace. The host firewall controls exposure. Phase 0.6 resolves `HTTP_HOST` as a required specific unicast IP; wildcard binding is rejected. A bind error is fatal. If the LAN address is dynamic, reserve it with DHCP or update the configuration before starting the service.
 
 Alternative bridge networking is not the first choice: container routing may not select the Wi-Fi interface correctly, and standard bridge NAT can obscure source address/interface selection. Macvlan/ipvlan can place a container on an interface but add deployment and host reachability complexity. Reconsider only if host networking cannot meet binding/security needs or on a non-Linux Docker host. Docker Desktop VM networking is not equivalent to Linux host networking and is outside the initial target unless separately assessed.
 
 ## Configuration proposal
 
-Use the names proposed in AGENTS.md, validated at startup:
+Use the approved names, implemented and validated by `docker-controller/internal/config`:
 
 | Setting | Meaning | Initial expected value / behavior |
 | --- | --- | --- |
-| `K7_HOST` | Lamp TCP endpoint | `192.168.4.1` |
-| `K7_PORT` | Lamp TCP port | `8266` |
-| `K7_BIND_IP` | Optional host source IPv4 address | Empty means kernel route selection; configured value must be assigned to host |
-| `HTTP_HOST` | Web bind address | Explicit LAN address preferred; no hardcoded NIC name |
-| `HTTP_PORT` | Web port | `8080` |
-| `TZ` | Controller schedule timezone | IANA name such as `Europe/Lisbon`; host clock remains authoritative |
+| `TZ` | IANA schedule timezone | `Europe/Lisbon` |
+| `K7_HOST` | Lamp IP literal | `192.168.4.1` |
+| `K7_PORT` | Integer TCP port, 1–65535 | `8266` |
+| `K7_BIND_IP` | Optional unicast source IP literal; kernel route selection when unset | unset |
+| `K7_CONNECT_TIMEOUT` | Go duration, >0 through 1 minute | `500ms` |
+| `K7_RESPONSE_TIMEOUT` | Go duration, >0 through 1 minute | `500ms` |
+| `HTTP_HOST` | Required specific host IP; set to Ethernet/LAN IP, not wildcard | no default |
+| `HTTP_PORT` | Integer TCP port, 1–65535 | `8080` |
+| `DATA_DIR` | Absolute writable path | `/data` |
+| `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` | `info` |
 
-Timeouts/retry policy, data directory and log level should also be configurable (`K7_CONNECT_TIMEOUT`, `K7_RESPONSE_TIMEOUT`, `DATA_DIR`, `LOG_LEVEL`) if accepted during implementation. Do not use environment variables to configure host routes or Wi-Fi credentials.
+`HTTP_HOST` is required so startup cannot accidentally expose the UI on every host interface. Configure it to the host's Ethernet/LAN IP and reserve that address where DHCP is used. The application binds only `HTTP_HOST:HTTP_PORT`; a missing local address or occupied port is a clear startup error. The runtime process uses UID/GID 10001 in Docker, creates a missing data directory with mode `0750`, and requires the mounted directory to be writable by that identity. Full validation and endpoint semantics are in `interface-contracts.md`. Do not use environment variables to configure host routes or Wi-Fi credentials.
+
+The entry point is `docker-controller/cmd/k7-controller/main.go`, executable `k7-controller`. Build from repository root with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`. This yields `docker-controller/build/k7-controller`; the container installs it at `/usr/local/bin/k7-controller`.
 
 ## Source routing and subnet conflicts
 
@@ -58,7 +64,7 @@ Host networking makes the app observe interface and route changes without contai
 
 1. Verify Ethernet default route and Wi-Fi connected route before starting controller.
 2. Verify lamp destination route, source IP and egress interface with host tools.
-3. Start with lamp absent; confirm web/API bind to LAN and application/engine stay live.
+3. Start with lamp absent; confirm web/API bind to the configured LAN IP, `/health/live` remains 200, readiness reports local runtime state, and `/api/controller/status` reports the lamp disconnected/unknown.
 4. Restore lamp AP and confirm reconnect and one current-state reconciliation.
 5. Disconnect Ethernet; confirm controller remains operational locally and recovers LAN access later.
 6. Restart Wi-Fi/host routes and container independently; confirm no stale output replay.
