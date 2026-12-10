@@ -2,7 +2,7 @@
 
 ## Purpose and approval status
 
-Phase 0 and Phase 0.5 are approved. The Go definitions in `docker-controller/internal/domain/model.go` and `docker-controller/internal/contracts/contracts.go` are the compile-time source of truth for shared component boundaries. Individual workstream functionality remains out of scope until the shared scaffold is committed and worktrees are based on that commit. Contract changes require coordinator review before implementation proceeds.
+Phase 0, Phase 0.5 and Phase 0.6 are approved. The Go definitions in `docker-controller/internal/domain/model.go`, `docker-controller/internal/contracts/contracts.go`, and `docker-controller/internal/config/config.go` are the compile-time source of truth for shared data, component and process configuration contracts. Runtime contract resolution is committed after baseline `3ea41f0`; implementation worktrees must synchronize to this contract commit before relying on the additions. Contract changes require coordinator review before implementation proceeds.
 
 ## Package dependency direction
 
@@ -98,6 +98,39 @@ Single serialized worker consumes latest desired output and transport status. It
 ## HTTP contract reference
 
 Canonical source is `shared-ui/index.html` and `mobile.html`; firmware route definitions are in `arduino/src/ApiServer.cpp`. Phase 0 inventory includes `/api/version`, `/api/capabilities`, `/api/devices`, `/api/config`, `/api/state`, lamp read/preview/hand/push/master/time routes, presets/community presets/profiles, `/api/backup`, all ramp/feed/maintenance/siesta/lunar/acclimation/seasonal routes, warning status and output status. Task 03 must produce endpoint-by-endpoint contract tests from the actual route handlers before claiming compatibility. Route name alone is not sufficient; method, payload and response schemas must match.
+
+## Runtime configuration contract
+
+`docker-controller/internal/config.Config` and `config.Parse` are the source of truth for environment names, types, defaults and syntax/range validation. `HTTP_HOST` is intentionally required: set it to a specific LAN IP assigned to the host. This avoids silently binding the UI to every interface. Parsing rejects non-IP, unspecified and multicast addresses; the operating system bind confirms that the IP is locally available. The server binds exactly `net.JoinHostPort(HTTP_HOST, HTTP_PORT)`; a bind error is fatal and reported at startup. The container uses Linux host networking in the initial deployment, so no Docker port mapping is used. Do not configure routes or Wi-Fi credentials through the application.
+
+| Variable | Type and validation | Default |
+| --- | --- | --- |
+| `TZ` | IANA timezone name accepted by `time.LoadLocation` | `Europe/Lisbon` |
+| `K7_HOST` | Specific unicast IP literal for the lamp; unspecified, multicast and IPv4 limited-broadcast addresses rejected | `192.168.4.1` |
+| `K7_PORT` | Base-10 integer, 1–65535 | `8266` |
+| `K7_BIND_IP` | Optional unicast IP literal; unspecified, multicast and IPv4 limited-broadcast addresses rejected; it need not be present at startup, and a later bind/connect failure is a recoverable lamp-offline state | unset |
+| `K7_CONNECT_TIMEOUT` | Go duration, greater than 0 and at most 1 minute | `500ms` |
+| `K7_RESPONSE_TIMEOUT` | Go duration, greater than 0 and at most 1 minute | `500ms` |
+| `HTTP_HOST` | Required specific unicast IP literal for the intended LAN interface; unspecified, multicast and IPv4 limited-broadcast addresses rejected; OS bind verifies local availability | no default |
+| `HTTP_PORT` | Base-10 integer, 1–65535 | `8080` |
+| `DATA_DIR` | Absolute filesystem path | `/data` |
+| `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` (case-insensitive) | `info` |
+
+Unknown variables are ignored. Invalid values fail startup with the variable name and safe validation detail. Startup creates `DATA_DIR` with mode `0750` when missing, never changes permissions on an existing directory, and fails clearly if the effective process user cannot write there. The container runs as UID/GID `10001`; its `/data` mount must be writable by that identity. Persistent files use atomic replacement within `DATA_DIR`.
+
+## Process, health and lifecycle contract
+
+- Module: `docker-controller/`; source entry point: `docker-controller/cmd/k7-controller/main.go`; executable name: `k7-controller`.
+- From repository root, build with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`. The host artifact is `docker-controller/build/k7-controller`; the image installs it as `/usr/local/bin/k7-controller`.
+- Normal invocation starts the foreground service. `k7-controller healthcheck` performs an HTTP GET to the configured `HTTP_HOST:HTTP_PORT` liveness endpoint, with a 2-second request timeout; it exits zero only for HTTP 200 and JSON `status: "live"`, otherwise nonzero. It does not open a lamp connection.
+- `GET /health/live` returns HTTP 200 while the process can serve and its runtime supervisor has no fatal condition, with `{"status":"live","version":"<version-or-dev>","uptime_seconds":<integer>}`. It may return HTTP 503 with `status: "not_live"` for a fatal local runtime condition or while shutting down. Lamp connectivity is never a liveness condition.
+- `GET /health/ready` returns HTTP 200 and `{"status":"ready","checks":{"configuration":"ready","persistence":"ready","automation":"ready"}}` after configuration/state load and automation startup. It returns HTTP 503 and `status: "not_ready"` when one or more local prerequisites have not completed or failed; each check value is `"starting"`, `"ready"`, or `"failed"`. During shutdown, readiness is immediately `not_ready`. Lamp status is excluded from readiness checks; a disconnected lamp does not make the application unready.
+- `GET /api/controller/status` returns HTTP 200 while the application is live, including when the lamp is offline. The response is the `contracts.ControllerStatus` shape and reports `lamp.connection` as `unknown` before the first connection attempt, `connected` after a successful exchange, or `disconnected` after a failed/lost connection. It includes last exchange/attempt, last error, automation status and desired/attempted/acknowledged-if-proven output. Current protocol evidence does not prove ACK semantics; `acknowledgements_verified` remains false and output remains unknown unless later evidence changes this contract.
+- Startup fails for invalid configuration, inaccessible persistent storage, migration/state corruption that cannot be recovered, or failure to bind the configured HTTP address. It does not fail because the lamp cannot connect. The HTTP/API/UI starts while transport retries with bounded backoff.
+- On SIGTERM/SIGINT, mark readiness false first, stop accepting new application work, cancel and join automation/reconciliation/transport workers, then gracefully shut down HTTP within 15 seconds. Do not send an assumed-safe lamp command on shutdown. Compose `stop_grace_period` is at least 20 seconds.
+- Docker health checks call `k7-controller healthcheck` every 30 seconds, with a 3-second timeout, 20-second start period and 3 retries. They check liveness only; a lamp outage must not mark the container unhealthy. Readiness remains available for external/operator diagnostics and is not the Docker health test.
+
+`internal/config` implements parsing and validation of this environment contract and data-directory write access. The executable, HTTP handlers, application assembly, lamp status wiring and shutdown orchestration remain task 03/06 implementation work and must not be inferred complete from these definitions.
 
 ## Mock boundaries
 

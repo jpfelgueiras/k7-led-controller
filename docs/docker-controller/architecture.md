@@ -17,7 +17,7 @@ Phase 0 architecture was approved. This analysis remains the source for the impl
 | Presets | `arduino/src/Presets.h`, `community-presets/`, generated `pc-bridge/internal/bridge/presets.json`, Android assets | C++ definitions plus JSON copies | Built-in catalog has a generator/check path. Preset imports, profiles, and community catalog are UI/API concerns, not part of the numeric automation core. |
 | Tests and tools | `pc-bridge/internal/bridge/server_test.go`, `tools/mock_k7pro_lamp.py`, `tools/lamp_timing_test.py`, other `tools/*` | Go tests, Python scripts | Existing Go tests cover a few bridge transformations. No ESP32 effect unit test target or unified parity fixtures were found. There is a mock K7 Pro lamp script; its behavior needs review before reuse. |
 
-The checked-in tree also includes Android project metadata, website material and prebuilt firmware releases. These are distribution artifacts, not sources for a new runtime. `AGENTS.md` is an untracked user-provided file in the current worktree and was preserved.
+The checked-in tree also includes Android project metadata, website material and prebuilt firmware releases. These are distribution artifacts, not sources for a new runtime. The root `AGENTS.md` records repository-specific development policy and the approved phase status.
 
 ## ESP32 behavior and responsibilities
 
@@ -97,7 +97,7 @@ Choose option 1 as the product/runtime foundation, with a staged, narrow option 
 4. **Reconciler** — compares desired output to last acknowledged/known output, sends only necessary updates, marks output unknown on disconnect/restart, computes current output after reconnect rather than replaying missed ticks.
 5. **Persistence** — versioned JSON or SQLite decision deferred to Phase 1; atomic replacement, validation and migrations. Maintain compatibility/import path for firmware and PC backup schemas.
 6. **HTTP/API and static UI** — Go HTTP server compatible with ESP32 routes and schemas; embeds or serves the canonical `shared-ui` assets. Web server remains available when lamp connection is down.
-7. **Process/container** — foreground process, graceful signal handling, structured stdout/stderr logs and health endpoints. Docker networking should be a packaging choice, not application-owned Wi-Fi management.
+7. **Process/container** — `docker-controller/cmd/k7-controller/main.go` builds the `k7-controller` executable; it runs foreground with structured stdout/stderr logs and graceful signal handling. `/health/live` is independent of lamp status, `/health/ready` reports local prerequisites, and `/api/controller/status` reports lamp state. The exact runtime contract is in `interface-contracts.md`. Docker networking should be a packaging choice, not application-owned Wi-Fi management.
 
 Keep the PC Bridge as a supported limited product: add a distinct continuous-controller mode or, preferably, a separate `docker-controller` Go command/package sharing stable transport/API/domain packages. This prevents accidental change in PC Bridge behavior/capability claims while preserving code. The eventual code location is an implementation-phase decision; initial proposal favors `docker-controller/` as scoped in AGENTS, with selectively shared Go packages introduced only when there is a clear dependency direction and no import cycle.
 
