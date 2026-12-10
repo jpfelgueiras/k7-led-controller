@@ -1,181 +1,177 @@
-# Workstream 01 — Linux Lamp Transport Implementation Report
+# Workstream 01 - Linux Lamp Transport Implementation Report
 
 ## 1. Executive Summary
 
-**Assigned workstream:** 01 — Linux Lamp Transport. The task was to implement the Go TCP transport for one K7 Mini or Pro lamp: protocol encoding/decoding, serialized commands, deadlines, optional source-IP binding, bounded retries, and honest status reporting.
+Assigned workstream: 01 - Linux Lamp Transport and its approved remediation task.
 
-**Implementation status: Partially Complete.** The transport package implements the approved `contracts.Lamp` operations and is covered by local unit and TCP mock tests. It has not been tested with the shared task 05 simulator or physical hardware. The report identifies an unresolved protocol/domain question: firmware accepts up to 24 returned rows, while the approved domain model and transport require exactly 24. Upstream does not specify model-echo framing; implementation locates the state response by its `AB AA` marker.
+Implementation status: Partially Complete overall; remediation scope complete. All assigned transport defects are corrected and covered by regression tests. The approved integration gate still requires testing against the task 05 simulator. Real echo behavior and hardware compatibility remain unverified.
 
-Delivered functionality includes command packet encoding, strict state decoding, source-IP binding, per-operation connection setup, a single serialized command owner, operation deadlines, bounded retries for commands treated as idempotent, no retry for persistent `ALL_SET`, and transport status that never marks ACKs verified.
+Delivered behavior includes serialized, cancellable lamp operations; fast independent status snapshots; bounded TCP state-frame scanning; variable-length parsing; ErrIncompleteSchedule without partial schedules; UTC clock fields; bounded retries for safe operations; no retry for persistent ALL_SET; and status reporting that never treats a write as a verified lamp acknowledgement.
 
-**Original versus delivered scope:** Core transport scope was implemented within the assigned path. The shared TCP simulator, fixture integration, transient-output coalescing, hardware validation, application-level recovery/reconciliation, and runtime logging were not delivered by this workstream. Coalescing and recovery orchestration belong at integration or require a defined queue boundary; no queue exists in the approved `contracts.Lamp` call interface.
+Original scope versus delivered scope: Existing transport API and command set were retained. Remediation added cancellation-safe ownership and sockets, status snapshot isolation, a bounded 0-24 row decoder, short-name and filler-byte handling, UTC serialization, and regression coverage. The shared simulator is not integrated in this branch. Application recovery/reconciliation, persistent-state preservation, structured runtime logging, and hardware validation remain integration responsibilities.
 
 ## 2. Implementation Details
 
 ### Architecture and design
 
-The implementation is a standard-library-only Go package, `docker-controller/internal/transport`, depending on the approved `domain` and `contracts` packages. It opens a TCP connection for each operation and closes it when that operation finishes. A mutex serializes complete operations, including retries, so concurrent calls cannot interleave command/response handling.
+The package docker-controller/internal/transport uses only the Go standard library and approved contracts and domain packages. Each operation opens and closes its own TCP connection. A cancellable one-token channel serializes complete operations, including retries. Status uses a separate sync.RWMutex, so status reads do not wait for command ownership or socket I/O.
 
-Each dial may bind to an optional configured local IP. Connect, read, and write deadlines are applied independently and are shortened by a caller context deadline. A cancellation callback forces a live connection deadline so a blocked socket operation can return and release the serialized command owner.
+The protocol reader buffers at most 32 pre-response bytes plus one maximum state frame. It locates AB AA, then uses the advertised row count to find the mode, bounded model name, and BB terminator. It preserves bytes coalesced with the model echo. Preamble bytes are not interpreted as a model name or acknowledgement. The historical textual echo exists only as a provisional test fixture; production parsing does not depend on that text.
 
-Safe operations use bounded exponential retry attempts. The implementation retries state reads and idempotent set-style operations. `PushSchedule` sends `ALL_SET` once because it may persist lamp storage. It does not queue or coalesce transient commands.
+The decoder accepts 0-24 schedule rows and 0-11 model-name bytes. A structurally complete response with fewer than 24 rows returns contracts.ErrIncompleteSchedule and a zero LampSnapshot; no partial schedule is returned. Callers must retain their last valid persisted schedule. The approved domain model remains exactly 24 ordered rows.
+
+Clock sync and trailing clock fields in ALL_SET are converted with Time.UTC() before serialization. Existing channel order and schedule row order are preserved. Response bytes 2-3 are skipped as upstream does; request command 0x1008 remains encoded and is asserted by local TCP tests. Response magic and BB terminator are validated.
+
+Context cancellation registers a socket-close callback, so cancellation interrupts reads, writes, and drains without a later deadline assignment masking it. Read-state parsing occurs while the operation owns the command token, preventing an older parse error from overwriting a newer command's status. A context deadline simultaneous with a socket timeout is reported as context.DeadlineExceeded.
 
 ### Components and behaviors
 
-- `Config` and `Config.normalized()` provide endpoint, source IP, timeout, retry count, and retry backoff settings. Defaults are `192.168.4.1:8266`, 2 s connect, 5 s read, 2 s write, 2 attempts, and 100 ms initial backoff. Retry attempts are limited to 1–5.
-- `Transport` implements `contracts.Lamp`: `ReadState`, `SetManual`, `Preview`, `SetMode`, `SyncClock`, `PushSchedule`, and `Status`.
-- `Transport.execute()` owns the serialized operation, retry loop, and status updates.
-- `Transport.connect()` uses `net.Dialer` with optional `LocalAddr` source binding.
-- `Transport.write()`, `readStateFrame()`, and `drainResponse()` apply write/read deadlines and handle complete writes, partial response reads, and bounded best-effort control-response draining.
-- `encodeFrame()`, `decodeState()`, `identifyModel()`, `encodeSchedule()`, and `encodeTime()` implement packet serialization and state decoding.
-- State decoding validates response magic, response command, terminator, exact frame size, 24 ordered schedule rows, hour/minute ranges, channel limits, and recognized K7 Mini/Pro names.
-- `SetManual` uses command `0x1005`; `Preview` uses `0x1006`; `PushSchedule` uses `0x1007`. The routine brightness methods do not send a schedule persistence command.
-- `TransportStatus.Acknowledgements` remains false. A successful return means the local TCP operation completed; it does not establish a verified lamp acknowledgement or output state.
+- Config.normalized() supplies 192.168.4.1:8266, 500 ms connect, 5 s read, 2 s write, two retry attempts, and 100 ms initial backoff. It validates ports, timeouts, retry bounds, and optional source IP.
+- Transport implements contracts.Lamp: ReadState, SetManual, Preview, SetMode, SyncClock, and PushSchedule. Status() provides a copied status snapshot.
+- Transport.execute() acquires command ownership cancellably, applies bounded exponential retries, updates transport status, and releases ownership on every return path.
+- interruptOnCancel(), connect(), write(), and readStateFrame() provide socket cancellation, optional source-IP binding, deadlines, complete writes, and bounded state response parsing.
+- locateStateFrame() and decodeState() perform count-driven framing and validate response marker, row count, time/channel bounds, name length/model, and terminator. Incomplete schedules return a sentinel error without a partial snapshot.
+- encodeTime() and encodeSchedule() serialize wire clock fields in UTC.
+- SetManual uses 0x1005; Preview uses 0x1006; PushSchedule uses 0x1007 (ALL_SET) and is single-attempt. Control-response draining is best effort and is not acknowledgement validation.
+- Status() copies timestamp pointers. ConnectionConnected and LastExchangeAt indicate a completed transport operation only. Acknowledgements remains false.
 
 ### Upstream behavior reused and dependencies
 
-No upstream source files or packages were imported or modified. The implementation follows the commands, channel order, framing, state layout, name size, and response behavior inspected in `arduino/src/K7Lamp.cpp` and `pc-bridge/internal/k7tcp/client.go`. The 150 ms best-effort control response drain follows firmware behavior. The Go standard library is the only new dependency; no module dependency was added.
+No upstream source files were imported or modified. Command IDs, channel order, framing, response marker/terminator, row layout, name bound, UTC clock behavior, and the 0-24 row parser were checked against arduino/src/K7Lamp.cpp and pc-bridge/internal/k7tcp/client.go. The task 05 simulator README was used as provisional fixture documentation, not evidence of physical lamp behavior. No Go module dependency was added.
 
 ## 3. Files Created and Modified
 
-All three implementation files were created under the assigned exclusive path. No production source outside it was modified; no files were deleted.
+The remediation changed only the assigned transport path and this report. No files were deleted, and no files owned by another workstream were modified.
 
 | File | Change and purpose |
 | --- | --- |
-| `docker-controller/internal/transport/protocol.go` | Defines protocol command IDs and names, frame encoding, state response validation/decoding, model recognition, and schedule/time payload encoding. |
-| `docker-controller/internal/transport/transport.go` | Implements `contracts.Lamp`, endpoint configuration, optional source bind, command serialization, deadlines/cancellation, retries, and status. |
-| `docker-controller/internal/transport/transport_test.go` | Adds deterministic frame/decoder tests and local TCP tests for fragmented responses, cancellation, read/write deadlines, serialization, source bind failures, offline retry bounds, schedule command encoding, and status. |
+| docker-controller/internal/transport/protocol.go | Bounded response parsing, 0-24 row handling, ErrIncompleteSchedule, variable name lengths, response filler handling, validation, and UTC payload encoding. |
+| docker-controller/internal/transport/transport.go | Cancellable command ownership, independent status snapshots, socket-close cancellation, deadline normalization, bounded frame scanning, and parse/error status ordering. Existing methods, retries, and ACK confidence semantics are preserved. |
+| docker-controller/internal/transport/transport_test.go | Regression coverage for cancellation races, blocked-read status, canceled queued work, row/name bounds, malformed and oversized responses, echo/prefix handling, UTC payloads, and status snapshot isolation; retains original tests. |
+| docs/docker-controller/implementation/01-transport.md | This implementation and remediation handover report. |
 
-The implementation commit is `9ef0b52e9537c59191f363edea8f819b04543cc0`. This report is the only file added by the documentation commit.
+Original implementation commit: 9ef0b52e9537c59191f363edea8f819b04543cc0. Remediation source commit: 1b5044e3eb9f46ff432907071bbf0df7246856e6. This report update is committed separately after the source change.
 
 ## 4. Requirements Traceability
 
-| Task requirement | Status | Implementation and supporting tests | Limitation |
+| Assigned requirement | Status | Implementation and supporting tests | Remaining limitation |
 | --- | --- | --- | --- |
-| Use Go standard library and `context.Context` for operations/deadlines | Satisfied | `transport.go`: `ReadState`, command methods, `connect`, `write`, `readStateFrame`; cancellation test | A transport call has a context, but no shared fake clock is introduced. |
-| Serialize all operations through one command owner | Satisfied | `Transport.execute`; `TestConcurrentCommandsAreSerializedAndReportNoAckConfidence` | No queue/coalescing layer is implemented. |
-| Distinguish hand/preview updates from persistent `ALL_SET` | Satisfied | `SetManual`, `Preview`, `PushSchedule`; `TestPushScheduleUsesSingleAttemptAndScheduleCommand` | The application reconciler is outside this workstream. |
-| Validate frame, bounds, channels, lengths, model and schedule rows | Partially satisfied | `decodeState`; `TestDecodeStateAndRejectMalformedFrames` | Requires exactly 24 rows; firmware accepts counts up to 24. Requires a recognized model name in the state response. |
-| Return contextual, classifiable errors | Partially satisfied | Methods wrap network/decode errors with command and operation context using `%w` | Errors are not exported typed errors; callers can classify wrapped standard network/context errors, but not domain-specific categories. |
-| Bound connect/read/write timeouts and retry attempts | Satisfied | Config validation, deadlines, bounded attempt loop; offline, read deadline and write deadline tests | Retry test verifies bounded completion/status, not an instrumented exact attempt count. |
-| Retry only safe operations; never automatically repeat persistent writes | Satisfied | `execute` retry flag; `PushSchedule` passes `false` | Failure-after-write semantics cannot establish whether a lamp received a command; ACK remains unknown. |
-| Support optional local source IP; expose bind errors | Satisfied | `Config.SourceIP`, `connect`; `TestWriteDeadlineAndSourceBindError` | Route selection remains host-managed as specified. |
-| Track attempt, exchange, error, connection and ACK confidence | Satisfied | `Transport.Status`, `execute`, `finish`; serialization/status tests | “Exchange” records successful transport operation, not verified lamp acknowledgement. |
-| Coalesce only pending transient channel updates if a queue is specified | Not implemented | No queue is defined in `contracts.Lamp`; calls serialize synchronously | If integration introduces a pending-output queue, coalescing must be coordinated there without crossing mode/persistent operations. |
-| Do not add commands or assume ACK semantics | Satisfied | Only six source commands are defined; ACK flag remains false | Control response bytes are drained and discarded as upstream does. |
-| Deterministic framing, valid/malformed response, partial-read tests | Partially satisfied | `TestFrameEncodingPreservesWireOrder`, `TestDecodeStateAndRejectMalformedFrames`, `TestReadStateHandlesFragmentedTCPResponse` | Tests use a synthetic local frame, not task 05 evidence-derived fixtures. |
-| Deadline, cancellation, serialization, write error, source-bind tests | Satisfied | `TestReadStateDeadlineReturnsOfflineError`, `TestReadStateCancellationReleasesCommandOwner`, `TestConcurrentCommandsAreSerializedAndReportNoAckConfidence`, `TestWriteDeadlineAndSourceBindError` | No test exercises reconnect success after a prior failure. Cancellation test checks prompt return, not a second queued operation acquiring the mutex. |
-| Shared simulator/task 05 fixtures when available | Not applicable at implementation time | Local `net.Listener` mock tests are contained in this package | Shared simulator was not present/used; simulator integration remains for workstream 05/integration. |
-| No physical hardware access | Satisfied | No physical lamp was contacted | Hardware behavior remains unverified. |
+| Keep Status() fast and independent of blocked network operations | Satisfied | Separate statusMu; TestReadStateReturnsIncompleteScheduleWithoutBlockingStatus | No application-wide status aggregator here. |
+| Return independent status snapshots | Satisfied | Timestamp pointers copied in Transport.Status; TestStatusSnapshotDoesNotExposeMutableTimestamps | Status remains transport-only. |
+| Acquire command ownership cancellably and serialize complete operations | Satisfied | Transport.execute; TestCanceledQueuedCommandDoesNotReachLamp and TestConcurrentCommandsAreSerializedAndReportNoAckConfidence | Token channel does not promise FIFO fairness. |
+| Ensure cancellation interrupts sockets and cannot be overwritten by later deadlines | Satisfied | interruptOnCancel, preferContextError; TestReadStateCancellationReleasesCommandOwner, TestReadStateDeadlineCancellationIsNotOverwritten, TestReadStateDeadlineReturnsOfflineError | OS scheduling still applies; context error precedence is explicit. |
+| Parse bounded response frames with 0-24 rows and 0-11 name bytes | Satisfied | readStateFrame, locateStateFrame, decodeState; TestDecodeStateAcceptsEveryBoundedScheduleRowCount, TestDecodeStateAcceptsVariableBoundedModelNameLengths, TestReadStateRejectsOversizedResponsePrefix | Physical echo content and firmware variants are unverified. |
+| Reject malformed, oversized, truncated, and invalid bounded data | Satisfied | TestDecodeStateAndRejectMalformedFrames and stream tests for fragmented/coalesced, arbitrary prefixes, and oversized prefix | Stream truncation is bounded by response timeout; no physical lamp is available for validation. |
+| Return ErrIncompleteSchedule for fewer than 24 rows and no partial snapshot | Satisfied | decodeState and ReadState; row-count and incomplete-read tests | Caller-side persistence preservation remains for application assembly/task 05. |
+| Serialize clock fields as UTC | Satisfied | encodeTime, encodeSchedule; TestClockAndSchedulePayloadsUseUTC | Lamp timezone interpretation is hardware-unverified; UTC follows ESP32 source. |
+| Preserve command/terminator validation without inventing ACK semantics | Satisfied | Outgoing 0x1008 asserted by TCP servers; response marker and terminator validated; Acknowledgements remains false | Response bytes 2-3 are upstream filler, not a response command. Control bytes are discarded. |
+| Preserve bounded retries; never retry ALL_SET | Satisfied | execute, PushSchedule; TestRetryBoundedAndStatusOffline, TestPushScheduleUsesSingleAttemptAndScheduleCommand | A failed socket cannot prove whether the lamp received a write. |
+| Add required race and regression tests | Satisfied | Named tests above and full package suite | Shared task 05 consumer/simulator tests are pending integration. |
+| Respect workstream ownership and avoid hardware access | Satisfied | Diff is limited to transport files and this report; no hardware was contacted | None. |
 
 ## 5. Interface Contracts
 
-### Implemented contract
+Transport implements the approved contracts.Lamp interface without changing shared contracts. It consumes domain.Channels, the fixed 24-row domain.Schedule, contracts.LampMode, domain.LampSnapshot, and contracts.TransportStatus. ReadState returns a zero snapshot with an error satisfying errors.Is(err, contracts.ErrIncompleteSchedule) when a valid response contains fewer than 24 rows.
 
-`Transport` implements the approved `contracts.Lamp` methods and `Status() contracts.TransportStatus` without changing the shared contract. Inputs are validated `domain.Channels`, a `domain.Schedule`, `contracts.LampMode`, `context.Context`, or an explicit `time.Time`. `ReadState` returns a `domain.LampSnapshot` and an error. Write operations return transport errors only.
+transport.Config contains Host, Port, SourceIP, ConnectTimeout, ReadTimeout, WriteTimeout, RetryAttempts, and RetryBackoff. Defaults align with shared configuration: lamp 192.168.4.1:8266, connect 500ms, response 5s, write 2s, retry count 2, initial backoff 100ms. Application assembly must map internal/config.Config into this struct. This package does not configure host Wi-Fi, routing, or interfaces.
 
-### Configuration
+Transport failures update LastError and disconnected state. A complete TCP state response updates connection/exchange status even if state parsing fails; parse errors are returned and copied into LastError while the transport remains connected. A canceled queued call returns before touching the network. A successful write or short response drain is not an acknowledgement and never marks ACK confidence true.
 
-`transport.Config` fields are `Host`, `Port`, `SourceIP`, `ConnectTimeout`, `ReadTimeout`, `WriteTimeout`, `RetryAttempts`, and `RetryBackoff`. Defaults are set by `New`; invalid ports, negative/nonpositive timeouts, retry counts outside 1–5, negative backoff, and malformed source IPs are rejected. The package does not read environment variables; configuration workstream 06 must map runtime configuration to this struct.
-
-### Error and status behavior
-
-Errors include command/operation context and wrap underlying I/O errors where applicable. Failed operations update `LastError` and disconnected state. Successful transport operations update `LastExchangeAt` and clear `LastError`. The ACK confidence field is never set true. A successful TCP write/drain is not reported as a lamp acknowledgement.
-
-### Deviations and integration dependencies
-
-- The approved domain `Schedule` is exactly 24 rows. Firmware response parsing allows a `timeNum` up to 24, so valid firmware responses with fewer rows cannot be represented and are rejected. Integration must confirm 24 rows are guaranteed or coordinate a contract decision before accepting shorter schedules.
-- Upstream consumes a model echo as a read and then drains the response, but does not define the echo frame/length. The implementation scans for the documented response magic `AB AA`; this assumption needs review against task 05 fixtures and, if permitted later, hardware captures.
-- No shared contract changes were made.
-- Workstream 06 must compose this transport, map configuration, make recovery/reconciliation decisions, and expose status through the application/API. Workstream 05 should validate it with the shared lamp simulator. Workstream 04 must pass environment settings through to integration-owned configuration.
+There are no shared-contract deviations. Callers must honor ErrIncompleteSchedule by preserving the last valid persisted schedule and not replacing it with a fabricated or partial snapshot. Runtime assembly must trigger later operations and reconcile current desired output after connectivity returns. This package has no background reconnect loop or transient-output coalescing queue.
 
 ## 6. Testing and Validation
 
 ### Tests implemented
 
-Tests cover frame encoding and six-channel order; state decoding; invalid magic, command, terminator, length, row count, row time, channel bounds and model; fragmented state responses; context cancellation; read/write deadlines; concurrent command serialization; schedule command selection and payload length; config validation; source-IP bind errors; bounded offline retries; and honest ACK status.
+Tests cover command framing and channel order; valid and malformed response decoding; filler bytes; row counts 0-24; variable model-name lengths 0-11; invalid row times, channels, and models; fragmented and coalesced responses; no echo and unverified echo prefixes; bounded oversized prefixes; context cancellation and deadline races; blocked-read status; canceled queued commands; command serialization; UTC time and schedule fields; source binding; config; bounded retry behavior; single-attempt ALL_SET; independent status snapshots; and ACK confidence remaining false.
 
-### Exact executed commands and results
+### Toolchain and exact validation commands
 
-The tests/build were executed from `docker-controller/` with Go 1.24.12 (`darwin/arm64`):
+Validation used Go 1.27.5 on darwin/arm64 (the module declares Go 1.22). Commands were run from the module directory unless stated otherwise.
 
 | Command | Result |
 | --- | --- |
-| `/tmp/k7-go124/go/bin/gofmt -w internal/transport` | Passed; formatted assigned Go files. |
-| `/tmp/k7-go124/go/bin/go test ./...` | Passed: contracts had no tests; domain and transport packages passed. |
-| `/tmp/k7-go124/go/bin/go vet ./...` | Passed; no diagnostics. |
-| `/tmp/k7-go124/go/bin/go build ./...` | Passed. |
-| `/tmp/k7-go124/go/bin/go test -race ./...` | Passed: domain and transport packages; contracts had no tests. |
-| `git diff --check` / `git diff --cached --check` | Passed for implementation/report changes. |
+| gofmt -w internal/transport | Passed; formatted assigned Go files. |
+| go test ./internal/transport | Passed: 56 checks in the transport package. |
+| go test -race -count=5 ./internal/transport -run 'TestReadStateCancellationReleasesCommandOwner&#124;TestReadStateHandlesFragmentedTCPResponse&#124;TestConcurrentCommandsAreSerializedAndReportNoAckConfidence' | Passed: 15 test executions. |
+| go test -race -count=25 ./internal/transport -run 'TestReadStateDeadlineCancellationIsNotOverwritten' | Passed: 25 test executions. |
+| go test -race ./... | Passed: 80 tests/checks across four controller packages; contracts has no test files. |
+| make check (repository root) | Passed: formatting check, go vet ./..., go test ./..., and go build ./.... |
+| make test-race (repository root) | Passed: race tests for all controller packages. |
+| git diff --check | Passed after final report and source changes. |
 
-An initial run using a downloaded Go 1.22.12 toolchain built a test executable that aborted under the local macOS loader with `missing LC_UUID`. Verification was rerun successfully with Go 1.24.12. Go 1.22 runtime execution therefore remains unverified in this environment, although the module declares Go 1.22 compatibility.
+During development, a race run once observed a socket timeout instead of context.DeadlineExceeded at the context deadline. preferContextError() now resolves that boundary in favor of the caller context, and the 25-run regression plus final full race suite passed. A lock imbalance found by a focused test was corrected before final validation. No tests were skipped in the final commands.
 
 ### Untested scenarios and hardware requirements
 
-The shared task 05 simulator, golden/evidence-derived fixtures, exact retry attempt counts, recovery on a later successful connection, malformed command-response payloads, and full schedule row-count compatibility were not tested. No physical lamp validation was performed. Any hardware validation requires separate explicit approval and must confirm Mini/Pro identity strings, actual response row counts, model echo behavior, control response semantics, and command effects. ACK confidence must remain false until semantics are demonstrated.
+The shared task 05 simulator was not executable from this worktree; local TCP servers and synthetic response frames were used. No physical lamp validation was performed. Before claiming device compatibility, validate Mini/Pro identities, real echo/preamble behavior, row counts/name lengths, response timing, and command effects against the shared simulator and separately approved hardware. Do not infer ACK semantics from the provisional fixture.
 
 ## 7. Architectural Decisions
 
-| Decision | Rationale and alternative | Trade-off / assumption |
+| Decision | Rationale and alternatives | Trade-off or assumption |
 | --- | --- | --- |
-| Separate package and native Go TCP | Follows approved Go architecture and PC Bridge platform direction; no need to refactor existing `pc-bridge` package. | Behavior is reimplemented from inspected source rather than sharing code; parity depends on fixtures and review. |
-| One connection per operation and mutex serialization | Matches existing client pattern and avoids concurrent response ownership. | Calls queue behind the mutex, including backoff; there is no independent coalescing queue. |
-| Source binding uses `net.Dialer.LocalAddr` | Provides optional interface-address selection without interface-name assumptions or host route changes. | Host must assign the requested IP; failures surface to caller/status. |
-| Read state by locating `AB AA`, then reading fixed contract length | Handles a fragmented or coalesced echo/state stream more robustly than discarding one arbitrary TCP read; `AB AA` is upstream response magic. | Echo framing is undocumented, so uniqueness of this marker in the echo is an assumption. Response length follows the 24-row shared contract. |
-| Keep ACK confidence false and discard control response bytes | Firmware and PC Bridge discard those bytes; neither defines a validated ACK schema. | Status proves transport operation only and cannot establish lamp output. |
-| Never retry `ALL_SET` | It may persist lamp storage and command receipt may be uncertain after transport failure. | Caller receives an error and must use read/reconcile policy rather than replay blindly. |
-| Standard library only | Matches Phase 0.5 requirement and existing Go dependencies. | No third-party structured logger or test framework; runtime logging belongs to integration. |
+| Separate command-owner token and status lock | Status must not wait behind network I/O; context-selectable token allows queued calls to cancel. A single mutex could not satisfy both. | The token is serialized but not FIFO. |
+| Close the socket on context cancellation | Reliably interrupts blocked reads and writes without racing by resetting a later deadline. | A canceled operation may report cancellation even if bytes were just written; no acknowledgement is inferred. |
+| Bound stream search to 32 bytes before a frame and one maximum frame | Matches upstream readers' bounded echo consumption and caps memory/work. Searching arbitrary TCP chunks would lose coalesced response bytes. | The physical echo is undocumented; 32 bytes is based on upstream reader behavior, not hardware evidence. |
+| Use count-driven row parsing and return the shared incomplete sentinel | Upstream accepts up to 24 rows, while shared domain state requires exactly 24. Returning a partial domain schedule would invite accidental persistence. | Caller must preserve stored data on the sentinel error. |
+| Ignore state response bytes 2-3 | ESP32 and PC Bridge decoders skip them; simulator uses zero filler. Treating them as a response command was unsupported. | Outgoing command ID remains encoded and checked in request fixtures. |
+| Convert explicit times to UTC | Matches ESP32 clock-sync and schedule-write behavior, regardless of Go caller location. | Lamp-side timezone behavior has not been verified on hardware. |
+| Parse within command ownership; keep parse error separate from transport success | Prevents status races and prevents malformed state from causing blind TCP retries. | A complete transport exchange can have connected status with a parse LastError. |
+| Keep ALL_SET single-attempt and ACK confidence false | Command may persist lamp storage; neither source defines a verified acknowledgement schema. | Recovery/reconciliation must be decided by the application, not automatic schedule replay. |
 
-No deviation from the approved language, package dependency direction, or shared method signatures was made. The assumptions and row-count discrepancy above remain open for integration review.
+No architecture, language, dependency, or shared-interface deviation was introduced.
 
 ## 8. Known Limitations and Technical Debt
 
-- The decoder rejects schedules shorter than 24 rows, despite firmware's parser accepting any `timeNum` up to 24. The contract does not define padding or reconstruction for missing rows.
-- The state reader expects the complete 11-byte null-padded name field. Firmware's decoder tolerates a shorter name field when the received response is shorter, but this implementation's fixed response length/name recognition does not.
-- Model echo has no explicit upstream length/framing; response-marker scanning is tested only with a synthetic textual echo.
-- The transport does not coalesce pending transient outputs. There is no queue in the interface implementation; if runtime reconciliation introduces one, coalescing belongs at that boundary.
-- No automatic background reconnect loop exists. Each call opens a new connection and safe commands retry within that call; integration must trigger future attempts and reconcile current desired output.
-- Successful write status is not acknowledgement. The package cannot populate “last acknowledged output.”
-- The control response drain ignores response contents and errors, matching upstream's best-effort drain; status must not reinterpret it as ACK.
-- Errors are contextual wrapped errors rather than exported transport-specific typed categories.
-- There is no package-level structured logging; caller/integration owns operational logging.
-- Tests use local synthetic fixtures. Hardware compatibility, actual Mini/Pro names, short schedules, and lamp firmware variants are not verified.
-- Go 1.22 test execution could not be completed due the local loader issue; checks passed with Go 1.24.12.
+- The actual lamp echo bytes and frame timing remain undocumented. The production parser searches for AB AA in a bounded 32-byte preamble; the historical AB AA K7Pro BB text is only a provisional test fixture.
+- The task 05 simulator/consumer suite has not been run against this branch. The approved merge plan requires simulator coverage before integration acceptance.
+- The domain contract requires exactly 24 rows; shorter lamp responses return ErrIncompleteSchedule. Application code must preserve the last valid persisted schedule.
+- The decoder recognizes names containing K7Mini or K7Pro; additional firmware name variants are not known.
+- The transport does not run a background reconnect worker, perform output reconciliation, coalesce queued transient outputs, persist configuration, or provide structured application logging.
+- Successful TCP operations are not lamp acknowledgements. Acknowledgements remains false and acknowledged output is unavailable.
+- No physical lamp was contacted; protocol, output behavior, and firmware variant compatibility remain unverified.
+- Runtime validation used Go 1.27.5. Go 1.22 runtime execution was previously blocked by a local macOS loader error (missing LC_UUID); this remediation does not claim a Go 1.22 runtime test.
 
 ## 9. Integration Handover
 
-1. Review and merge this branch's transport path only after resolving the schedule row-count contract question or explicitly accepting strict 24-row behavior.
-2. Integrate the task 05 mock server/fixtures and verify success, malformed, delayed, partial, timeout, refusal, disconnection, and recovery cases. Keep unknown ACK behavior marked unknown in fixtures.
-3. In workstream 06, map `K7_HOST`, `K7_PORT`, `K7_BIND_IP`, timeout and retry configuration into `transport.Config`; do not move network/routing management into this package.
-4. Wire `contracts.Lamp` into the application/reconciler. Use `SetManual`/`Preview` for transient output and reserve `PushSchedule` for actual schedule writes. On recovery, calculate current output and reconcile; do not replay stale commands.
-5. Propagate `Status()` as attempted/unknown until an acknowledgement protocol is proven. Lamp unavailability must remain a recoverable application state.
-6. Confirm `AB AA` framing against simulator evidence and decide whether the protocol can guarantee the marker is unique outside state responses. Do not send exploratory commands to a physical lamp.
-7. Integration order in the approved plan is transport (01), automation/domain (02), web API (03), tests (05), then integration assembly (06); packaging (04) follows settled executable/config/health behavior. This branch touches only its assigned transport directory and is not expected to conflict with the other workstreams' owned paths.
+1. Follow docs/docker-controller/integration/merge-plan.md: transport is merge order 1, after the common remediation baseline. This branch replayed the approved Phase 0.6 and coordinator baseline changes; it does not merge or push other workstream branches.
+2. Before integration acceptance, run the task 05 simulator consumer tests against this transport. Include successful, fragmented/coalesced, malformed, delayed, partial, timeout, refusal, disconnect, and recovery cases. Preserve unknown ACK semantics in fixtures.
+3. In application assembly, map K7_CONNECT_TIMEOUT (500 ms) to dial and K7_RESPONSE_TIMEOUT (5 s) to the complete read-state operation. Keep write timeout at 2 s and best-effort control drain at 150 ms.
+4. On ErrIncompleteSchedule, preserve persisted 24-row schedule state; do not save or expose the zero error snapshot as a valid schedule.
+5. Compose the transport with the single reconciler. After reconnect, calculate current desired output and reconcile it; do not replay stale commands. Keep ALL_SET for intentional schedule persistence only.
+6. Expose transport connection, last error, and last operation as transport evidence only. Keep acknowledged output unknown unless a documented protocol acknowledgement is established.
+7. Ownership is limited to docker-controller/internal/transport/** plus this report. No direct source overlap with other workstreams is expected. The transport branch is reviewed before task 05 consumer and sequential task 06 assembly gates; no merge conflict is known.
 
-**Integration blockers:** Schedule responses with fewer than 24 rows have no approved mapping into the shared `domain.Schedule`. The model echo has no documented delimiter, so the marker scan needs simulator evidence/review. Transient coalescing is not provided by the synchronous transport and requires a defined integration queue if needed.
+**Outstanding integration blocker:** shared task 05 simulator coverage is required by the approved merge plan and has not been run. Hardware validation is separately gated and unauthorized in this task. There is no blocker to continuing independent integration work while that simulator check is prepared.
 
 ## 10. Git Information
 
-- **Assigned branch:** `docker/transport`
-- **Approved baseline:** `3ea41f0d7b98657ce9ebcae2c6ec4499a31629a8`
-- **Implementation commit:** `9ef0b52e9537c59191f363edea8f819b04543cc0` — `feat(docker): implement serialized lamp transport`
-- **Report commit:** this documentation-only commit, recorded in the completion message.
-- **Working tree:** clean after the report commit; implementation commit was clean before this report was added.
-- No merge or push was performed.
+- Assigned branch: docker/transport
+- Original scaffold baseline: 3ea41f0d7b98657ce9ebcae2c6ec4499a31629a8
+- Approved Phase 0.6 source commit: 0f39ab107ac37b45c1dcce724c2302b6f32b46d2, replayed locally as 74679fd
+- Approved coordinator baseline: 8ddce9968ec732cfeaff92065b4a719b525a7bc3, replayed locally as fac2b32
+- Existing implementation/report commits: 9ef0b52e9537c59191f363edea8f819b04543cc0 and 9e18a57ca590ee3cc850318f7d9ea3462e8e0493
+- Remediation source commit: 1b5044e3eb9f46ff432907071bbf0df7246856e6
+- Backup ref created before baseline replay: backup/docker-transport-pre-contract-sync at 9e18a57ca590ee3cc850318f7d9ea3462e8e0493
+- No workstream branch was merged and no changes were pushed.
 
 ## 11. Acceptance Criteria
 
 | Acceptance criterion | Assessment | Evidence |
 | --- | --- | --- |
-| Valid evidence-derived protocol fixtures round-trip and malformed/truncated responses fail explicitly | **Partially satisfied** | Synthetic valid response and malformed/truncated decoder cases pass in `TestDecodeStateAndRejectMalformedFrames`; evidence-derived task 05 fixture is not integrated. |
-| Commands cannot overlap on a connection and cancellation/timeouts release the command owner | **Partially satisfied** | Concurrent manual calls serialize; cancellation and read/write deadline tests return promptly. The tests do not assert that a second waiting operation proceeds after cancellation; each call also owns a separate connection. |
-| Retry is bounded; transient offline errors do not terminate a caller's process | **Partially satisfied** | Three-attempt configuration is capped; offline test returns an error promptly and status becomes disconnected. Exact attempt count and later reconnect recovery are not instrumented. |
-| No schedule persistence command is sent by routine output reconciliation path | **Partially satisfied** | Transport exposes distinct `SetManual`/`Preview` commands and `PushSchedule`/`ALL_SET`; no reconciliation path exists in this workstream to test. |
-| Transport reports attempted vs confirmed state honestly; no invented ACK behavior | **Satisfied** | `Acknowledgements` remains false; test asserts this; control payload is discarded. |
-| `gofmt` and package tests pass; report exact commands/results | **Satisfied** | Go 1.24.12 formatter, `go test ./...`, vet, build, and race tests passed as listed above. |
+| Branch includes the approved Phase 0.6 and remediation baseline before transport changes | Satisfied | 74679fd and fac2b32 replay the approved 0f39ab1 and 8ddce99 changes after the original implementation/report commits. |
+| Status is responsive during blocked network operations and returns independent snapshots | Satisfied | Separate lock and copied timestamp pointers; blocked-read and pointer-isolation regression tests pass. |
+| Command serialization is cancellable; canceled queued work never reaches the lamp | Satisfied | Token acquisition selects on ctx.Done(); TestCanceledQueuedCommandDoesNotReachLamp and repeated command serialization race tests pass. |
+| Cancellation interrupts socket I/O and deadline races return the caller context error | Satisfied | Socket-close callback, deadline normalization; TestReadStateCancellationReleasesCommandOwner and 25-run deadline race test pass. |
+| State parser handles bounded 0-24 rows and up to 11 name bytes, validating marker/terminator and rejecting malformed, oversized, and truncated data | Satisfied | Count/name/malformed/stream tests pass; outgoing request fixture checks command 0x1008. Physical echo remains unverified. |
+| Fewer than 24 rows return ErrIncompleteSchedule without a partial snapshot | Satisfied | Row-count and read tests assert sentinel identity and zero snapshot. Application persistence preservation remains downstream. |
+| Clock and ALL_SET time fields use UTC | Satisfied | Non-UTC input regression covers both encoded payloads. |
+| Transport status does not claim an acknowledgement; ALL_SET is not retried | Satisfied | Status/ACK and single-attempt schedule tests pass. |
+| Targeted repeated race tests, full race suite, make check, and make test-race pass | Satisfied | Exact final commands and results are recorded in Section 6. |
+| Shared simulator coverage and physical hardware verification | Partially satisfied | Local mock TCP coverage passes; shared simulator gate remains outstanding. Hardware verification is outside this task and was not performed. |
 
 ## 12. Final Assessment
 
-**Overall status: Partially Complete.** The transport implementation compiles, passes local unit/TCP tests, and stays within its assigned ownership boundary. It is suitable for integration review but should not be treated as hardware-verified or final protocol parity.
+**Remediation status: Complete. Overall transport workstream status: Partially Complete pending integration evidence.** The assigned code defects are resolved, regression tests pass under race instrumentation, and required build/check targets pass. The branch is ready for integration review under the approved transport-first order.
 
-Before production integration, resolve the exact-24-row contract versus firmware's up-to-24 parser behavior, validate echo/state framing and name length with shared simulator fixtures, and ensure the application layer performs current-state reconciliation after offline intervals. Keep ACK status unknown until supported by protocol evidence. No physical hardware work was performed.
+The remaining gate is to run the task 05 shared simulator consumer suite against this branch and verify caller behavior for ErrIncompleteSchedule. Physical lamp behavior remains explicitly unverified; no ACK or hardware compatibility claim is made. Do not merge or push this branch as part of the transport remediation task.
