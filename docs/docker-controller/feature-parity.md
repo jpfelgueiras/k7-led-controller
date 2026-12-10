@@ -1,6 +1,6 @@
 # Docker Controller Feature Parity Matrix
 
-Phase 0 status reflects source inspection only. No feature is claimed implemented or tested for the Docker controller. “Planned” means included in the Phase 0 recommendation, contingent on approval. The ESP32 source is authoritative: `arduino/src/ApiServer.cpp`, `Effects.cpp`, `Moon.cpp`, `Presets.h`, `K7Lamp.cpp`.
+The coordinator branch contains only shared scaffolding and approved contracts. Implementation work exists in isolated workstream branches and is not yet integrated. Docker statuses below describe integrated evidence only; all feature rows remain **Planned** until implementation and its tests are reviewed on the coordinator branch. See `integration/workstream-assessment.md` for branch-level reports and verified checks. The ESP32 source is authoritative: `arduino/src/ApiServer.cpp`, `Effects.cpp`, `Moon.cpp`, `Presets.h`, `K7Lamp.cpp`.
 
 Status vocabulary: **Not analysed**, **Planned**, **In progress**, **Implemented**, **Tested**, **Hardware verified**, **Not applicable**.
 
@@ -21,7 +21,7 @@ Status vocabulary: **Not analysed**, **Planned**, **In progress**, **Implemented
 | Smooth Ramp | `startRamp/stopRamp`, ramp task, `/api/ramp/*` | Planned | Always-on engine must own ticks; retain explicit-consent requirement and persisted state. Determine precise step/rate and takeover behavior. |
 | Fixed lunar cycle | `Moon.cpp`, lunar overlay and API | Planned | Use exact reference epoch, synodic period and rounding; behavior requires valid system time. |
 | Tracked lunar window | `lunarWindowNow`, `clampWindowToNight`, `applyLunarOverlay` | Planned | Preserve window shift/clamp and blue/cyan channel logic; validate date/time edge cases. |
-| Lunar start/stop/restore | `startLunar`, `stopLunar`, `/api/lunar/start|stop` | Planned | Resolve interaction with auto/manual and persistence/restart. |
+| Lunar start/stop/restore | `startLunar`, `stopLunar`, `lunarTask`, `rampTask`, `restoreScheduledOutputNow`, `lunarApplyNow`, `lunarRestoreNow`; `/api/lunar/start|stop` | Planned | Coordinator contract now models `LunarActive` separately from `LunarStopped`; see `decisions/lunar-precedence.md`. Steady-state ordering is source-derived, but transient task races are unresolved and all physical output behavior remains unverified. |
 | Feed mode | Feed profile in `Effects.cpp`, `/api/feed/*` | Planned | Firmware limits duration 1–60 min and intensity 1–100; mode precedence/exit must match. |
 | Maintenance mode | `buildMaintenanceChannels`, `/api/maintenance/*` | Planned | Device-specific profile; default 30 min/70%; ensure conflicts are serialized. |
 | Siesta | `siestaActiveNow`, `siestaTimeAllowed`, `applySiestaDimming`, `/api/siesta/*` | Planned | Uses allowed high-intensity interval found by 15-minute scan; ensure validation and schedule shift interactions match. |
@@ -39,7 +39,7 @@ Status vocabulary: **Not analysed**, **Planned**, **In progress**, **Implemented
 | Logs and diagnostics | Serial output, `/api/output/status`, warnings | Planned | Structured logs, last success/error, uptime, next scheduler update. |
 | API/UI compatibility | `ApiServer.cpp`, shared UI endpoint inventory in architecture doc | Planned | Route plus field-level compatibility; preserve capability flags, desktop and mobile UI behavior. |
 | Offline operation | local static assets; community catalog has network fallback | Planned | Core control/UI cannot rely on Internet; bundle community data or ensure cached data. |
-| Container health/readiness | No production Docker runtime yet; Phase 0.6 contract defined | Planned | `GET /health/live`, `GET /health/ready`, and `/api/controller/status`; Docker health checks liveness only and remain healthy when lamp is offline. |
+| Container health/readiness | No production Docker runtime yet; Phase 0.6 contract defined | Planned | `GET /health/live`, `GET /health/ready`, and `/api/controller/status`; in-memory snapshots must remain responsive during blocked transport operations. Docker health checks liveness only and remain healthy when lamp is offline. |
 
 ## Parity verification gates
 

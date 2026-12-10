@@ -27,6 +27,7 @@ Requires approved contracts/scaffold. Define handler-facing interfaces in the AP
 - Keep liveness/static UI/state routes operational if lamp transport is unavailable; map dependency errors to 503 while retaining diagnostics.
 - Implement and test `GET /health/live` and `GET /health/ready` with the exact response schemas/status rules in `interface-contracts.md`. Liveness reports only process/runtime health; readiness checks configuration, persistence and automation startup, and excludes lamp connectivity.
 - Implement `GET /api/controller/status` from the injected application status, returning HTTP 200 while the lamp is unknown/disconnected and preserving transport/output unknown semantics.
+- Accept a `contracts.HealthProvider` through `Options`; health/status handlers must read its in-memory snapshots and must not initiate lamp transport operations.
 - Validate payloads and return stable JSON errors. Do not expose secrets, paths or stack traces.
 - Serve the canonical `shared-ui` assets through a mechanism compatible with the approved module layout; do not fork or edit UI.
 - Advertise truthful capabilities. Unknown ACK state remains unknown; do not label write attempt as acknowledged.

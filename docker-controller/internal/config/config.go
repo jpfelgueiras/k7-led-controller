@@ -22,7 +22,7 @@ const (
 	DefaultDataDir         = "/data"
 	DefaultLogLevel        = "info"
 	DefaultConnectTimeout  = 500 * time.Millisecond
-	DefaultResponseTimeout = 500 * time.Millisecond
+	DefaultResponseTimeout = 5 * time.Second
 	MaxNetworkTimeout      = time.Minute
 )
 
