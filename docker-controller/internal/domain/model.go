@@ -119,11 +119,14 @@ type TimedMode struct {
 }
 
 type RuntimeState struct {
-	ManualOutput     *Channels  `json:"manual_output,omitempty"`
-	SmoothRampActive bool       `json:"smooth_ramp_active"`
-	RampConsent      bool       `json:"ramp_consent"`
-	LunarStopped     bool       `json:"lunar_stopped"`
-	TimedMode        *TimedMode `json:"timed_mode,omitempty"`
+	ManualOutput     *Channels `json:"manual_output,omitempty"`
+	SmoothRampActive bool      `json:"smooth_ramp_active"`
+	RampConsent      bool      `json:"ramp_consent"`
+	// LunarActive preserves the ESP32's explicitly active Lunar task state,
+	// independently of the automatic configuration and stop override.
+	LunarActive  bool       `json:"lunar_active"`
+	LunarStopped bool       `json:"lunar_stopped"`
+	TimedMode    *TimedMode `json:"timed_mode,omitempty"`
 }
 
 type LampSnapshot struct {

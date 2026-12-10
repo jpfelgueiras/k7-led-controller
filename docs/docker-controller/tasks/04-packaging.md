@@ -10,7 +10,7 @@ Read `AGENTS.md`, `docs/docker-controller/{architecture,networking,implementatio
 
 ## Assigned files and directories
 
-Own only `docker-controller/Dockerfile`, `docker-controller/docker-compose.yml`, `docker-controller/.env.example`, `docker-controller/README.md`, and `docker-controller/.dockerignore`.
+Own only `docker-controller/Dockerfile`, `docker-controller/docker-compose.yml`, `docker-controller/.env.example`, `docker-controller/README.md`, and `docker-controller/.dockerignore`. Coordinator-approved remediation may additionally assign the repository-root `.dockerignore` to this workstream.
 
 ## Must not modify
 
@@ -18,7 +18,7 @@ Do not edit Go source, tests, shared UI, existing platform files, root project d
 
 ## Dependencies and contracts
 
-Runtime contracts are resolved in `interface-contracts.md`. Build with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`; source entry point is `docker-controller/cmd/k7-controller/main.go`, host artifact `docker-controller/build/k7-controller`, image executable `/usr/local/bin/k7-controller`. Use the exact environment names, types and defaults in the contract. `HTTP_HOST` is required and must be configured to the host LAN IP. Docker health check must run `/usr/local/bin/k7-controller healthcheck`, which probes `/health/live`; it must not probe readiness or lamp state. Linux host networking remains the initial candidate; explain firewall and LAN bind requirements.
+Runtime contracts are resolved in `interface-contracts.md`. Build with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`; source entry point is `docker-controller/cmd/k7-controller/main.go`, host artifact `docker-controller/build/k7-controller`, image executable `/usr/local/bin/k7-controller`. Use the exact environment names, types and defaults in the contract. `HTTP_HOST` is required and must be configured to the host LAN IP. The Docker build must include canonical assets from repository-root `shared-ui/` and the local community preset index; use a repository-root build context and limit it with a root `.dockerignore`. Docker health check must run `/usr/local/bin/k7-controller healthcheck`, which probes `/health/live`; it must not probe readiness or lamp state. Linux host networking remains the initial candidate; explain firewall and LAN bind requirements.
 
 ## Implementation requirements
 

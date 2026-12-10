@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -77,5 +78,30 @@ func TestControllerConfigValidateEnforcesFirmwareModeRanges(t *testing.T) {
 	config.TimedModes.FeedDurationMinutes = 61
 	if err := config.Validate(); err == nil {
 		t.Fatal("feed duration above firmware maximum was accepted")
+	}
+}
+
+func TestRuntimeStateLunarActiveIsAdditiveAndIndependent(t *testing.T) {
+	// Older persisted snapshots omit lunar_active; the zero value keeps them
+	// readable and leaves LunarStopped as the automatic schedule override.
+	var old RuntimeState
+	if err := json.Unmarshal([]byte(`{"lunar_stopped":true}`), &old); err != nil {
+		t.Fatalf("decode prior runtime state: %v", err)
+	}
+	if old.LunarActive || !old.LunarStopped {
+		t.Fatalf("prior state mapped incorrectly: %+v", old)
+	}
+
+	want := RuntimeState{LunarActive: true, LunarStopped: false}
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatalf("encode runtime state: %v", err)
+	}
+	var got RuntimeState
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("decode runtime state: %v", err)
+	}
+	if got != want {
+		t.Fatalf("runtime Lunar flags changed in round trip: got %+v, want %+v", got, want)
 	}
 }

@@ -26,7 +26,7 @@ func TestParseDefaultsAndHTTPBind(t *testing.T) {
 	if cfg.HTTPPort != DefaultHTTPPort || cfg.DataDir != DefaultDataDir || cfg.LogLevel != slog.LevelInfo {
 		t.Fatalf("unexpected runtime defaults: %+v", cfg)
 	}
-	if cfg.ConnectTimeout != DefaultConnectTimeout || cfg.ResponseTimeout != DefaultResponseTimeout {
+	if DefaultResponseTimeout != 5*time.Second || cfg.ConnectTimeout != DefaultConnectTimeout || cfg.ResponseTimeout != DefaultResponseTimeout {
 		t.Fatalf("unexpected timeouts: %+v", cfg)
 	}
 	if got, want := cfg.HTTPAddress(), "192.168.1.10:8080"; got != want {
