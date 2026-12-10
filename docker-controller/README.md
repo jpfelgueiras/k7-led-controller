@@ -10,6 +10,12 @@ as `/usr/local/bin/k7-controller`. The Docker image targets Linux AMD64 and
 Linux ARM64 using Go's corresponding static build targets. Other OS and CPU
 targets are not declared or validated.
 
+Compose builds from the repository root so the image can include the canonical
+`shared-ui/` tree and local community preset index alongside the Go module. The
+root `.dockerignore` limits that context to those required inputs; there is no
+module-local ignore file because Docker uses the ignore file at the context
+root.
+
 ## Requirements
 
 - Docker Engine and the Docker Compose plugin on Linux.
@@ -72,7 +78,7 @@ HTTP address prevent startup. Lamp unavailability does not.
 | `K7_PORT` | `8266` | Lamp TCP port, 1–65535. |
 | `K7_BIND_IP` | unset | Optional host source IP for lamp connections. |
 | `K7_CONNECT_TIMEOUT` | `500ms` | TCP connect timeout; positive Go duration up to one minute. |
-| `K7_RESPONSE_TIMEOUT` | `500ms` | Lamp response timeout; positive Go duration up to one minute. |
+| `K7_RESPONSE_TIMEOUT` | `5s` | Full lamp state response timeout; positive Go duration up to one minute. |
 | `HTTP_HOST` | required | Specific unicast host LAN address to bind. |
 | `HTTP_PORT` | `8080` | HTTP port, 1–65535. |
 | `DATA_DIR` | `/data` | Persistent application data directory in container. |
@@ -121,10 +127,16 @@ check readiness or lamp reachability. Readiness is available separately at
 
 ## Offline operation and upgrades
 
-The controller and its UI run locally and do not require Internet access at
-runtime. Download/build the image and any desired community preset data while
-connected, then retain host access to the controller LAN address. Host clock
-and timezone configuration remain important to time-based lighting behavior.
+The image includes the canonical `shared-ui/` assets and the repository's
+reviewed `community-presets/index.json` at
+`/usr/share/k7-controller/shared-ui/` and
+`/usr/share/k7-controller/community-presets/index.json`. The executable must
+inject these local directories/files into the API and community-preset service;
+the UI and local preset API must not depend on the UI's public Internet
+fallback. The controller and its UI then run without Internet access at
+runtime. Download/build the image while connected, then retain host access to
+the controller LAN address. Host clock and timezone configuration remain
+important to time-based lighting behavior.
 
 To upgrade, preserve `.env` and `DATA_PATH`, obtain the new source/image, then
 run `docker compose up -d --build`. To stop, use `docker compose down`; this
@@ -136,6 +148,7 @@ deletes controller state.
 The executable implementation is integrated sequentially after the parallel
 workstreams. Until `cmd/k7-controller` and its HTTP handlers are present, the
 Docker image cannot be built and runtime health, SIGTERM, persistence and lamp
-offline behavior cannot be exercised end-to-end. Validate Compose with a
-configured `.env` once Docker Compose is installed; host networking behavior
+offline behavior cannot be exercised end-to-end. The image build also checks
+that the packaged UI entry points, vendor CSS and local preset index are
+present. Validate Compose with a configured `.env`; host networking behavior
 must be validated on the target Linux host, not inferred from Docker Desktop.
