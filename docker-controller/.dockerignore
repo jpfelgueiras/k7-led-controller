@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+data/
+build/
+*.log
+.git/
+.gitignore
