@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 
@@ -48,6 +49,86 @@ def compose_config(*, http_host: str | None) -> subprocess.CompletedProcess[str]
 
 
 class PackagingRegressionTests(unittest.TestCase):
+    def test_buildkit_applies_root_ignore_rules_to_context(self) -> None:
+        docker = shutil.which("docker")
+        if docker is None:
+            self.skipTest("Docker Buildx is required for build-context regression checks")
+
+        daemon = subprocess.run([docker, "info"], capture_output=True, check=False)
+        buildx = subprocess.run([docker, "buildx", "version"], capture_output=True, check=False)
+        if daemon.returncode != 0 or buildx.returncode != 0:
+            self.skipTest("a reachable Docker daemon and Buildx are required")
+
+        with tempfile.TemporaryDirectory(prefix="k7-packaging-context-") as temporary:
+            context = Path(temporary) / "context"
+            output = Path(temporary) / "output"
+            context.mkdir()
+            shutil.copyfile(REPO / ".dockerignore", context / ".dockerignore")
+
+            fixtures = {
+                "docker-controller/go.mod": "module example.test/controller\n",
+                "docker-controller/cmd/k7-controller/main.go": "package main\n",
+                "docker-controller/.env.example": "HTTP_HOST=\n",
+                "docker-controller/.env": "SECRET=must-not-enter-context\n",
+                "docker-controller/data/state.json": "persistent state\n",
+                "docker-controller/build/output": "generated output\n",
+                "docker-controller/packaging_test.py": "test source\n",
+                "shared-ui/index.html": "canonical UI\n",
+                "shared-ui/vendor/bootstrap.min.css": "vendor asset\n",
+                "community-presets/index.json": "[]\n",
+                "community-presets/other.json": "not packaged\n",
+                "android/app.kt": "unrelated platform\n",
+                ".env": "SECRET=must-not-enter-context\n",
+                "AGENTS.md": "unrelated root file\n",
+            }
+            for relative, contents in fixtures.items():
+                path = context / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(contents)
+
+            result = subprocess.run(
+                [
+                    docker,
+                    "buildx",
+                    "build",
+                    "--file",
+                    "-",
+                    "--output",
+                    f"type=local,dest={output}",
+                    ".",
+                ],
+                cwd=context,
+                input="FROM scratch\nCOPY . /context/\n",
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            for relative in (
+                "docker-controller/go.mod",
+                "docker-controller/cmd/k7-controller/main.go",
+                "docker-controller/.env.example",
+                "shared-ui/index.html",
+                "shared-ui/vendor/bootstrap.min.css",
+                "community-presets/index.json",
+            ):
+                with self.subTest(included=relative):
+                    self.assertTrue((output / "context" / relative).is_file())
+
+            for relative in (
+                ".env",
+                "AGENTS.md",
+                "docker-controller/.env",
+                "docker-controller/data/state.json",
+                "docker-controller/build/output",
+                "docker-controller/packaging_test.py",
+                "community-presets/other.json",
+                "android/app.kt",
+            ):
+                with self.subTest(excluded=relative):
+                    self.assertFalse((output / "context" / relative).exists())
+
     def test_build_context_contains_canonical_ui_and_local_presets(self) -> None:
         result = compose_config(http_host="192.0.2.10")
         self.assertEqual(result.returncode, 0, result.stderr)
