@@ -1,8 +1,8 @@
 services:
   k7-controller:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: docker-controller/Dockerfile
     image: k7-controller:local
     network_mode: host
     restart: unless-stopped
@@ -13,7 +13,7 @@ services:
       K7_PORT: ${K7_PORT:-8266}
       K7_BIND_IP: ${K7_BIND_IP:-}
       K7_CONNECT_TIMEOUT: ${K7_CONNECT_TIMEOUT:-500ms}
-      K7_RESPONSE_TIMEOUT: ${K7_RESPONSE_TIMEOUT:-500ms}
+      K7_RESPONSE_TIMEOUT: ${K7_RESPONSE_TIMEOUT:-5s}
       HTTP_HOST: ${HTTP_HOST:?Set HTTP_HOST to the host LAN IPv4 or IPv6 address}
       HTTP_PORT: ${HTTP_PORT:-8080}
       DATA_DIR: /data

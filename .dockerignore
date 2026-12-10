@@ -1,0 +1,23 @@
+# This repository is the build context, but only the controller and its
+# canonical local web/preset assets are required by the image.
+*
+!docker-controller/
+!docker-controller/**
+!shared-ui/
+!shared-ui/**
+!community-presets/
+community-presets/*
+!community-presets/index.json
+
+# Never send local secrets, runtime state, generated output or repository
+# metadata to the daemon, even when they are inside an allowed source tree.
+**/.git
+**/.env
+**/.env.*
+!docker-controller/.env.example
+**/data
+**/build
+**/*.log
+**/node_modules
+**/target
+docker-controller/packaging_test.py
