@@ -39,7 +39,7 @@ Status vocabulary: **Not analysed**, **Planned**, **In progress**, **Implemented
 | Logs and diagnostics | Serial output, `/api/output/status`, warnings | Planned | Structured logs, last success/error, uptime, next scheduler update. |
 | API/UI compatibility | `ApiServer.cpp`, shared UI endpoint inventory in architecture doc | Planned | Route plus field-level compatibility; preserve capability flags, desktop and mobile UI behavior. |
 | Offline operation | local static assets; community catalog has network fallback | Planned | Core control/UI cannot rely on Internet; bundle community data or ensure cached data. |
-| Container health/readiness | No current Docker implementation | Planned | Liveness independent of lamp; separate application readiness from lamp connection and engine status. |
+| Container health/readiness | No production Docker runtime yet; Phase 0.6 contract defined | Planned | `GET /health/live`, `GET /health/ready`, and `/api/controller/status`; Docker health checks liveness only and remain healthy when lamp is offline. |
 
 ## Parity verification gates
 

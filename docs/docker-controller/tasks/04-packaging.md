@@ -18,13 +18,13 @@ Do not edit Go source, tests, shared UI, existing platform files, root project d
 
 ## Dependencies and contracts
 
-Requires approved Go module/executable path, env names/defaults, data path, health endpoint and HTTP bind semantics. Proposed names are in `networking.md`: `TZ`, `K7_HOST`, `K7_PORT`, `K7_BIND_IP`, `HTTP_HOST`, `HTTP_PORT`, `DATA_DIR`, `LOG_LEVEL`; use only after confirmation against task 06 config. Linux host networking is a candidate with reduced port isolation; explain firewall and LAN bind requirements.
+Runtime contracts are resolved in `interface-contracts.md`. Build with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`; source entry point is `docker-controller/cmd/k7-controller/main.go`, host artifact `docker-controller/build/k7-controller`, image executable `/usr/local/bin/k7-controller`. Use the exact environment names, types and defaults in the contract. `HTTP_HOST` is required and must be configured to the host LAN IP. Docker health check must run `/usr/local/bin/k7-controller healthcheck`, which probes `/health/live`; it must not probe readiness or lamp state. Linux host networking remains the initial candidate; explain firewall and LAN bind requirements.
 
 ## Implementation requirements
 
 - Multi-stage, reproducible build; pinned base image versions/digests where repository practice permits; non-root runtime; foreground process and signal propagation.
 - Target Linux AMD64 first and ARM64 if dependencies/build permit. State unsupported targets accurately.
-- Compose persists `/data`, uses restart policy and meaningful liveness health check that does not fail merely because lamp is disconnected.
+- Compose persists `/data` for runtime UID/GID 10001, uses restart policy, a 20-second stop grace period and the specified liveness-only health check. Lamp disconnection must not fail the health check.
 - Do not require privileged container, Docker socket or unnecessary capabilities. Document host-network trade-offs and optional deployment constraints.
 - Include offline operation, host-managed Wi-Fi, Ethernet default route, source-IP binding, subnet collision and firewall guidance from `networking.md`.
 - No credentials, image publishing, releases or automatic privileged networking.
@@ -36,9 +36,9 @@ After task 06 integrates executable: run Dockerfile build and `docker compose co
 
 ## Acceptance criteria
 
-- Container builds reproducibly for declared targets, runs non-root/foreground and receives SIGTERM.
+- Container builds reproducibly for declared targets, runs non-root (UID/GID 10001) in the foreground and receives SIGTERM.
 - Persistent mount is explicit; replacement does not erase `/data`.
-- Health reports application state, not lamp reachability alone.
+- Health invokes `k7-controller healthcheck` with a 30-second interval, 3-second timeout, 20-second start period and 3 retries; it tests only `/health/live`, never lamp reachability or readiness.
 - Compose config is valid and defaults expose web server only as documented.
 - Deployment doc covers network risks and has no unverified interface-name assumptions.
 

@@ -10,7 +10,7 @@ Read `AGENTS.md`, all `docs/docker-controller/*.md` relevant to architecture/con
 
 ## Assigned files and directories
 
-Own only `docker-controller/cmd/**`, `docker-controller/internal/app/**`, `docker-controller/internal/config/**`, `docker-controller/internal/persistence/**`, and `docker-controller/internal/reconcile/**`. The shared `go.mod` and root build configuration are bootstrap-owned; change them only with coordinator approval. Coordinate any new test files with task 05; integration-specific tests must remain under `docker-controller/tests/integration/**` if approved.
+Own only `docker-controller/cmd/**`, `docker-controller/internal/app/**`, `docker-controller/internal/config/**`, `docker-controller/internal/persistence/**`, and `docker-controller/internal/reconcile/**`. The Phase 0.6 files `internal/config/config.go` and `internal/config/config_test.go` are shared coordinator scaffolding: preserve their contract and extend them only with coordinator review. The shared `go.mod` and root build configuration are bootstrap-owned; change them only with coordinator approval. Coordinate any new test files with task 05; integration-specific tests must remain under `docker-controller/tests/integration/**` if approved.
 
 ## Must not modify
 
@@ -19,6 +19,8 @@ Do not edit task-owned `internal/{transport,domain,automation,api}/`, `tests/**`
 ## Dependencies and contracts
 
 Requires approved contracts and reviewed outputs from tasks 01–05. Use their interfaces; do not clone calculations or protocol behavior. Persistence schema remains versioned and preserves accepted config/backup fields. Config variable names/defaults must align with `networking.md` and approved packaging. Timed modes store absolute expiry, not monotonic timestamps.
+
+Phase 0.6 supplies `internal/config` parsing/data-directory scaffolding and the exact runtime/health contract. Implement `cmd/k7-controller/main.go` at the agreed path and wire the required environment variables, exact `HTTP_HOST:HTTP_PORT` bind, health endpoints, controller status, foreground lifecycle and `k7-controller healthcheck` subcommand. Preserve the contract's distinction between liveness, readiness and lamp connection state.
 
 ## Implementation requirements
 
@@ -38,6 +40,7 @@ Use task 05 simulator, fake clock and failure fakes. Test config validation, mig
 ## Acceptance criteria
 
 - Integrated service builds and starts with lamp absent, serves UI/API and reports offline status.
+- `/health/live` returns 200 with the lamp absent; `/health/ready` becomes ready after local startup prerequisites pass; `/api/controller/status` reports unknown/disconnected lamp state without changing liveness/readiness.
 - Restart reloads configuration and safely recomputes current desired output.
 - Persistence interruption does not replace a valid state with partial JSON.
 - Reconnect emits only present appropriate output, with bounded retries and no write amplification.
