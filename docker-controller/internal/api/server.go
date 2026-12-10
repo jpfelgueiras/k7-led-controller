@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 )
 
 var (
@@ -33,6 +35,7 @@ type Services interface {
 
 type Options struct {
 	Services Services
+	Health   contracts.HealthProvider
 	Version  string
 	// Assets is the canonical shared-ui directory (index.html, mobile.html,
 	// vendor/ and favicon.png). It is supplied by the executable because Go's
@@ -42,15 +45,19 @@ type Options struct {
 
 type Server struct {
 	services Services
+	health   contracts.HealthProvider
 	version  string
 	assets   fs.FS
 }
 
 func New(options Options) http.Handler {
-	s := &Server{services: options.Services, version: options.Version, assets: options.Assets}
+	s := &Server{services: options.Services, health: options.Health, version: options.Version, assets: options.Assets}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.root)
 	mux.HandleFunc("/static/", s.static)
+	mux.HandleFunc("/health/live", s.healthLive)
+	mux.HandleFunc("/health/ready", s.healthReady)
+	mux.HandleFunc("/api/controller/status", s.controllerStatus)
 	paths := make(map[string]struct{})
 	for _, route := range routes {
 		if _, ok := paths[route.path]; ok {
@@ -135,7 +142,100 @@ var routes = []routeSpec{
 	{path: "/api/lunar/schedule", method: http.MethodPost, operation: "update", resource: "lunar", body: requiredBody},
 	{path: "/api/warnings/status", method: http.MethodGet, operation: "get", resource: "warnings"},
 	{path: "/api/output/status", method: http.MethodGet, operation: "get", resource: "output"},
-	{path: "/api/wifi/signal", method: http.MethodGet, operation: "get", resource: "wifi.signal"},
+	{path: "/api/wifi/signal", method: http.MethodGet, operation: "unavailable"},
+}
+
+func (s *Server) healthLive(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	if s.health == nil {
+		version := s.version
+		if version == "" {
+			version = "dev"
+		}
+		writeJSON(w, http.StatusServiceUnavailable, contracts.LivenessResponse{
+			Status: "not_live", Version: version, UptimeSeconds: 0,
+		})
+		return
+	}
+	response := s.health.Liveness()
+	status := http.StatusServiceUnavailable
+	if response.Status == "live" && response.UptimeSeconds >= 0 {
+		status = http.StatusOK
+	} else {
+		response.Status = "not_live"
+		if response.UptimeSeconds < 0 {
+			response.UptimeSeconds = 0
+		}
+	}
+	if response.Version == "" {
+		response.Version = s.version
+		if response.Version == "" {
+			response.Version = "dev"
+		}
+	}
+	writeJSON(w, status, response)
+}
+
+func (s *Server) healthReady(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	if s.health == nil {
+		writeJSON(w, http.StatusServiceUnavailable, contracts.ReadinessResponse{
+			Status: "not_ready",
+			Checks: contracts.ReadinessChecks{Configuration: "failed", Persistence: "failed", Automation: "failed"},
+		})
+		return
+	}
+	response := s.health.Readiness()
+	response.Checks.Configuration = normalizeReadinessCheck(response.Checks.Configuration)
+	response.Checks.Persistence = normalizeReadinessCheck(response.Checks.Persistence)
+	response.Checks.Automation = normalizeReadinessCheck(response.Checks.Automation)
+	allReady := response.Checks.Configuration == "ready" &&
+		response.Checks.Persistence == "ready" && response.Checks.Automation == "ready"
+	status := http.StatusServiceUnavailable
+	if response.Status == "ready" && allReady {
+		status = http.StatusOK
+	} else {
+		response.Status = "not_ready"
+	}
+	writeJSON(w, status, response)
+}
+
+func (s *Server) controllerStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	if s.health == nil {
+		writeError(w, http.StatusServiceUnavailable, "Runtime status unavailable")
+		return
+	}
+	if s.health.Liveness().Status != "live" {
+		writeError(w, http.StatusServiceUnavailable, "Controller is not live")
+		return
+	}
+	status := s.health.ControllerStatus()
+	// Current protocol implementations discard control response bytes. Do not
+	// expose an acknowledgement or known output until the protocol proves one.
+	status.Lamp.Acknowledgements = false
+	status.Output.LastAcknowledged = nil
+	status.Output.LastAcknowledgedAt = nil
+	status.Output.Unknown = true
+	writeJSON(w, http.StatusOK, status)
+}
+
+func normalizeReadinessCheck(value string) string {
+	switch value {
+	case "starting", "ready", "failed":
+		return value
+	default:
+		return "failed"
+	}
 }
 
 func (s *Server) route(w http.ResponseWriter, r *http.Request, spec routeSpec) {
@@ -148,7 +248,15 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request, spec routeSpec) {
 		return
 	}
 	if spec.operation == "version" {
-		writeJSON(w, http.StatusOK, map[string]string{"platform": "docker_controller", "transport": "direct_lamp", "firmware": s.version, "target": "Docker"})
+		version := s.version
+		if version == "" {
+			version = "dev"
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"platform": "docker_controller", "transport": "direct_lamp", "firmware": version, "target": "Docker", "git": "unknown"})
+		return
+	}
+	if spec.operation == "unavailable" {
+		writeError(w, http.StatusServiceUnavailable, "Wi-Fi signal telemetry is unavailable")
 		return
 	}
 	if spec.operation == "devices" {
