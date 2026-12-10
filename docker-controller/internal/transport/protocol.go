@@ -7,17 +7,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
 
 const (
-	frameStart0 = 0xaa
-	frameStart1 = 0xa5
-	frameEnd    = 0xbb
-	response0   = 0xab
-	response1   = 0xaa
-	channels    = domain.ChannelCount
-	maxNameSize = 11
+	frameStart0  = 0xaa
+	frameStart1  = 0xa5
+	frameEnd     = 0xbb
+	response0    = 0xab
+	response1    = 0xaa
+	channels     = domain.ChannelCount
+	maxNameSize  = 11
+	maxRows      = domain.ScheduleRows
+	maxEchoSize  = 32
+	maxFrameSize = 4 + channels + 1 + maxRows*8 + 1 + maxNameSize + 1
 )
 
 type command uint16
@@ -58,49 +62,63 @@ func encodeFrame(cmd command, data []byte) []byte {
 }
 
 func decodeState(frame []byte, observedAt time.Time) (domain.LampSnapshot, error) {
-	if len(frame) < 4+channels+1+1+maxNameSize+1 {
+	if len(frame) < 4+channels+1+1+1 {
 		return domain.LampSnapshot{}, fmt.Errorf("read state: frame too short: %d bytes", len(frame))
+	}
+	if len(frame) > maxFrameSize {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: frame exceeds %d bytes: %d", maxFrameSize, len(frame))
 	}
 	if frame[0] != response0 || frame[1] != response1 {
 		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid response magic %02x %02x", frame[0], frame[1])
 	}
-	if decodeCommand(frame) != cmdAllRead {
-		return domain.LampSnapshot{}, fmt.Errorf("read state: unexpected response command %04x", decodeCommand(frame))
+	// Upstream response decoders skip bytes 2–3; they are not a response
+	// command field. The request command is validated by frame encoding/tests.
+	pos := 4
+	var out domain.LampSnapshot
+	copy(out.Manual[:], frame[pos:pos+channels])
+	if err := out.Manual.Validate(); err != nil {
+		return domain.LampSnapshot{}, fmt.Errorf("read state manual channels: %w", err)
+	}
+	pos += channels
+	count := int(frame[pos])
+	pos++
+	if count > maxRows {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid schedule row count %d (maximum %d)", count, maxRows)
+	}
+	minimumLength := 4 + channels + 1 + count*8 + 1 + 1
+	if len(frame) < minimumLength {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: truncated frame for %d rows: %d bytes", count, len(frame))
+	}
+	modePos := pos + count*8
+	namePos := modePos + 1
+	nameLen := len(frame) - namePos - 1
+	if nameLen < 0 || nameLen > maxNameSize {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid name length %d (maximum %d)", nameLen, maxNameSize)
 	}
 	if frame[len(frame)-1] != frameEnd {
 		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid terminator %02x", frame[len(frame)-1])
 	}
-	pos := 4
-	var out domain.LampSnapshot
-	copy(out.Manual[:], frame[pos:pos+channels])
-	pos += channels
-	count := int(frame[pos])
-	pos++
-	if count != domain.ScheduleRows {
-		return domain.LampSnapshot{}, fmt.Errorf("read state: expected %d schedule rows, got %d", domain.ScheduleRows, count)
-	}
-	if len(frame) != pos+count*8+1+maxNameSize+1 {
-		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid frame length %d for %d rows", len(frame), count)
-	}
+	previousMinute := -1
 	for i := 0; i < count; i++ {
 		row := frame[pos : pos+8]
 		hour, minute := int(row[0]), int(row[1])
 		if hour > 23 || minute > 59 {
 			return domain.LampSnapshot{}, fmt.Errorf("read state: invalid time in row %d: %02d:%02d", i, hour, minute)
 		}
-		out.Schedule[i].MinuteOfDay = uint16(hour*60 + minute)
+		minuteOfDay := hour*60 + minute
+		if minuteOfDay <= previousMinute {
+			return domain.LampSnapshot{}, fmt.Errorf("read state: row %d time %02d:%02d is not after previous row", i, hour, minute)
+		}
+		previousMinute = minuteOfDay
+		out.Schedule[i].MinuteOfDay = uint16(minuteOfDay)
 		copy(out.Schedule[i].Channels[:], row[2:])
+		if err := out.Schedule[i].Channels.Validate(); err != nil {
+			return domain.LampSnapshot{}, fmt.Errorf("read state schedule row %d: %w", i, err)
+		}
 		pos += 8
 	}
-	if err := out.Manual.Validate(); err != nil {
-		return domain.LampSnapshot{}, fmt.Errorf("read state manual channels: %w", err)
-	}
-	if err := out.Schedule.Validate(); err != nil {
-		return domain.LampSnapshot{}, fmt.Errorf("read state schedule: %w", err)
-	}
-	out.AutoMode = frame[pos] != 0
-	pos++
-	name := frame[pos : pos+maxNameSize]
+	out.AutoMode = frame[modePos] != 0
+	name := frame[namePos : namePos+nameLen]
 	if end := strings.IndexByte(string(name), 0); end >= 0 {
 		name = name[:end]
 	}
@@ -108,6 +126,12 @@ func decodeState(frame []byte, observedAt time.Time) (domain.LampSnapshot, error
 	out.Model = identifyModel(out.Name)
 	if out.Model == "" {
 		return domain.LampSnapshot{}, fmt.Errorf("read state: unrecognized device model/name %q", out.Name)
+	}
+	if count != domain.ScheduleRows {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: got %d of %d schedule rows: %w", count, domain.ScheduleRows, contracts.ErrIncompleteSchedule)
+	}
+	if err := out.Schedule.Validate(); err != nil {
+		return domain.LampSnapshot{}, fmt.Errorf("read state schedule: %w", err)
 	}
 	out.ObservedAt = observedAt
 	return out, nil
@@ -134,12 +158,14 @@ func encodeSchedule(schedule domain.Schedule, manual domain.Channels, mode byte,
 		data = append(data, byte(row.MinuteOfDay/60), byte(row.MinuteOfDay%60))
 		data = append(data, row.Channels[:]...)
 	}
-	data = append(data, mode, byte(at.Hour()), byte(at.Minute()), byte(at.Second()))
+	utc := at.UTC()
+	data = append(data, mode, byte(utc.Hour()), byte(utc.Minute()), byte(utc.Second()))
 	return data
 }
 
 func encodeTime(at time.Time) []byte {
-	return []byte{byte(at.Hour()), byte(at.Minute()), byte(at.Second())}
+	utc := at.UTC()
+	return []byte{byte(utc.Hour()), byte(utc.Minute()), byte(utc.Second())}
 }
 
 func decodeCommand(frame []byte) command { return command(binary.BigEndian.Uint16(frame[2:4])) }
