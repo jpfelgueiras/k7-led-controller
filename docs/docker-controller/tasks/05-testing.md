@@ -28,6 +28,7 @@ Requires approved interface contracts/scaffold. Use the documented model/wire or
 - Provide reusable test helpers for fake clock inputs, fake persistence load/save failures and recording transport only if those helpers stay under owned paths and match interfaces.
 - Preserve evidence metadata in fixtures or adjacent README: source file/function, rationale, unresolved assumptions.
 - Include API compatibility contract test data when needed; API handlers' own tests remain task 03-owned.
+- Add offline integration assertions that `/health/live` stays healthy through lamp refusal/disconnection, readiness depends only on local startup prerequisites, and `/api/controller/status` reports lamp state independently.
 - Avoid flaky sleeps: coordinate channels and use deadlines/timeouts.
 
 ## Testing requirements
@@ -39,6 +40,7 @@ Run simulator self-tests and tests that consume fixture formats where implementa
 - Simulator covers every listed transport failure and reconnect scenario.
 - Fixtures have explicit provenance and do not encode unknown ACK semantics.
 - Tests can start/stop simulator reliably and do not leak ports/goroutines.
+- Health/status contract tests prove lamp outages do not fail application liveness or local readiness.
 - Test tooling remains independent of production code except through public package contracts.
 - Report executed/pending tests distinctly and include exact commands/results.
 

@@ -2,7 +2,7 @@
 
 ## Approval boundary
 
-The Phase 0 architecture and implementation plan are approved. Workstreams 01–05 may begin from the shared scaffold commit under the isolated ownership rules in `parallel-development.md`; task 06 remains sequential. This approval does not authorize hardware testing, protocol probing, upstream platform changes, image publication or release. Existing platform code remains unchanged unless a phase explicitly calls for a backwards-compatible extraction.
+The Phase 0 architecture and implementation plan are approved. Phase 0.6 has resolved the runtime contract and added config parsing/data-directory scaffolding. Workstreams 01–05 may proceed from the contract baseline under the isolated ownership rules in `parallel-development.md`; task 06 remains sequential. This approval does not authorize hardware testing, protocol probing, upstream platform changes, image publication or release. Existing platform code remains unchanged unless a phase explicitly calls for a backwards-compatible extraction.
 
 ## Recommended approach
 
@@ -14,7 +14,7 @@ This recommendation uses the existing Go module and standard library (`pc-bridge
 
 ```text
 docker-controller/
-  cmd/k7-controller/
+  cmd/k7-controller/main.go
   internal/automation/
   internal/config/
   internal/persistence/
@@ -67,7 +67,7 @@ Avoid moving current PC Bridge code just to satisfy this layout. A shared Go mod
 
 - Multi-stage build, non-root runtime, Linux AMD64 first and ARM64 where supported, persistent `/data`, env validation, stdout/stderr logs, SIGTERM graceful shutdown and restart policy.
 - Use host networking first on Linux if source binding and web binding can be constrained; keep capabilities and privilege defaults minimal.
-- Add liveness/engine health that does not treat an offline lamp as container failure.
+- Implement `GET /health/live`, `GET /health/ready`, `GET /api/controller/status`, and the `k7-controller healthcheck` probe exactly as defined in `interface-contracts.md`; liveness and readiness must not fail merely because the lamp is offline.
 - Acceptance: container replacement preserves state; no Docker socket/privileged mode; documented Compose deployment; simulated lamp outage leaves web/API and scheduler process live.
 
 ### Phase 5 — Reliability, parity and hardware validation plan
@@ -82,11 +82,13 @@ Avoid moving current PC Bridge code just to satisfy this layout. A shared Go mod
 
 MQTT, Home Assistant discovery, metrics, multi-lamp support and image publishing are out of scope until the core is stable and separately approved.
 
-## Architecture decision questions for approval
+## Approved architecture decisions
 
-1. Approve Go as Linux runtime and a separate always-on controller command/package, with the PC Bridge retained as-is at the product/API level?
-2. Approve behavior-level reuse first (golden parity fixtures) and defer C++ core extraction until measured feasibility is known?
-3. Approve proposed host-managed networking with host networking as default deployment candidate, subject to source-IP and LAN bind validation?
+- Use Go for a separate always-on Linux controller command; retain the PC Bridge as-is at the product/API level.
+- Reuse behavior through deterministic parity fixtures first; reconsider narrow C++ core extraction only after feasibility is established.
+- Use host-managed networking and Linux host networking as the initial deployment, bind the web server to the required `HTTP_HOST` LAN address, and use optional `K7_BIND_IP` for lamp source selection.
+- Use `docker-controller/cmd/k7-controller/main.go`, build the `k7-controller` executable to `docker-controller/build/k7-controller`, and install it at `/usr/local/bin/k7-controller` in the image.
+- Keep liveness independent of lamp connectivity; health endpoints and shutdown semantics are defined in `interface-contracts.md`.
 
 ## Initial implementation acceptance criteria
 
