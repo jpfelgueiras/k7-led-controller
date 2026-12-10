@@ -1,0 +1,232 @@
+// Package domain contains the platform-independent data shared by the Linux
+// controller components. It intentionally performs no I/O or time reads.
+package domain
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+const (
+	ChannelCount        = 6
+	ScheduleRows        = 24
+	MinutesPerDay       = 24 * 60
+	MaxBrightness       = 100
+	MaxMasterBrightness = 200
+)
+
+type DeviceModel string
+
+const (
+	ModelMini DeviceModel = "k7mini"
+	ModelPro  DeviceModel = "k7pro"
+)
+
+type Channel uint8
+
+const (
+	ChannelWhite Channel = iota
+	ChannelRoyalBlue
+	ChannelGreen
+	ChannelUV
+	ChannelCyan
+	ChannelRed
+)
+
+// Channels preserves the six byte order used by the lamp protocol.
+// Mini lamps use the first three physical channels; the remaining entries are zero.
+type Channels [ChannelCount]uint8
+
+type ScheduleRow struct {
+	MinuteOfDay uint16   `json:"minute_of_day"`
+	Channels    Channels `json:"channels"`
+}
+
+// Schedule is exactly 24 ordered points, matching the current firmware contract.
+type Schedule [ScheduleRows]ScheduleRow
+
+type LunarSettings struct {
+	Enabled       bool   `json:"enabled"`
+	Start         string `json:"start"`
+	End           string `json:"end"`
+	ClampStart    string `json:"clamp_start"`
+	ClampEnd      string `json:"clamp_end"`
+	MaxIntensity  uint8  `json:"max_intensity"`
+	DayThreshold  uint8  `json:"day_threshold"`
+	TrackMoonrise bool   `json:"track_moonrise"`
+}
+
+type SiestaSettings struct {
+	Enabled      bool   `json:"enabled"`
+	Start        string `json:"start"`
+	DurationMins uint16 `json:"duration"`
+	Intensity    uint8  `json:"intensity"`
+}
+
+type AcclimationSettings struct {
+	Enabled      bool   `json:"enabled"`
+	StartPercent uint8  `json:"start_percent"`
+	DurationDays uint16 `json:"duration_days"`
+	StartEpoch   uint32 `json:"start_epoch"`
+}
+
+type SeasonalSettings struct {
+	Enabled         bool   `json:"enabled"`
+	MaxShiftMinutes uint16 `json:"max_shift_minutes"`
+}
+
+// TimedModeSettings contains the values the ESP32 persists for future Feed
+// and Maintenance sessions. Active expiry instants are stored in RuntimeState.
+type TimedModeSettings struct {
+	FeedDurationMinutes        uint16 `json:"feed_duration"`
+	FeedIntensity              uint8  `json:"feed_intensity"`
+	MaintenanceDurationMinutes uint16 `json:"maintenance_duration"`
+	MaintenanceIntensity       uint8  `json:"maintenance_intensity"`
+}
+
+type ControllerConfig struct {
+	Model                DeviceModel         `json:"device"`
+	BaseSchedule         Schedule            `json:"schedule"`
+	ScheduleShiftMinutes int                 `json:"schedule_shift_minutes"`
+	MasterBrightness     uint8               `json:"master_brightness"`
+	ChannelLimits        Channels            `json:"channel_limits"`
+	ChannelVisibility    [ChannelCount]bool  `json:"channel_visibility"`
+	ActivePreset         string              `json:"active_preset,omitempty"`
+	ActiveProfile        string              `json:"active_profile,omitempty"`
+	Timezone             string              `json:"timezone"`
+	Lunar                LunarSettings       `json:"lunar"`
+	Siesta               SiestaSettings      `json:"siesta"`
+	Acclimation          AcclimationSettings `json:"acclimation"`
+	Seasonal             SeasonalSettings    `json:"seasonal"`
+	TimedModes           TimedModeSettings   `json:"timed_modes"`
+}
+
+type TimedModeKind string
+
+const (
+	ModeFeed        TimedModeKind = "feed"
+	ModeMaintenance TimedModeKind = "maintenance"
+)
+
+// TimedMode stores wall-clock instants so a restart can determine whether a
+// mode expired while the process was down. Runtime timers must not be persisted.
+type TimedMode struct {
+	Kind      TimedModeKind `json:"kind"`
+	StartedAt time.Time     `json:"started_at"`
+	ExpiresAt time.Time     `json:"expires_at"`
+	Intensity uint8         `json:"intensity"`
+}
+
+type RuntimeState struct {
+	ManualOutput     *Channels  `json:"manual_output,omitempty"`
+	SmoothRampActive bool       `json:"smooth_ramp_active"`
+	RampConsent      bool       `json:"ramp_consent"`
+	LunarStopped     bool       `json:"lunar_stopped"`
+	TimedMode        *TimedMode `json:"timed_mode,omitempty"`
+}
+
+type LampSnapshot struct {
+	Model      DeviceModel `json:"device"`
+	Name       string      `json:"name"`
+	AutoMode   bool        `json:"auto_mode"`
+	Manual     Channels    `json:"manual"`
+	Schedule   Schedule    `json:"schedule"`
+	ObservedAt time.Time   `json:"observed_at"`
+}
+
+type OutputSnapshot struct {
+	Desired            Channels   `json:"desired"`
+	DesiredAt          time.Time  `json:"desired_at"`
+	LastAcknowledged   *Channels  `json:"last_acknowledged,omitempty"`
+	LastAcknowledgedAt *time.Time `json:"last_acknowledged_at,omitempty"`
+	LastAttempted      *Channels  `json:"last_attempted,omitempty"`
+	LastAttemptAt      *time.Time `json:"last_attempt_at,omitempty"`
+	Unknown            bool       `json:"unknown"`
+	LastError          string     `json:"last_error,omitempty"`
+}
+
+type Snapshot struct {
+	SchemaVersion uint32                      `json:"schema_version"`
+	Config        ControllerConfig            `json:"config"`
+	Runtime       RuntimeState                `json:"runtime"`
+	Profiles      map[string]ControllerConfig `json:"profiles,omitempty"`
+}
+
+var (
+	ErrInvalidModel    = errors.New("unsupported device model")
+	ErrInvalidChannels = errors.New("channel value must be between 0 and 100")
+	ErrInvalidSchedule = errors.New("schedule must contain 24 strictly ordered points in the day")
+)
+
+func (m DeviceModel) Validate() error {
+	if m != ModelMini && m != ModelPro {
+		return fmt.Errorf("%w: %q", ErrInvalidModel, m)
+	}
+	return nil
+}
+
+func (c Channels) Validate() error {
+	for i, value := range c {
+		if value > 100 {
+			return fmt.Errorf("%w: channel %d is %d", ErrInvalidChannels, i, value)
+		}
+	}
+	return nil
+}
+
+func (s Schedule) Validate() error {
+	previous := -1
+	for i, row := range s {
+		minute := int(row.MinuteOfDay)
+		if minute >= MinutesPerDay || minute <= previous {
+			return fmt.Errorf("%w: row %d has minute %d", ErrInvalidSchedule, i, minute)
+		}
+		if err := row.Channels.Validate(); err != nil {
+			return fmt.Errorf("schedule row %d: %w", i, err)
+		}
+		previous = minute
+	}
+	return nil
+}
+
+func (c ControllerConfig) Validate() error {
+	if err := c.Model.Validate(); err != nil {
+		return err
+	}
+	if err := c.BaseSchedule.Validate(); err != nil {
+		return err
+	}
+	if c.MasterBrightness > MaxMasterBrightness {
+		return fmt.Errorf("master brightness must be between 0 and %d", MaxMasterBrightness)
+	}
+	if err := c.ChannelLimits.Validate(); err != nil {
+		return fmt.Errorf("channel limits: %w", err)
+	}
+	if c.Timezone == "" {
+		return fmt.Errorf("timezone is required")
+	}
+	if _, err := time.LoadLocation(c.Timezone); err != nil {
+		return fmt.Errorf("invalid timezone %q: %w", c.Timezone, err)
+	}
+	if c.ScheduleShiftMinutes < -720 || c.ScheduleShiftMinutes > 720 {
+		return fmt.Errorf("schedule shift must be between -720 and 720 minutes")
+	}
+	if c.Lunar.MaxIntensity > MaxBrightness || c.Lunar.DayThreshold > MaxBrightness {
+		return fmt.Errorf("lunar settings are outside supported ranges")
+	}
+	if c.Siesta.DurationMins > 720 || c.Siesta.Intensity > MaxBrightness {
+		return fmt.Errorf("siesta settings are outside supported ranges")
+	}
+	if c.Acclimation.StartPercent > MaxBrightness || c.Acclimation.DurationDays > 180 {
+		return fmt.Errorf("acclimation settings are outside supported ranges")
+	}
+	if c.Seasonal.MaxShiftMinutes > 180 {
+		return fmt.Errorf("seasonal shift must be between 0 and 180 minutes")
+	}
+	if c.TimedModes.FeedDurationMinutes > 60 || c.TimedModes.FeedIntensity > MaxBrightness ||
+		c.TimedModes.MaintenanceDurationMinutes > 180 || c.TimedModes.MaintenanceIntensity > MaxBrightness {
+		return fmt.Errorf("timed mode settings are outside supported ranges")
+	}
+	return nil
+}

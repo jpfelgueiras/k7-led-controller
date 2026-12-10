@@ -1,0 +1,922 @@
+
+# AGENTS.md
+
+## 1. Project Context
+
+This repository is a fork of:
+
+https://github.com/bitbarista/k7-led-controller
+
+K7 LED Controller is an unofficial controller for Noo-Psyche
+K7 Mini and K7 Pro LED aquarium lamps.
+
+The upstream project currently provides three implementations:
+
+- ESP32 controller (`arduino/`)
+- PC Bridge (`pc-bridge/`)
+- Android application (`android/`)
+
+These implementations share a common web interface (`shared-ui/`).
+
+The ESP32 implementation provides continuous, always-on lighting
+automation. The PC Bridge and Android implementations have
+limitations because they do not provide an equivalent always-on
+automation engine.
+
+## 2. Primary Objective
+
+Introduce a fourth platform: a standalone, always-on Linux
+controller distributed as a Docker container.
+
+The Docker controller must replace the need for a physical ESP32
+without sacrificing any applicable ESP32 functionality.
+
+The Docker controller must NOT simply be a containerised version
+of the existing PC Bridge.
+
+The ESP32 implementation is the functional reference.
+The PC Bridge is a potential reference for native Linux
+communication and platform integration.
+
+The resulting implementation must be suitable for unattended,
+continuous operation in a production aquarium environment.
+
+## 3. Target Architecture
+
+The controller will run on a Linux host with two network interfaces:
+
+- Ethernet: connectivity to the home network.
+- Wi-Fi: dedicated connectivity to the K7 lamp's access point.
+
+Expected deployment environments:
+
+- Native Linux hosts.
+- Debian or Ubuntu virtual machines.
+- Proxmox virtual machines with USB Wi-Fi passthrough.
+- Docker Engine with Docker Compose.
+
+Logical architecture:
+
+    Home Network
+         |
+      Ethernet
+         |
+    Linux Host
+         |
+    Docker Controller
+         |
+    Wi-Fi Interface
+         |
+    K7 Lamp Access Point
+
+The controller must:
+
+- Communicate directly with the lamp over Wi-Fi.
+- Expose its web interface over the Ethernet network.
+- Remain accessible when the lamp is disconnected.
+- Operate independently of an open browser session.
+- Operate without Internet access.
+- Automatically recover from temporary connectivity failures.
+- Not require a physical ESP32.
+
+## 4. Architectural Principles
+
+### 4.1 Code Reuse
+
+Maximise reuse of existing upstream code.
+
+Before introducing a new implementation:
+
+1. Analyse the ESP32 implementation.
+2. Analyse the PC Bridge implementation.
+3. Identify platform-independent business logic.
+4. Identify hardware-specific dependencies.
+5. Identify reusable protocol implementations.
+6. Analyse the shared UI and its backend API contracts.
+7. Determine the most maintainable implementation strategy.
+
+Prefer extracting reusable components over duplicating logic.
+
+Do not rewrite working components without a documented reason.
+
+Do not introduce a new programming language or framework merely
+for convenience.
+
+Evaluate native C++, the existing PC Bridge technology stack,
+and other appropriate alternatives before selecting an approach.
+
+Document significant architectural decisions and their trade-offs.
+
+### 4.2 Upstream Compatibility
+
+Preserve the existing ESP32, Android and PC Bridge implementations.
+
+Changes to existing shared components must remain backwards
+compatible unless explicitly approved.
+
+Keep platform-specific functionality isolated.
+
+Minimise unnecessary changes to upstream files.
+
+The Docker implementation should be suitable for eventual
+contribution to the upstream repository.
+
+### 4.3 Proposed Repository Structure
+
+Use the following structure as an initial proposal:
+
+    docker-controller/
+        src/
+        tests/
+        Dockerfile
+        docker-compose.yml
+        README.md
+        .env.example
+
+    docs/
+        docker-controller/
+            architecture.md
+            feature-parity.md
+            implementation-plan.md
+            networking.md
+            troubleshooting.md
+            decisions/
+
+Adapt this structure after reviewing the existing repository.
+
+Do not introduce unnecessary abstraction or complexity.
+
+## 5. Functional Requirements
+
+### 5.1 ESP32 Feature Parity
+
+The Docker controller must implement all applicable functionality
+available in the ESP32 implementation.
+
+This includes, but is not limited to:
+
+- Reading the current lamp configuration.
+- Reading and writing lighting schedules.
+- Editing the complete 24-hour schedule.
+- Manual brightness control and live preview.
+- Master brightness control.
+- Individual channel brightness limits.
+- Channel visibility settings.
+- Built-in lighting presets.
+- Community presets.
+- Named user profiles.
+- Schedule shifting.
+- Smooth Ramp.
+- Lunar cycle.
+- Feed mode.
+- Maintenance mode.
+- Siesta.
+- Acclimation.
+- Seasonal Shift.
+- Effective Today visualisation.
+- Right Now output reporting.
+- Schedule validation.
+- Preset import and export.
+- Configuration backup and restore.
+- Persistent user settings.
+
+Support both K7 Mini and K7 Pro channel configurations.
+
+Hardware-specific ESP32 features, such as physical button
+interactions, must have equivalent software controls where
+applicable.
+
+The upstream implementation is the source of truth for feature
+behaviour, calculations, defaults and precedence rules.
+
+Maintain a feature parity matrix in:
+
+    docs/docker-controller/feature-parity.md
+
+Each feature must have one of the following statuses:
+
+- Not analysed
+- Planned
+- In progress
+- Implemented
+- Tested
+- Hardware verified
+- Not applicable
+
+Do not claim full feature parity until all applicable features
+have been implemented and verified.
+
+### 5.2 Shared Web Interface
+
+Reuse the existing `shared-ui/` implementation.
+
+Preserve the existing user experience wherever possible.
+
+The Docker controller should expose compatible API endpoints.
+
+Do not create a separate frontend unless there is a compelling,
+documented technical reason.
+
+Any platform-specific UI changes must not break other supported
+platforms.
+
+The web interface must remain available when the lamp is offline.
+
+Display the lamp connection status and distinguish between:
+
+- Desired lighting output.
+- Last acknowledged lighting output.
+- Unknown or unavailable lighting output.
+
+### 5.3 Continuous Automation Engine
+
+Implement an always-on automation engine that runs independently
+of browser sessions.
+
+The automation engine must:
+
+- Calculate the effective lighting output.
+- Apply schedule modifiers consistently with the ESP32.
+- Respect the upstream order of operations.
+- Maintain accurate time-based scheduling.
+- Handle timezone configuration.
+- Handle daylight saving time transitions.
+- Handle system clock adjustments.
+- Restore persistent configuration after restart.
+- Handle missed execution intervals.
+- Reconcile lighting output after connectivity is restored.
+- Prevent overlapping or conflicting lamp commands.
+- Avoid unnecessary command transmissions.
+
+Do not blindly replay missed commands after an outage.
+
+Calculate the currently appropriate output and reconcile the
+lamp with that state.
+
+Preserve upstream behaviour unless a deviation is explicitly
+documented and approved.
+
+## 6. Lamp Communication
+
+The K7 lamp uses a proprietary binary protocol over TCP.
+
+Documented upstream defaults:
+
+- Lamp IP address: 192.168.4.1
+- TCP port: 8266
+- Frame format: AA A5 [CMD] [data] BB
+
+The upstream protocol implementation is located in:
+
+    arduino/src/K7Lamp.cpp
+
+Inspect the actual implementation before making protocol changes.
+
+Reuse the existing PC Bridge protocol implementation where
+appropriate.
+
+The communication layer must provide:
+
+- Configurable lamp IP address and port.
+- Configurable connection and response timeouts.
+- Response validation.
+- Command serialisation.
+- Bounded retries.
+- Reconnection handling.
+- Command coalescing where appropriate.
+- Clear error reporting.
+- Connection state tracking.
+- Structured logging.
+
+Never assume a command succeeded without the appropriate
+acknowledgement.
+
+Do not introduce undocumented protocol commands without evidence
+and explicit approval.
+
+Distinguish between transient brightness commands and commands
+that persist schedules to the lamp.
+
+Do not unnecessarily write schedules to the lamp's storage.
+
+The internal storage behaviour of the proprietary lamp firmware
+is not fully understood. Preserve upstream command frequencies
+and avoid increasing write activity without justification.
+
+## 7. Networking Requirements
+
+### 7.1 Host Networking
+
+Prefer host-managed networking.
+
+The Linux host should manage:
+
+- Ethernet connectivity.
+- Wi-Fi association.
+- Wi-Fi authentication, if applicable.
+- IP address assignment.
+- Routing.
+- Wi-Fi reconnection.
+
+The application should consume the available network connection
+rather than directly managing physical Wi-Fi hardware.
+
+Prefer Docker host networking on Linux for the initial
+implementation, provided that the security and routing
+requirements can be satisfied.
+
+Evaluate alternatives if they provide meaningful benefits.
+
+Do not require privileged containers by default.
+
+Do not require access to the Docker socket.
+
+Do not require unnecessary Linux capabilities.
+
+### 7.2 Routing
+
+Ethernet must remain the default route for the home network
+and Internet connectivity.
+
+The Wi-Fi interface must be dedicated to the lamp network.
+
+The Wi-Fi connection must not override the Ethernet default
+gateway or DNS configuration.
+
+Support configurable:
+
+- Lamp IP address.
+- Lamp TCP port.
+- Lamp-facing source IP address.
+- Web server listening address.
+- Web server port.
+
+Use source address binding where necessary to ensure lamp
+traffic uses the correct interface.
+
+Document subnet conflicts and supported resolution strategies.
+
+Do not assume the home network uses a particular IP range.
+
+Do not hardcode interface names such as eth0 or wlan0.
+
+### 7.3 Network Recovery
+
+The controller must tolerate:
+
+- Lamp power cycles.
+- Wi-Fi disconnections.
+- Temporary TCP failures.
+- Host network restarts.
+- Container restarts.
+- Ethernet disconnections.
+
+Use bounded exponential backoff where appropriate.
+
+Do not terminate the entire application because the lamp
+is temporarily unreachable.
+
+The automation engine and web interface must remain operational
+during lamp connectivity failures.
+
+### 7.4 Network Security
+
+Do not expose the controller directly to the Internet.
+
+Prefer binding the web interface to the intended LAN address.
+
+Document firewall requirements and the security implications
+of Docker host networking.
+
+Do not bridge the lamp network and home network unnecessarily.
+
+Do not enable IP forwarding or NAT unless explicitly required
+and approved.
+
+## 8. Docker Requirements
+
+Provide a production-ready Dockerfile and Docker Compose
+configuration.
+
+The container must:
+
+- Run continuously in the foreground.
+- Handle SIGTERM gracefully.
+- Restart automatically after unexpected termination.
+- Start automatically following a host reboot when configured.
+- Persist user data outside the container filesystem.
+- Support configuration through environment variables.
+- Provide meaningful health checks.
+- Produce logs through stdout and stderr.
+- Run as a non-root user wherever practical.
+- Use minimal and reproducible dependencies.
+- Avoid unnecessary packages and services.
+- Avoid embedded credentials.
+- Support clean upgrades without configuration loss.
+
+Use multi-stage builds where appropriate.
+
+Target Linux AMD64 initially.
+
+Support Linux ARM64 where dependencies permit.
+
+Document any architecture-specific limitations.
+
+### 8.1 Proposed Configuration
+
+The following environment variables are proposed:
+
+    TZ=Europe/Lisbon
+    K7_HOST=192.168.4.1
+    K7_PORT=8266
+    K7_BIND_IP=
+    HTTP_HOST=
+    HTTP_PORT=8080
+    DATA_DIR=/data
+    LOG_LEVEL=info
+
+Final configuration names must be documented and consistent.
+
+Provide an `.env.example` file.
+
+Validate configuration at startup.
+
+Fail clearly when mandatory configuration is invalid.
+
+Do not fail startup merely because the lamp is offline.
+
+### 8.2 Persistent Storage
+
+Persist:
+
+- Lighting schedules.
+- User profiles.
+- Controller settings.
+- Automation configuration.
+- Active timed modes where applicable.
+- Relevant state required for safe restart recovery.
+
+Use a dedicated persistent data directory.
+
+Configuration writes must be atomic where practical.
+
+Provide a migration strategy for future configuration changes.
+
+Preserve compatibility with upstream backup formats wherever
+practical.
+
+Do not store persistent user data only inside the container.
+
+### 8.3 Health and Readiness
+
+Distinguish between:
+
+- Application liveness.
+- Application readiness.
+- Lamp connectivity.
+- Automation engine status.
+
+A disconnected lamp must not automatically mean that the
+container is unhealthy.
+
+Expose sufficient diagnostics to identify:
+
+- Last successful lamp communication.
+- Last acknowledged command.
+- Last communication error.
+- Current automation mode.
+- Next scheduled update.
+- Application uptime.
+- Application version.
+
+## 9. Aquarium Safety and Reliability
+
+This software controls lighting for living aquarium organisms.
+
+Reliability and predictable behaviour take precedence over
+development convenience.
+
+The controller must:
+
+- Validate all brightness values.
+- Respect supported channel ranges.
+- Prevent malformed schedules.
+- Prevent conflicting timed modes.
+- Avoid unexpected full-intensity lighting.
+- Avoid uncontrolled command retry loops.
+- Avoid unnecessary writes to the lamp.
+- Restore an appropriate lighting state after recovery.
+- Preserve user configuration across upgrades.
+
+Investigate and document the lamp's behaviour when:
+
+- The controller stops.
+- Wi-Fi connectivity is lost.
+- The host loses power.
+- The lamp loses power.
+- The automation engine crashes.
+- A manual lighting command was active before failure.
+- A timed mode expires while the controller is offline.
+
+Do not assume the lamp automatically resumes its internal
+schedule when the controller disconnects.
+
+Where hardware behaviour cannot be verified, explicitly
+document the uncertainty.
+
+Do not perform destructive tests or send experimental commands
+to a real aquarium lamp without explicit approval.
+
+## 10. Testing Requirements
+
+### 10.1 Unit Tests
+
+Cover at least:
+
+- Binary protocol encoding.
+- Binary protocol decoding.
+- Response validation.
+- Schedule calculations.
+- Channel limits.
+- Smooth Ramp calculations.
+- Lunar calculations.
+- Siesta calculations.
+- Acclimation calculations.
+- Seasonal Shift calculations.
+- Timed mode expiration.
+- Modifier precedence.
+- Timezone handling.
+- Daylight saving time transitions.
+- Configuration validation.
+- Persistence and migration.
+- Retry and backoff behaviour.
+
+Use deterministic clocks for time-dependent tests.
+
+Avoid tests that depend on the current system time.
+
+### 10.2 Integration Tests
+
+Implement a simulated K7 lamp or mock TCP server.
+
+The simulator should support:
+
+- Successful responses.
+- Delayed responses.
+- Invalid responses.
+- Connection timeouts.
+- Connection refusal.
+- Unexpected disconnections.
+- Partial TCP responses.
+- Reconnection scenarios.
+
+Integration tests must not require physical aquarium hardware.
+
+Verify the compatibility of the existing shared UI with the
+Docker backend.
+
+### 10.3 Feature Parity Tests
+
+Use the ESP32 implementation as the behavioural reference.
+
+Where practical, create shared test fixtures that compare
+equivalent inputs and expected outputs across platforms.
+
+Test combinations of schedule modifiers, not only individual
+features in isolation.
+
+Document any intentional behavioural differences.
+
+### 10.4 Hardware Validation
+
+Hardware testing must be performed separately from automated
+tests and requires explicit approval.
+
+Validate against supported physical lamp models where available.
+
+Do not claim hardware compatibility for models or firmware
+versions that have not been tested.
+
+## 11. Observability
+
+Provide structured, actionable logging.
+
+Log significant events, including:
+
+- Application startup and shutdown.
+- Configuration loading.
+- Lamp connection changes.
+- Failed commands.
+- Automation mode changes.
+- Schedule changes.
+- Recovery events.
+
+Avoid excessive logging during normal operation.
+
+Never log credentials or sensitive configuration values.
+
+Provide configurable log levels.
+
+Do not introduce a mandatory external monitoring service.
+
+## 12. Future Integrations
+
+The architecture should permit future integrations without
+requiring major redesign.
+
+Potential future features:
+
+- MQTT.
+- Home Assistant MQTT discovery.
+- Documented REST API for external automation.
+- Prometheus metrics.
+- Multiple lamp support.
+- Multi-architecture container images.
+- GitHub Container Registry distribution.
+
+These are secondary objectives.
+
+Do not prioritise them over ESP32 feature parity, reliability
+or upstream compatibility.
+
+Do not implement them without approval or an agreed roadmap.
+
+Multiple lamp support must account for lamps using identical
+IP addresses on separate Wi-Fi access points.
+
+## 13. Development Standards
+
+Follow the existing repository's coding conventions.
+
+Prefer simple, maintainable solutions.
+
+Requirements:
+
+- Clear separation of responsibilities.
+- Explicit error handling.
+- Minimal external dependencies.
+- No unnecessary frameworks.
+- No duplicated business logic without justification.
+- No hardcoded secrets.
+- No unrelated refactoring.
+- No breaking changes to existing platforms.
+- No silent failures.
+- No placeholder implementations presented as complete.
+
+Comments should explain why a decision was made rather than
+repeat what the code does.
+
+Document public interfaces and non-obvious behaviour.
+
+Preserve the upstream MIT licence and copyright notices.
+
+## 14. Git Workflow
+
+The original repository must remain configured as `upstream`.
+
+The user's fork must remain configured as `origin`.
+
+Use the repository's existing default branch for upstream
+synchronisation.
+
+Perform development in:
+
+    feature/docker-controller
+
+Use isolated Git worktrees and topic branches for approved parallel
+workstreams. Start each from the approved `feature/docker-controller`
+baseline. Do not use the default branch for feature work.
+
+Keep commits small, focused and reviewable.
+
+Use descriptive commit messages, preferably following
+Conventional Commits.
+
+Examples:
+
+    docs(docker): document proposed architecture
+    feat(docker): implement native lamp transport
+    feat(docker): add continuous automation engine
+    test(docker): validate schedule calculations
+    fix(docker): recover from lamp disconnection
+
+Do not:
+
+- Force push.
+- Rewrite published history.
+- Delete branches.
+- Push directly to the default branch.
+- Automatically merge pull requests.
+- Publish container images.
+- Create releases.
+
+These actions require explicit user approval.
+
+Do not commit or push changes unless requested.
+
+Preserve existing uncommitted user changes.
+
+## 15. Development Roadmap
+
+### Phase 0: Repository Analysis
+
+Analyse the complete repository before implementation.
+
+Deliver:
+
+- Current architecture assessment.
+- Dependency inventory.
+- ESP32 and PC Bridge comparison.
+- Feature parity matrix.
+- Shared UI API inventory.
+- Protocol implementation comparison.
+- Proposed target architecture.
+- Technology selection and justification.
+- Networking strategy.
+- Risk assessment.
+- Implementation plan.
+
+Do not write production implementation code during this phase.
+
+Request user approval before proceeding.
+
+### Phase 0.5: Parallel Development Preparation
+
+Phase 0 architecture and Phase 0.5 parallel execution plan are approved.
+
+Deliver and review:
+
+- Shared Go data models and component interface contracts.
+- Common module, build and test configuration.
+- Independent implementation prompts with exclusive file ownership.
+- Git worktree, dependency and integration plan.
+
+Do not implement individual workstream functionality during this phase.
+Commit the approved shared scaffold and preparation documents to
+`feature/docker-controller` when specifically requested. This request has
+been made for the current preparation commit. Do not push.
+
+### Phase 1: Linux Lamp Communication
+
+Implement or reuse a native Linux communication layer.
+
+Deliver:
+
+- TCP transport.
+- Protocol compatibility.
+- Configurable network parameters.
+- Mock lamp server.
+- Automated protocol tests.
+- Connection recovery.
+
+### Phase 2: Continuous Automation
+
+Implement the ESP32-equivalent automation engine.
+
+Deliver:
+
+- Schedule execution.
+- Schedule modifiers.
+- Timed modes.
+- Time management.
+- State persistence.
+- Feature parity tests.
+
+### Phase 3: Shared UI Integration
+
+Integrate the existing web interface.
+
+Deliver:
+
+- Compatible API endpoints.
+- Configuration management.
+- Profile management.
+- Connection status.
+- Automation status.
+- Backup and restore.
+
+### Phase 4: Docker Packaging
+
+Deliver:
+
+- Dockerfile.
+- Docker Compose configuration.
+- Persistent volumes.
+- Environment configuration.
+- Health checks.
+- Graceful shutdown.
+- Deployment documentation.
+
+### Phase 5: Reliability and Validation
+
+Deliver:
+
+- Automated regression tests.
+- Failure recovery tests.
+- Feature parity verification.
+- Security review.
+- Hardware validation plan.
+- Known limitations.
+
+### Phase 6: Optional Enhancements
+
+Only after the core implementation is stable:
+
+- MQTT.
+- Home Assistant integration.
+- Additional observability.
+- Multi-lamp support.
+- Automated container publishing.
+
+## 16. Agent Working Instructions
+
+Before starting any task:
+
+1. Read this file.
+2. Inspect relevant existing source code.
+3. Check the current Git status.
+4. Identify relevant documentation and tests.
+5. Understand existing behaviour before changing it.
+6. Identify potential impact on other platforms.
+
+For substantial changes:
+
+1. Explain the proposed approach.
+2. Identify affected components.
+3. Document architectural trade-offs.
+4. Identify risks and assumptions.
+5. Define acceptance criteria.
+6. Request approval for significant architectural decisions.
+
+During implementation:
+
+- Make incremental, testable changes.
+- Reuse existing code where practical.
+- Update relevant documentation.
+- Add or update tests.
+- Maintain the feature parity matrix.
+- Avoid scope creep.
+
+After implementation:
+
+- Run relevant tests.
+- Run relevant builds.
+- Review the Git diff.
+- Identify regressions and unresolved issues.
+- Report actual test results.
+- Clearly distinguish verified behaviour from assumptions.
+
+Never claim that tests passed unless they were actually executed.
+
+Never claim that hardware behaviour was verified unless it was
+tested against physical hardware.
+
+If a task cannot be completed, explain the blocker rather than
+inventing an implementation or result.
+
+## 17. Definition of Done
+
+The Docker controller is considered complete when:
+
+- No physical ESP32 is required.
+- The controller runs continuously on Linux.
+- Ethernet provides home network connectivity.
+- Wi-Fi provides direct lamp connectivity.
+- The existing shared UI is functional.
+- All applicable ESP32 features are implemented.
+- Automation works without an open browser.
+- Configuration survives container replacement.
+- Temporary lamp disconnections are handled safely.
+- Container and host restarts are handled predictably.
+- Existing upstream platforms remain functional.
+- Automated tests pass.
+- Hardware validation results are documented.
+- Deployment and troubleshooting documentation is complete.
+- Known limitations are explicitly documented.
+
+Full feature parity and production readiness must be supported
+by evidence, not assumptions.
+
+## 18. Current Project Status
+
+Current phase: Phase 0.5 complete - Parallel Development Preparation.
+
+Phase 0 repository analysis is complete and approved. The selected
+architecture is a separate Go Linux controller that builds on the PC
+Bridge's native HTTP/TCP patterns, with ESP32 behavior ported into
+deterministic Go automation and parity fixtures. A narrow shared pure
+core extraction may be reconsidered after parity is established.
+
+Phase 0.5 strategy and workstream prompts are approved. Shared Go models,
+component interfaces, common build targets, and standalone task prompts are
+included in the approved bootstrap commit on `feature/docker-controller`.
+That commit contains scaffolding only; no transport, automation, API,
+packaging, simulator or runtime functionality is implemented. Start
+workstreams 01–05 only from the committed baseline and within the exclusive
+ownership boundaries in `docs/docker-controller/parallel-development.md`.
+Workstream 06 remains sequential integration work.
+
+Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
+backwards compatible. Do not claim hardware verification or confirmed
+lamp acknowledgements without evidence. Hardware testing still requires
+explicit user approval.
