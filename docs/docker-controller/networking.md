@@ -32,7 +32,7 @@ Use the approved names, implemented and validated by `docker-controller/internal
 | `K7_PORT` | Integer TCP port, 1–65535 | `8266` |
 | `K7_BIND_IP` | Optional unicast source IP literal; kernel route selection when unset | unset |
 | `K7_CONNECT_TIMEOUT` | Go duration, >0 through 1 minute | `500ms` |
-| `K7_RESPONSE_TIMEOUT` | Go duration, >0 through 1 minute | `500ms` |
+| `K7_RESPONSE_TIMEOUT` | Go duration, >0 through 1 minute; bounds the full state response | `5s` |
 | `HTTP_HOST` | Required specific host IP; set to Ethernet/LAN IP, not wildcard | no default |
 | `HTTP_PORT` | Integer TCP port, 1–65535 | `8080` |
 | `DATA_DIR` | Absolute writable path | `/data` |
