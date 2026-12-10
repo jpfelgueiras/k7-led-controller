@@ -1,7 +1,9 @@
 package automation
 
 import (
+	"encoding/json"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -310,3 +312,190 @@ func TestSmoothRampAndLunarNextEvaluation(t *testing.T) {
 		t.Fatalf("lunar next evaluation=%s", out.NextEvaluationAt)
 	}
 }
+
+func TestActiveTimedModeIntensityBoundaries(t *testing.T) {
+	at := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
+	for _, kind := range []domain.TimedModeKind{domain.ModeFeed, domain.ModeMaintenance} {
+		for _, intensity := range []uint8{0, 1, 100, 101} {
+			t.Run(string(kind)+"/intensity-"+strconv.Itoa(int(intensity)), func(t *testing.T) {
+				in := testInput(at)
+				in.Runtime.TimedMode = &domain.TimedMode{Kind: kind, StartedAt: at.Add(-time.Minute), ExpiresAt: at.Add(time.Minute), Intensity: intensity}
+				_, firstErr := New().Evaluate(in)
+				_, secondErr := New().Evaluate(in)
+				if intensity == 0 || intensity == 101 {
+					if firstErr == nil || firstErr.Error() != "timed mode intensity must be between 1 and 100" {
+						t.Fatalf("intensity %d error=%v", intensity, firstErr)
+					}
+					if secondErr == nil || secondErr.Error() != firstErr.Error() {
+						t.Fatalf("repeated invalid input returned nondeterministic error %v", secondErr)
+					}
+				} else if firstErr != nil || secondErr != nil {
+					t.Fatalf("boundary intensity %d rejected: first=%v second=%v", intensity, firstErr, secondErr)
+				}
+			})
+		}
+	}
+}
+
+func TestExpiredAndFutureTimedModesRemainBoundaryDriven(t *testing.T) {
+	at := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name     string
+		start    time.Time
+		expiry   time.Time
+		wantSrc  string
+		wantNext time.Time
+	}{
+		{name: "expired", start: at.Add(-2 * time.Minute), expiry: at, wantSrc: "auto", wantNext: time.Date(2025, 6, 1, 13, 0, 0, 0, time.UTC)},
+		{name: "future", start: at.Add(time.Minute), expiry: at.Add(5 * time.Minute), wantSrc: "auto", wantNext: at.Add(time.Minute)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := testInput(at)
+			in.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeFeed, StartedAt: tc.start, ExpiresAt: tc.expiry, Intensity: 100}
+			out, err := New().Evaluate(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Source != tc.wantSrc || !out.NextEvaluationAt.Equal(tc.wantNext) {
+				t.Fatalf("source=%s next=%s, want source=%s next=%s", out.Source, out.NextEvaluationAt, tc.wantSrc, tc.wantNext)
+			}
+		})
+	}
+}
+
+func TestLunarActivationGatesAndModePrecedence(t *testing.T) {
+	at := fullMoonAfterSaneClock()
+	base := lunarInput(at)
+	manual := domain.Channels{90, 80, 70, 0, 0, 0}
+	cases := []struct {
+		name    string
+		edit    func(*contracts.AutomationInput)
+		wantSrc string
+		want    *domain.Channels
+	}{
+		{name: "automatic enable", edit: func(in *contracts.AutomationInput) { in.Config.Lunar.Enabled = true }, wantSrc: "lunar"},
+		{name: "manual activation while config disabled", edit: func(in *contracts.AutomationInput) { in.Runtime.LunarActive = true }, wantSrc: "lunar"},
+		{name: "automatic stop override", edit: func(in *contracts.AutomationInput) { in.Config.Lunar.Enabled = true; in.Runtime.LunarStopped = true }, wantSrc: "auto"},
+		{name: "outside lunar window", edit: func(in *contracts.AutomationInput) {
+			in.Config.Lunar.Enabled = true
+			in.Config.Lunar.Start = at.Add(2 * time.Minute).Format("15:04")
+			in.Config.Lunar.End = at.Add(4 * time.Minute).Format("15:04")
+		}, wantSrc: "auto"},
+		{name: "schedule threshold", edit: func(in *contracts.AutomationInput) { in.Config.Lunar.Enabled = true; in.Config.Lunar.DayThreshold = 0 }, wantSrc: "auto"},
+		{name: "manual output without lunar activation", edit: func(in *contracts.AutomationInput) { in.Config.Lunar.Enabled = true; in.Runtime.ManualOutput = &manual }, wantSrc: "manual", want: &manual},
+		{name: "manual output replaced while lunar active", edit: func(in *contracts.AutomationInput) { in.Runtime.ManualOutput = &manual; in.Runtime.LunarActive = true }, wantSrc: "lunar"},
+		{name: "ramp overlay while automatic config disabled", edit: func(in *contracts.AutomationInput) {
+			in.Runtime.LunarActive = true
+			in.Runtime.SmoothRampActive = true
+			in.Runtime.RampConsent = true
+		}, wantSrc: "lunar"},
+		{name: "feed suppresses steady lunar", edit: func(in *contracts.AutomationInput) {
+			in.Runtime.LunarActive = true
+			in.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeFeed, StartedAt: at.Add(-time.Minute), ExpiresAt: at.Add(time.Minute), Intensity: 80}
+		}, wantSrc: "feed", want: channelPtr(domain.Channels{80, 10, 40, 80, 10, 0})},
+		{name: "maintenance suppresses steady lunar", edit: func(in *contracts.AutomationInput) {
+			in.Runtime.LunarActive = true
+			in.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeMaintenance, StartedAt: at.Add(-time.Minute), ExpiresAt: at.Add(time.Minute), Intensity: 80}
+		}, wantSrc: "maintenance", want: channelPtr(domain.Channels{80, 24, 44, 12, 32, 4})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := base
+			tc.edit(&in)
+			out, err := New().Evaluate(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Source != tc.wantSrc {
+				t.Fatalf("source=%q, want %q; output=%v", out.Source, tc.wantSrc, out.Desired)
+			}
+			if tc.want != nil && out.Desired != *tc.want {
+				t.Fatalf("output=%v, want %v", out.Desired, *tc.want)
+			}
+		})
+	}
+	newMoon := lunarInput(newMoonAfterSaneClock())
+	newMoon.Config.Lunar.Enabled = true
+	out, err := New().Evaluate(newMoon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Source != "auto" {
+		t.Fatalf("zero-illumination source=%q, want auto", out.Source)
+	}
+}
+
+func TestLunarAPIActionsAreSingleEvaluations(t *testing.T) {
+	at := fullMoonAfterSaneClock()
+	in := lunarInput(at)
+	in.Config.Lunar.Enabled = false
+	in.Runtime.LunarStopped = true
+	in.Runtime.ManualOutput = channelPtr(domain.Channels{99, 99, 99, 0, 0, 0})
+	in.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeFeed, StartedAt: at.Add(-time.Minute), ExpiresAt: at.Add(time.Minute), Intensity: 80}
+
+	started, err := New().StartLunar(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !started.Runtime.LunarActive || started.Runtime.LunarStopped || started.Runtime.LunarActive == in.Runtime.LunarActive {
+		t.Fatalf("start transition did not set active/clear stopped: %+v", started.Runtime)
+	}
+	if in.Config.Lunar.Enabled {
+		t.Fatal("manual Lunar start must not mutate persisted enablement")
+	}
+	if !started.Apply || started.Output.Source != "lunar" || started.Output.Desired == feedChannels(in.Config.Model, 80) {
+		t.Fatalf("explicit start did not calculate its one-shot schedule output: %+v", started)
+	}
+	steadyInput := in
+	steadyInput.Runtime = started.Runtime
+	steady, err := New().Evaluate(steadyInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if steady.Source != "feed" {
+		t.Fatalf("steady-state Feed should suppress Lunar after the one-shot start, got %q", steady.Source)
+	}
+
+	stopped, err := New().StopLunar(steadyInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopped.Runtime.LunarActive || !stopped.Runtime.LunarStopped {
+		t.Fatalf("stop transition did not clear active/set stop override: %+v", stopped.Runtime)
+	}
+	if !stopped.Apply || stopped.Output.Source != "auto" {
+		t.Fatalf("stop restore did not model one scheduled output: %+v", stopped)
+	}
+	expected := scheduledOutput(in.Config, stopped.Output.EffectiveSchedule, at)
+	if stopped.Output.Desired != expected {
+		t.Fatalf("stop restore=%v, want scheduled restore %v", stopped.Output.Desired, expected)
+	}
+	// Each action is a single deterministic calculation. This does not claim a
+	// winner for the asynchronous ESP32 task/HTTP interleavings.
+}
+
+func TestLegacyRuntimeJSONDefaultsLunarActiveToFalse(t *testing.T) {
+	var runtime domain.RuntimeState
+	if err := json.Unmarshal([]byte(`{"lunar_stopped":true,"smooth_ramp_active":false}`), &runtime); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.LunarActive || !runtime.LunarStopped {
+		t.Fatalf("legacy RuntimeState decoded as %+v", runtime)
+	}
+}
+
+func lunarInput(at time.Time) contracts.AutomationInput {
+	in := testInput(at)
+	in.Config.Lunar = domain.LunarSettings{Start: at.Truncate(time.Minute).Format("15:04"), End: at.Truncate(time.Minute).Add(time.Minute).Format("15:04"), DayThreshold: 100, MaxIntensity: 80}
+	return in
+}
+
+func fullMoonAfterSaneClock() time.Time {
+	return time.Unix(refNewMoon, 0).Add(time.Duration(310.5 * synodicDays * 86400 * float64(time.Second)))
+}
+
+func newMoonAfterSaneClock() time.Time {
+	return time.Unix(refNewMoon, 0).Add(time.Duration(310 * synodicDays * 86400 * float64(time.Second)))
+}
+
+func channelPtr(ch domain.Channels) *domain.Channels { return &ch }

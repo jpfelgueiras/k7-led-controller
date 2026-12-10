@@ -21,6 +21,16 @@ const (
 
 type Engine struct{}
 
+// LunarActionResult describes the state and optional one-shot output produced
+// by an explicit Lunar API transition. Apply is false when the corresponding
+// firmware helper would not send an output at this instant. It does not imply
+// lamp acknowledgement.
+type LunarActionResult struct {
+	Runtime domain.RuntimeState
+	Output  contracts.AutomationResult
+	Apply   bool
+}
+
 // New returns a stateless evaluator.
 func New() Engine { return Engine{} }
 
@@ -45,8 +55,8 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		return contracts.AutomationResult{}, fmt.Errorf("smooth ramp is active without recorded consent")
 	}
 	if m := in.Runtime.TimedMode; m != nil {
-		if m.Intensity > domain.MaxBrightness {
-			return contracts.AutomationResult{}, fmt.Errorf("timed mode intensity must be between 0 and 100")
+		if m.Intensity == 0 || m.Intensity > domain.MaxBrightness {
+			return contracts.AutomationResult{}, fmt.Errorf("timed mode intensity must be between 1 and 100")
 		}
 		if m.StartedAt.IsZero() || m.ExpiresAt.IsZero() || m.ExpiresAt.Before(m.StartedAt) {
 			return contracts.AutomationResult{}, fmt.Errorf("timed mode requires nonzero instants with expiry at or after start")
@@ -81,7 +91,8 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		effective[i] = domain.ScheduleRow{MinuteOfDay: uint16(i * 60), Channels: channels}
 	}
 
-	channels := interpolateAt(effective, at)
+	scheduled := interpolateAt(effective, at)
+	channels := scheduled
 	source := "auto"
 	if in.Runtime.SmoothRampActive {
 		source = "ramp"
@@ -90,7 +101,6 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		source = "manual"
 	}
 
-	scheduleChannels := channels
 	mode := in.Runtime.TimedMode
 	if mode != nil && !at.Before(mode.StartedAt) && at.Before(mode.ExpiresAt) {
 		switch mode.Kind {
@@ -116,20 +126,121 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		}
 	}
 	if source == "auto" || source == "ramp" || source == "manual" || source == "feed" || source == "maintenance" {
-		master := int(cfg.MasterBrightness)
-		for c := range channels {
-			channels[c] = uint8(min(100, round(float64(float32(channels[c])*float32(master)/100))))
-		}
+		applyMaster(&channels, cfg.MasterBrightness)
 	}
 
-	lunarAllowed := cfg.Lunar.Enabled && !in.Runtime.LunarStopped && (source == "auto" || source == "ramp") && lunarWindowActive(cfg.Lunar, at) && scheduleAllowsLunar(scheduleChannels, cfg.Lunar.DayThreshold)
-	if lunarAllowed {
-		applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
-		source = "lunar"
+	// The firmware's active Lunar task can replace a manual output with a
+	// schedule-derived Lunar output. Automatic eligibility remains independent:
+	// persisted enablement plus no stop override controls scheduled/Ramp output.
+	switch source {
+	case "auto", "ramp":
+		lunarEnabled := in.Runtime.LunarActive || (cfg.Lunar.Enabled && !in.Runtime.LunarStopped)
+		if lunarEnabled && lunarEligible(cfg.Lunar, scheduled, at) {
+			applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
+			source = "lunar"
+		}
+	case "manual":
+		if in.Runtime.LunarActive && lunarEligible(cfg.Lunar, scheduled, at) {
+			channels = scheduled
+			if siestaActive(cfg.Siesta, at, shift) {
+				applySiesta(&channels, cfg.Siesta.Intensity)
+			}
+			applyMaster(&channels, cfg.MasterBrightness)
+			applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
+			source = "lunar"
+		}
 	}
 	next := nextEvaluation(in, at, loc, source)
 	return contracts.AutomationResult{EffectiveSchedule: effective, Desired: channels, Source: source, NextEvaluationAt: next}, nil
 }
+
+// StartLunar models one explicit API start as a single pure evaluation. The
+// source API calls startLunar() and lunarApplyNow() separately; this helper
+// represents the immediate output calculation without modeling task races.
+func (e Engine) StartLunar(in contracts.AutomationInput) (LunarActionResult, error) {
+	in.Runtime.LunarActive = true
+	in.Runtime.LunarStopped = false
+	output, err := e.Evaluate(in)
+	if err != nil {
+		return LunarActionResult{}, err
+	}
+	action := LunarActionResult{Runtime: in.Runtime, Output: output}
+	loc, err := inputLocation(in)
+	if err != nil {
+		return LunarActionResult{}, err
+	}
+	at := in.At.In(loc)
+	if !timeIsSane(at) || !lunarEligible(in.Config.Lunar, interpolateAt(output.EffectiveSchedule, at), at) {
+		return action, nil
+	}
+	channels := scheduledOutput(in.Config, output.EffectiveSchedule, at)
+	applyLunar(&channels, in.Config.Model, in.Config.Lunar.MaxIntensity, at)
+	action.Output.Desired = channels
+	action.Output.Source = "lunar"
+	action.Apply = true
+	return action, nil
+}
+
+// StopLunar models one explicit API stop plus its immediate schedule restore
+// as a single pure evaluation. The restore source ignores manual, Ramp and
+// timed-mode flags just as lunarRestoreNow() does; later reconciliation must
+// recalculate steady-state output from the returned Runtime state.
+func (e Engine) StopLunar(in contracts.AutomationInput) (LunarActionResult, error) {
+	in.Runtime.LunarActive = false
+	in.Runtime.LunarStopped = true
+	output, err := e.Evaluate(in)
+	if err != nil {
+		return LunarActionResult{}, err
+	}
+	action := LunarActionResult{Runtime: in.Runtime, Output: output}
+	loc, err := inputLocation(in)
+	if err != nil {
+		return LunarActionResult{}, err
+	}
+	at := in.At.In(loc)
+	channels := scheduledOutput(in.Config, output.EffectiveSchedule, at)
+	action.Output.Desired = channels
+	action.Output.Source = "auto"
+	action.Apply = timeIsSane(at)
+	return action, nil
+}
+
+func inputLocation(in contracts.AutomationInput) (*time.Location, error) {
+	zone := in.Zone
+	if zone == "" {
+		zone = in.Config.Timezone
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, fmt.Errorf("invalid timezone %q: %w", zone, err)
+	}
+	return loc, nil
+}
+
+func scheduledOutput(cfg domain.ControllerConfig, schedule domain.Schedule, at time.Time) domain.Channels {
+	channels := interpolateAt(schedule, at)
+	shift := seasonalShift(cfg.Seasonal, at, at.Location()) + cfg.ScheduleShiftMinutes
+	if siestaActive(cfg.Siesta, at, shift) {
+		applySiesta(&channels, cfg.Siesta.Intensity)
+	}
+	applyMaster(&channels, cfg.MasterBrightness)
+	return channels
+}
+
+func applyMaster(ch *domain.Channels, master uint8) {
+	for c := range ch {
+		ch[c] = uint8(min(100, round(float64(float32(ch[c])*float32(master)/100))))
+	}
+}
+
+func applySiesta(ch *domain.Channels, intensity uint8) {
+	factor := 100 - int(intensity)
+	for c := range ch {
+		ch[c] = uint8(round(float64(float32(ch[c]) * float32(factor) / 100)))
+	}
+}
+
+func timeIsSane(at time.Time) bool { return at.Unix() > 1700000000 }
 
 func interpolate(s domain.Schedule, minute int) domain.Channels {
 	minute = wrap(minute)
@@ -221,9 +332,7 @@ func maintenanceChannels(model domain.DeviceModel, intensity uint8) domain.Chann
 }
 
 func applyLunar(ch *domain.Channels, model domain.DeviceModel, maximum uint8, at time.Time) {
-	phase := moonPhase(at)
-	illumination := float32((1 - math.Cos(float64(phase)*2*math.Pi)) / 2)
-	pct := round(float64(float32(maximum) * illumination))
+	pct := lunarIntensity(maximum, at)
 	if pct <= 0 {
 		return
 	}
@@ -231,6 +340,17 @@ func applyLunar(ch *domain.Channels, model domain.DeviceModel, maximum uint8, at
 	if model == domain.ModelPro {
 		ch[4] = uint8(max(int(ch[4]), min(100, round(float64(float32(pct)*float32(.7))))))
 	}
+}
+
+func lunarIntensity(maximum uint8, at time.Time) int {
+	phase := moonPhase(at)
+	illumination := float32((1 - math.Cos(float64(phase)*2*math.Pi)) / 2)
+	return round(float64(float32(maximum) * illumination))
+}
+
+func lunarEligible(l domain.LunarSettings, scheduled domain.Channels, at time.Time) bool {
+	return timeIsSane(at) && lunarWindowActive(l, at) &&
+		scheduleAllowsLunar(scheduled, l.DayThreshold) && lunarIntensity(l.MaxIntensity, at) > 0
 }
 
 func moonPhase(at time.Time) float32 {
@@ -413,7 +533,9 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 	if isRamp || source == "ramp" {
 		base = at.Add(2 * time.Minute).In(loc)
 	}
-	if in.Config.Lunar.Enabled && !in.Runtime.LunarStopped && !isRamp && (source == "auto" || source == "ramp" || source == "lunar") {
+	lunarMayChange := in.Runtime.LunarActive || (in.Config.Lunar.Enabled && !in.Runtime.LunarStopped)
+	lunarPath := source == "auto" || source == "ramp" || source == "lunar" || (source == "manual" && in.Runtime.LunarActive)
+	if lunarMayChange && lunarPath && !isRamp {
 		minute := nextLocalMinute(local)
 		if minute.Before(base) {
 			base = minute
