@@ -3,14 +3,129 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/automation"
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
+
+const (
+	maxProfileNameBytes = 128
+	maxProfileCount     = 100
+	maxProfileBytes     = 64 * 1024
+	maxSnapshotBytes    = 16 * 1024 * 1024
+)
+
+var errTimedModeAlreadyActive = errors.New("same timed mode is already active")
+
+// saveServiceSnapshot applies the service-owned opaque profile quotas before
+// saveSnapshot can persist or publish the candidate snapshot.
+func (a *Application) saveServiceSnapshot(ctx context.Context, mutate func(*domain.Snapshot) error) error {
+	return a.saveSnapshot(ctx, func(snapshot *domain.Snapshot) error {
+		if err := mutate(snapshot); err != nil {
+			return fmt.Errorf("invalid service snapshot: %w", err)
+		}
+		if err := validateServiceSnapshot(*snapshot); err != nil {
+			return fmt.Errorf("invalid service snapshot: %w", err)
+		}
+		return nil
+	})
+}
+
+func validateServiceSnapshot(snapshot domain.Snapshot) error {
+	if len(snapshot.Profiles) > maxProfileCount {
+		return fmt.Errorf("profile count must be at most %d", maxProfileCount)
+	}
+	for name, raw := range snapshot.Profiles {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("profile name cannot be empty")
+		}
+		if len([]byte(name)) > maxProfileNameBytes {
+			return fmt.Errorf("profile name must be at most %d UTF-8 bytes", maxProfileNameBytes)
+		}
+		if len(raw) > maxProfileBytes {
+			return fmt.Errorf("profile %q must be at most %d bytes", name, maxProfileBytes)
+		}
+		if !json.Valid(raw) {
+			return fmt.Errorf("profile %q contains invalid JSON", name)
+		}
+		var profile map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &profile); err != nil {
+			return fmt.Errorf("profile %q must be a JSON object", name)
+		}
+		if err := validateProfileForModel(profile, snapshot.Config.Model); err != nil {
+			return fmt.Errorf("profile %q: %w", name, err)
+		}
+	}
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		return fmt.Errorf("serialize controller snapshot: %w", err)
+	}
+	if len(encoded) > maxSnapshotBytes {
+		return fmt.Errorf("serialized controller snapshot must be at most %d bytes", maxSnapshotBytes)
+	}
+	return nil
+}
+
+func validateProfileForModel(profile map[string]json.RawMessage, model domain.DeviceModel) error {
+	if raw, ok := profile["device"]; ok {
+		var profileModel string
+		if err := json.Unmarshal(raw, &profileModel); err != nil {
+			return fmt.Errorf("profile device must be a supported model")
+		}
+		if profileModel != "" && domain.DeviceModel(strings.ToLower(strings.TrimSpace(profileModel))) != model {
+			return fmt.Errorf("profile device %q does not match configured model %q", profileModel, model)
+		}
+	}
+	for _, key := range []string{"schedule", "scheduleBase"} {
+		raw, ok := profile[key]
+		if !ok {
+			continue
+		}
+		var rows [][]int
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return fmt.Errorf("profile %s is invalid: %w", key, err)
+		}
+		// Older PC Bridge backups can contain an empty optional profile schedule.
+		// Preserve that metadata; any non-empty schedule still requires the
+		// complete, model-valid 24-hour structure before it can be applied.
+		if len(rows) == 0 {
+			continue
+		}
+		schedule, err := parseSchedule(rows)
+		if err != nil {
+			return fmt.Errorf("profile %s: %w", key, err)
+		}
+		if err := schedule.ValidateForModel(model); err != nil {
+			return fmt.Errorf("profile %s: %w", key, err)
+		}
+	}
+	if raw, ok := profile["manual"]; ok {
+		var values []int
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return fmt.Errorf("profile manual channels are invalid: %w", err)
+		}
+		if len(values) != domain.ChannelCount {
+			return fmt.Errorf("profile manual must contain six channel values")
+		}
+		var channels domain.Channels
+		for i, value := range values {
+			if value < 0 || value > 100 {
+				return fmt.Errorf("profile manual channel %d must be 0–100", i)
+			}
+			channels[i] = uint8(value)
+		}
+		if err := channels.ValidateForModel(model); err != nil {
+			return fmt.Errorf("profile manual: %w", err)
+		}
+	}
+	return nil
+}
 
 func mergeJSON(changes map[string]json.RawMessage, target any) error {
 	base, err := json.Marshal(target)
@@ -147,6 +262,37 @@ func timedStatus(active *domain.TimedMode, kind domain.TimedModeKind, duration u
 	return map[string]any{"active": isActive, "remaining": remaining, "duration": duration, "intensity": intensity}
 }
 
+func timedModeServiceStatus(status *contracts.TimedModeStatus, clock contracts.ClockStatus, kind domain.TimedModeKind, duration uint16, intensity uint8) map[string]any {
+	state := contracts.TimedModeInactive
+	fault := ""
+	if status != nil && status.Kind == kind {
+		state = status.State
+		fault = status.Fault
+	}
+	if clock.Validity != contracts.ClockValid && state != contracts.TimedModeInactive {
+		state = contracts.TimedModeSuspended
+		fault = clock.Fault
+	}
+	active := state == contracts.TimedModeActive
+	var activeValue any = active
+	remaining := any(0)
+	remainingAvailable := state == contracts.TimedModeInactive
+	if active {
+		remaining = nil
+	}
+	if state == contracts.TimedModeSuspended {
+		remaining = nil
+		activeValue = nil
+	}
+	return map[string]any{
+		"state": state, "active": activeValue, "remaining": remaining,
+		"remaining_available": remainingAvailable, "countdown_available": remainingAvailable,
+		"status_available": state != contracts.TimedModeSuspended,
+		"clock_valid":      clock.Validity == contracts.ClockValid, "clock_fault": fault,
+		"duration": duration, "intensity": intensity,
+	}
+}
+
 func acclimationStatus(settings domain.AcclimationSettings, now time.Time) (int, int) {
 	if !settings.Enabled || settings.DurationDays == 0 || settings.StartEpoch == 0 {
 		return 100, 0
@@ -258,7 +404,13 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 			return nil, apiInvalid(fmt.Errorf("backup device: %w", err))
 		}
 	}
-	err = a.saveSnapshot(ctx, func(s *domain.Snapshot) error {
+	a.mu.RLock()
+	configuredModel := a.snapshot.Config.Model
+	a.mu.RUnlock()
+	if model != "" && model != configuredModel {
+		return nil, apiInvalid(fmt.Errorf("backup model %s does not match configured model %s; explicitly reconcile the model before restoring this backup", model, configuredModel))
+	}
+	err = a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
 		s.Config.BaseSchedule = schedule
 		s.ManualChannels = manual
 		s.ScheduleKnown = true
@@ -355,7 +507,7 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 		return nil
 	})
 	if err != nil {
-		return nil, apiInvalid(err)
+		return nil, apiSaveFailure(err)
 	}
 	a.mu.Lock()
 	a.firstRun = false
@@ -363,11 +515,14 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 	if lunarOneShot == nil {
 		a.schedulePush()
 	} else {
+		input := a.automationInput(a.clock.Now())
+		if input.Clock.Validity != contracts.ClockValid {
+			return map[string]any{"ok": true, "reboot_recommended": false, "output_deferred": true, "clock_fault": input.Clock.Fault}, nil
+		}
 		engine, ok := a.engine.(lunarActions)
 		if !ok {
 			return nil, apiUnavailable(fmt.Errorf("automation engine does not support Lunar transitions"))
 		}
-		input := a.automationInput(a.clock.Now())
 		var result automation.LunarActionResult
 		if *lunarOneShot {
 			result, err = engine.StartLunar(input)

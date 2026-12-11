@@ -63,6 +63,12 @@ body {
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 #statusMsg { font-size: 0.8rem; color: var(--muted); }
 .version-chip { display:none; align-items:center; min-height:22px; padding:2px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--muted); font-size:0.74rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+dialog.auth-dialog { width:min(390px,calc(100vw - 32px)); border:1px solid var(--border); border-radius:12px; padding:20px; background:var(--surface); color:var(--text); box-shadow:0 12px 50px #0009; }
+dialog.auth-dialog::backdrop { background:#0009; }
+dialog.auth-dialog h2 { font-size:1.05rem; margin:0 0 8px; }
+dialog.auth-dialog p { color:var(--muted); font-size:.84rem; line-height:1.45; }
+dialog.auth-dialog input { width:100%; padding:9px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--text); margin:4px 0 10px; }
+dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82rem; }
 
 /* ── three-column grid ── */
 .grid-b {
@@ -320,6 +326,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
   <div class="status-dot busy" id="dot"></div>
   <span id="statusMsg">Connecting…</span>
   <div style="flex:1"></div>
+  <button id="authLogout" onclick="logoutSession()" style="display:none;background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 9px;cursor:pointer">Log out</button>
   <a href="/?view=mobile" style="font-size:0.8rem;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 9px;line-height:1">Mobile</a>
   <button id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark theme"
           style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:0.95rem;cursor:pointer;line-height:1">☀</button>
@@ -331,6 +338,17 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
          title="Device IP address" onchange="onHostChange()">
 <button class="btn-secondary-custom" onclick="readFromDevice()" id="readBtn">↻ Read</button>
 </div>
+
+<dialog class="auth-dialog" id="authDialog">
+  <form id="authForm">
+    <h2>Sign in to the controller</h2>
+    <p id="authMessage">Authentication is required to manage this controller.</p>
+    <label for="authPassword">Password</label>
+    <input id="authPassword" type="password" autocomplete="current-password" required>
+    <div class="auth-error" id="authError" role="status"></div>
+    <button class="btn-primary-custom" type="submit" style="width:100%">Sign in</button>
+  </form>
+</dialog>
 
 <div class="consent-backdrop" id="rampConsentModal" hidden>
   <div class="consent-modal" role="dialog" aria-modal="true" aria-labelledby="rampConsentTitle">
@@ -405,7 +423,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
 
     <!-- Right now -->
     <div class="card">
-      <div class="card-title" id="nowTitle">Right now</div>
+      <div class="card-title" id="nowTitle">Desired output · lamp output unverified</div>
       <div id="nowBars"></div>
     </div>
 
@@ -440,7 +458,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
     </div>
 
     <!-- Checks -->
-    <div class="card" style="margin-top:10px" data-cap="logs">
+    <div class="card" style="margin-top:10px" data-cap="schedule_warnings">
       <div class="card-title">Checks</div>
       <div class="warn-list" id="warningsList"></div>
     </div>
@@ -451,6 +469,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
       <div id="sliderRows"></div>
       <div style="margin-top:14px">
         <button class="btn-primary-custom" onclick="saveManual()">Apply to Device</button>
+        <button class="btn-primary-custom" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>
       </div>
     </div>
 
@@ -759,6 +778,16 @@ let savedProfiles = {};
 let activePresetKey = '';
 let lastLampReadAt = '';
 const hiddenChannels = new Set();
+const CHANNEL_CAPS_KEY = 'k7-channelCaps';
+function readChannelCapPrefs() {
+  try { const value = JSON.parse(localStorage.getItem(CHANNEL_CAPS_KEY) || '{}'); return value && typeof value === 'object' ? value : {}; }
+  catch(_) { return {}; }
+}
+function persistChannelCap(ch) {
+  const all = readChannelCapPrefs();
+  all[cfg.device] = {...(all[cfg.device] || {}), [ch]: channelBrightness[ch]};
+  localStorage.setItem(CHANNEL_CAPS_KEY, JSON.stringify(all));
+}
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
 const DEFAULT_CAPABILITIES = {
@@ -796,6 +825,8 @@ const DEFAULT_STATUS = {
 
 function cap(name) {
   if (name.includes('|')) return name.split('|').some(part => cap(part.trim()));
+  if (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status')
+    return platformInfo.capabilities?.[name] === true;
   return platformInfo.capabilities?.[name] !== false;
 }
 
@@ -821,7 +852,8 @@ async function loadCapabilities() {
       capabilities: {...DEFAULT_CAPABILITIES, ...(info.capabilities || {})},
     };
   } catch(_) {
-    platformInfo = {platform:'esp32', transport:'controller', capabilities:{...DEFAULT_CAPABILITIES}};
+    if (_?.status === 401) throw _;
+    if (authMode !== 'legacy') throw _;
   }
   applyCapabilityUI();
 }
@@ -892,12 +924,106 @@ function renderWarnings(d) {
     </div>`).join('');
 }
 
+let csrfToken = null;
+let authMode = 'unknown';
+
+function showAuthDialog(message, error = '') {
+  const dialog = document.getElementById('authDialog');
+  document.getElementById('authMessage').textContent = message;
+  document.getElementById('authError').textContent = error;
+  if (!dialog.open) dialog.showModal();
+}
+
+async function responseJSON(response) { return response.json().catch(() => ({})); }
+
+async function bootstrapSession() {
+  const response = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
+  const data = await responseJSON(response);
+  if (response.ok && data.csrf_token) {
+    csrfToken = data.csrf_token;
+    authMode = 'required';
+    document.getElementById('authLogout').style.display = '';
+    return true;
+  }
+  csrfToken = null;
+  if (response.status === 401) {
+    authMode = 'required';
+    showAuthDialog('Sign in to continue. Your password and session token are never stored in this browser.');
+    return false;
+  }
+  if (response.status === 404) {
+    const discovery = await fetch('/api/capabilities', {credentials:'same-origin', cache:'no-store'});
+    const info = await responseJSON(discovery);
+    if (discovery.status === 401) {
+      authMode = 'required';
+      showAuthDialog('Sign in to continue. Your password and session token are never stored in this browser.');
+      return false;
+    }
+    if (discovery.ok && ['esp32','pc_bridge'].includes(info.platform)) {
+      authMode = 'legacy';
+      platformInfo = {platform:info.platform, transport:info.transport || 'controller', capabilities:{...DEFAULT_CAPABILITIES, ...(info.capabilities || {})}};
+      return true;
+    }
+  }
+  authMode = 'unavailable';
+  showAuthDialog('Controller authentication is unavailable. Protected controller access is blocked.', `Authentication setup failed (HTTP ${response.status}).`);
+  return false;
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const passwordInput = document.getElementById('authPassword');
+  const password = passwordInput.value;
+  document.getElementById('authError').textContent = '';
+  try {
+    const response = await fetch('/auth/login', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password})});
+    const data = await responseJSON(response);
+    if (!response.ok || !data.ok) throw new Error(data.error || `Sign in failed (HTTP ${response.status}).`);
+    passwordInput.value = '';
+    const csrf = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
+    const csrfData = await responseJSON(csrf);
+    if (!csrf.ok || !csrfData.csrf_token) throw new Error('Sign in succeeded, but the CSRF session could not be refreshed.');
+    csrfToken = csrfData.csrf_token;
+    authMode = 'required';
+    location.reload();
+  } catch (error) {
+    passwordInput.value = '';
+    document.getElementById('authError').textContent = error.message;
+  }
+}
+
+async function logoutSession() {
+  try {
+    const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken || ''}, body:'{}'});
+    const data = await responseJSON(response);
+    if (!response.ok || !data.ok) { const error = new Error(data.error || `Sign out failed (HTTP ${response.status}).`); error.status = response.status; throw error; }
+    csrfToken = null;
+    location.reload();
+  } catch (error) {
+    if (error.status === 401) showAuthDialog('Your session expired. Sign in again to continue.');
+    else setErr(error.message);
+  }
+}
+
 async function api(method, url, body) {
-  const opts = { method, headers:{'Content-Type':'application/json'} };
+  if (authMode === 'unavailable' || authMode === 'unknown') throw new Error('Controller authentication has not been established.');
+  if (authMode === 'required' && !csrfToken) {
+    showAuthDialog('Sign in to continue.');
+    throw new Error('Sign in is required.');
+  }
+  const headers = {'Content-Type':'application/json'};
+  if (authMode === 'required' && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())) headers['X-CSRF-Token'] = csrfToken;
+  const opts = { method, headers, credentials:'same-origin', cache:'no-store' };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const r = await fetch(url, opts);
-  const d = await r.json();
-  if (!r.ok || d.error) throw new Error(d.error || r.statusText);
+  const d = await responseJSON(r);
+  if (r.status === 401) {
+    csrfToken = null;
+    authMode = 'required';
+    showAuthDialog('Your session expired. Sign in again to continue.');
+    const error = new Error(d.error || 'Authentication required.'); error.status = 401; throw error;
+  }
+  if (!r.ok || d.error) { const error = new Error(d.error || r.statusText); error.status = r.status; throw error; }
   return d;
 }
 
@@ -906,17 +1032,22 @@ function onHostChange() {
   cfg.host = document.getElementById('hostInput').value.trim();
   api('POST','/api/config', cfg).catch(()=>{});
 }
-function onDeviceChange() {
-  cfg.device = document.getElementById('deviceSel').value;
-  api('POST','/api/config', cfg).catch(()=>{});
-  hiddenChannels.clear();
-  DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = 100; });
-  renderSliders();
-  renderChannelScales();
-  updateChart();
-  updateColorStrip();
-  updateNowBars();
-  loadPresets();
+async function onDeviceChange() {
+  const previous = cfg.device || 'k7mini';
+  const device = document.getElementById('deviceSel').value;
+  if (platformInfo.platform === 'docker_controller' && !confirm(`Reconcile the controller for ${DEVICES[device].label}? This validates model-specific schedule data before any output.`)) {
+    document.getElementById('deviceSel').value = previous;
+    return;
+  }
+  try {
+    const body = platformInfo.platform === 'docker_controller' ? {device, reconcile:true} : {...cfg, device};
+    await api('POST','/api/config', body);
+    cfg.device = device;
+    await readFromDevice();
+  } catch(e) {
+    document.getElementById('deviceSel').value = previous;
+    setErr(e.message);
+  }
 }
 
 // ── Mode toggle ───────────────────────────────────────────────────────────────
@@ -954,8 +1085,8 @@ async function readFromDevice() {
       capGet('smooth_ramp|siesta_baked_schedule', '/api/siesta/status', 'siesta'),
       capGet('acclimation', '/api/acclimation/status', 'acclimation'),
       capGet('seasonal_daylength', '/api/seasonal/status', 'seasonal'),
-      capGet('logs', '/api/warnings/status', 'warnings'),
-      cap('logs') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
+      capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
+      cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
     syncClockIfNeeded(s);
     mode            = s.mode;
@@ -998,6 +1129,7 @@ async function readFromDevice() {
       if (feedStatus.duration  != null) document.getElementById('feedDuration').value  = feedStatus.duration;
       if (feedStatus.intensity != null) document.getElementById('feedIntensity').value = feedStatus.intensity;
     }
+    applyFeedStatus(feedStatus);
     applyMaintenanceUI(maintenanceStatus);
     applySiestaUI(siestaStatus);
     applyAcclimationUI(acclimationStatus);
@@ -1031,6 +1163,35 @@ function buildPushBase() {
   });
 }
 
+function buildManualPersisted() {
+  const out = Array(6).fill(0);
+  DEVICES[cfg.device].channels.forEach((ch, i) => {
+    out[i] = hiddenChannels.has(ch) ? 0 : Math.min(100, Math.round((manual[i] || 0) * (channelBrightness[ch] ?? 100) / 100));
+  });
+  return out;
+}
+function buildManualPreview() { return buildManualPersisted(); }
+
+let activePreviewLease = null;
+let previewRequestVersion = 0;
+async function sendPreviewLease(channels) {
+  const version = ++previewRequestVersion;
+  const lease = await api('POST', '/api/preview', {channels, duration_ms:10000});
+  if (!lease || !Number.isFinite(lease.generation)) return lease;
+  if (version !== previewRequestVersion) {
+    try { await api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch(_) {}
+  } else activePreviewLease = lease;
+  return lease;
+}
+async function cancelActivePreview() {
+  ++previewRequestVersion;
+  const lease = activePreviewLease;
+  activePreviewLease = null;
+  if (lease && Number.isFinite(lease.generation)) {
+    try { await api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch(_) {}
+  }
+}
+
 async function pushSchedule() {
   if (isPCBridge() && !lastLampReadAt) {
     setErr('Read from lamp first');
@@ -1041,7 +1202,7 @@ async function pushSchedule() {
   try {
     const pushBase = buildPushBase();
     await api('POST','/api/push', {
-      manual,
+      manual: buildManualPersisted(),
       schedule: pushBase,
       mode,
       active_preset: activePresetKey,
@@ -1076,8 +1237,8 @@ async function saveManual() {
   setBusy('Saving…');
   try {
     await api('POST','/api/push', {
-      manual,
-      schedule: scheduleBase,
+      manual: buildManualPersisted(),
+      schedule: buildPushBase(),
       mode:'manual',
       schedule_shift_minutes: signedShiftMinutes(),
     });
@@ -1121,23 +1282,25 @@ function stopPlayDay() {
   document.getElementById('playBtn').textContent = '▶ Play day';
   document.getElementById('playBtn').classList.remove('play-active');
   if (chart) chart.update('none');
-  pushSchedule().catch(() => {});
+  cancelActivePreview().catch(() => {});
 }
 
 function sendPlayPreviewMins(mins) {
   const chs = DEVICES[cfg.device].channels;
   const channels = Array.from({length: 6}, (_, i) => {
     if (i >= chs.length) return 0;
-    return chartEffectiveValueAtMins(mins, i);
+    const value = chartEffectiveValueAtMins(mins, i);
+    const peak = Math.max(1, ...scheduleBase.map(row => row[2 + i] || 0));
+    return hiddenChannels.has(chs[i]) ? 0 : Math.min(100, Math.round(value * (channelBrightness[chs[i]] ?? 100) / peak));
   });
-  return api('POST', '/api/preview', { channels });
+  return sendPreviewLease(channels);
 }
 
 // ── Manual: live preview ──────────────────────────────────────────────────────
 function triggerPreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
-    try { await api('POST','/api/preview', { channels: manual }); } catch(_){}
+    try { await sendPreviewLease(buildManualPreview()); } catch(_){}
   }, 280);
 }
 
@@ -1185,7 +1348,9 @@ function updateNowBars() {
   const mins  = now.getHours() * 60 + now.getMinutes();
   const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   const title = document.getElementById('nowTitle');
-  if (title) title.textContent = `Right now · ${timeStr}`;
+  if (title) title.textContent = outputStatusState?.clock_valid === false
+    ? 'Output unavailable · clock fault'
+    : `Desired output · lamp output unverified · ${timeStr}`;
   const chs = DEVICES[cfg.device].channels;
   const outClass = outputStatusClass();
   container.innerHTML = '';
@@ -1197,17 +1362,16 @@ function updateNowBars() {
       <div class="ch-dot" style="background:${CH[ch].css}"></div>
       <span style="font-size:0.78rem">${CH[ch].label}</span>
       <span class="out-dot ${outClass}"></span>
-      <div class="now-track"><div class="now-fill" style="width:${v}%;background:${CH[ch].css}"></div></div>
-      <span class="now-pct">${v}%</span>`;
+      <div class="now-track"><div class="now-fill" style="width:${v ?? 0}%;background:${CH[ch].css}"></div></div>
+      <span class="now-pct">${v == null ? '—' : `${v}%`}</span>`;
     container.appendChild(row);
   });
 }
 
 function currentNowValue(mins, ci) {
-  const sent = outputStatusState?.sent;
-  if (outputStatusState?.has_sent && Array.isArray(sent)) {
-    return Math.max(0, Math.min(100, parseInt(sent[ci] ?? 0) || 0));
-  }
+  if (outputStatusState?.actual_known && Array.isArray(outputStatusState.actual))
+    return Math.max(0, Math.min(100, parseInt(outputStatusState.actual[ci] ?? 0) || 0));
+  if (outputStatusState?.clock_valid === false) return null;
   const target = outputStatusState?.target;
   if (outputStatusState?.has_target && Array.isArray(target)) {
     return Math.max(0, Math.min(100, parseInt(target[ci] ?? 0) || 0));
@@ -1216,10 +1380,10 @@ function currentNowValue(mins, ci) {
 }
 
 function outputStatusClass() {
-  if (!outputStatusState?.has_target && !outputStatusState?.has_sent) return 'out-est';
-  if (!outputStatusState?.last_write_ok && outputStatusState?.has_target) return 'out-fail';
-  if (outputStatusState?.has_sent && outputStatusState?.last_write_ok) return 'out-ok';
-  return 'out-pending';
+  if (outputStatusState?.actual_known && outputStatusState?.acknowledged) return 'out-ok';
+  if (outputStatusState?.attempt_status === 'failed' || outputStatusState?.connection === 'disconnected') return 'out-fail';
+  if (outputStatusState?.has_sent) return 'out-pending';
+  return 'out-est';
 }
 
 // ── Chart ─────────────────────────────────────────────────────────────────────
@@ -1694,6 +1858,7 @@ function renderChannelScales() {
       const v = parseInt(e.target.value);
       channelBrightness[ch] = masterBrightness > 0
         ? Math.min(100, Math.round(v * 100 / masterBrightness)) : v;
+      persistChannelCap(ch);
       document.getElementById(`chscale_${ch}`).textContent = v + '%';
       applyMaster(); updateChart(); updateColorStrip();
     });
@@ -1734,7 +1899,8 @@ function resetMaster() {
   const chs = DEVICES[cfg.device].channels;
   chs.forEach((ch, ci) => {
     const peak = Math.max(0, ...scheduleBase.map(row => row[2+ci]));
-    channelBrightness[ch] = peak > 0 ? peak : 100;
+    const saved = readChannelCapPrefs()[cfg.device]?.[ch];
+    channelBrightness[ch] = Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) : (peak > 0 ? peak : 100);
   });
   const sl = document.getElementById('masterSlider'); if (sl) sl.value = 100;
   const mv = document.getElementById('masterVal');    if (mv) mv.textContent = '100%';
@@ -1779,7 +1945,7 @@ async function _autoPushMaster() {
     const pushBase = buildPushBase();
     await api('POST','/api/master', {value: masterBrightness});
     await api('POST','/api/push',   {
-      manual,
+      manual: buildManualPersisted(),
       schedule: pushBase,
       mode,
       schedule_shift_minutes: signedShiftMinutes(),
@@ -1894,6 +2060,17 @@ function startFeedCountdown(secs) {
   }, 1000);
 }
 
+function applyFeedStatus(d) {
+  const suspended = d?.state === 'suspended';
+  const active = !!d?.active || suspended;
+  setFeedBtn(active);
+  clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0;
+  if (suspended) document.getElementById('feedSub').textContent = 'Suspended · clock unavailable';
+  else if (active && (d.remaining_available === false || !Number.isFinite(d.remaining))) document.getElementById('feedSub').textContent = 'Active · remaining time unavailable';
+  else if (active) startFeedCountdown(d.remaining);
+  else updateFeedSub(0);
+}
+
 async function toggleFeed() {
   const active = document.getElementById('feedPill').classList.contains('active');
   setFeedBtn(!active);
@@ -1952,9 +2129,17 @@ function applyMaintenanceUI(d) {
   if (!d) return;
   if (d.duration != null) document.getElementById('maintenanceDuration').value = d.duration;
   if (d.intensity != null) document.getElementById('maintenanceIntensity').value = d.intensity;
-  setMaintenanceBtn(!!d.active);
-  if (d.active) {
-    startMaintenanceCountdown(d.remaining ?? ((d.duration ?? 30) * 60), d.intensity ?? 70);
+  const suspended = d.state === 'suspended';
+  const active = !!d.active || suspended;
+  setMaintenanceBtn(active);
+  if (suspended) {
+    clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null;
+    document.getElementById('maintenanceSub').textContent = 'Suspended · clock unavailable';
+  } else if (active && (d.remaining_available === false || !Number.isFinite(d.remaining))) {
+    clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null;
+    document.getElementById('maintenanceSub').textContent = `Active · remaining time unavailable · ${d.intensity ?? 70}%`;
+  } else if (active) {
+    startMaintenanceCountdown(d.remaining, d.intensity ?? 70);
   } else {
     clearInterval(maintenanceCountdownInterval);
     maintenanceCountdownInterval = null;
@@ -2092,7 +2277,8 @@ async function onSiestaChange() {
 function updateAcclimationHint(d) {
   const hint = document.getElementById('acHint');
   if (!hint) return;
-  if (d?.enabled) hint.textContent = `Today runs at ${d.current_percent ?? 100}% of the base schedule. Recovery completes over ${d.duration_days ?? 21} days.`;
+  if (d?.status_available === false) hint.textContent = 'Clock unavailable; current acclimation progress cannot be calculated.';
+  else if (d?.enabled) hint.textContent = `Today runs at ${d.current_percent ?? 100}% of the base schedule. Recovery completes over ${d.duration_days ?? 21} days.`;
   else hint.textContent = 'Starts dimmer, then recovers gradually back to 100% over the chosen number of days.';
 }
 
@@ -2110,7 +2296,7 @@ function applyAcclimationUI(d) {
   _setIfUnfocused('acStartPercent', el => { el.value = d.start_percent ?? 70; });
   _setIfUnfocused('acDurationDays', el => { el.value = d.duration_days ?? 21; });
   document.getElementById('acclimationSub').textContent = d.enabled
-    ? `Today ${d.current_percent ?? 100}% · ${d.days_remaining ?? 0}d left`
+    ? (d.status_available === false ? 'Clock unavailable' : `Today ${d.current_percent ?? 100}% · ${d.days_remaining ?? 0}d left`)
     : 'Off';
   updateAcclimationHint(d);
   updateChart();
@@ -2137,6 +2323,7 @@ async function onAcclimationChange() {
 function updateSeasonalHint(d) {
   const hint = document.getElementById('ssHint');
   if (!hint) return;
+  if (d?.status_available === false) { hint.textContent = 'Clock unavailable; the current seasonal shift cannot be calculated.'; return; }
   const shift = parseInt(d?.current_shift_minutes ?? 0) || 0;
   const sign = shift >= 0 ? '+' : '';
   if (d?.enabled) hint.textContent = `Today the whole schedule is shifted ${sign}${shift} minutes. Positive is later; negative is earlier.`;
@@ -2157,7 +2344,8 @@ function applySeasonalUI(d) {
   _setIfUnfocused('ssMaxShift', el => { el.value = d.max_shift_minutes ?? 60; });
   const shift = parseInt(d.current_shift_minutes ?? 0) || 0;
   const sign = shift >= 0 ? '+' : '';
-  document.getElementById('seasonalSub').textContent = d.enabled ? `Today ${sign}${shift} min` : 'Off';
+  document.getElementById('seasonalSub').textContent = d.enabled
+    ? (d.status_available === false ? 'Clock unavailable' : `Today ${sign}${shift} min`) : 'Off';
   updateSeasonalHint(d);
   updateChart();
   updateColorStrip();
@@ -2191,7 +2379,9 @@ function lunarWindow(d) {
 function updateLunarWindowHint(d) {
   const hint = document.getElementById('lmWindowHint');
   if (!hint) return;
-  if (!cap('tracked_lunar')) {
+  if (d?.status_available === false) {
+    hint.textContent = 'Clock unavailable; current lunar phase and window cannot be calculated.';
+  } else if (!cap('tracked_lunar')) {
     hint.textContent = `Fixed nightly moonlight. This is baked into the lamp schedule when you Push; it does not track moonrise or moon phase after the PC closes.`;
   } else if (d?.track_moonrise) {
     const shift = d.shift_minutes || 0;
@@ -2227,12 +2417,13 @@ function applyLunarUI(d) {
   document.getElementById('lmTimeWrap').style.display = d.enabled ? '' : 'none';
   document.getElementById('lmClampWrap').style.display = d.enabled && d.track_moonrise ? '' : 'none';
   updateLunarWindowHint(d);
-  if (d.phase_name != null) {
+  if (d.status_available !== false && d.phase_name != null) {
     const tonight = Math.round((d.max_intensity || 15) * (d.illumination || 0) / 100);
     const win = lunarWindow(d);
     document.getElementById('lunarTonight').textContent =
       `${moonEmoji(d.phase||0)} ${d.phase_name} · ${win.start}-${win.end} · blue tonight: ${tonight}%`;
   }
+  if (d.status_available === false) document.getElementById('lunarTonight').textContent = 'Clock unavailable · lunar status not calculated';
   if (chart) updateChart();
 }
 
@@ -2294,8 +2485,8 @@ async function pollEffectStates() {
       capGet('seasonal_daylength', '/api/seasonal/status', 'seasonal'),
       capGet('tracked_lunar|fixed_lunar', '/api/lunar/status', 'lunar'),
       api('GET', '/api/master').catch(() => cloneDefaultStatus('master')),
-      capGet('logs', '/api/warnings/status', 'warnings'),
-      cap('logs') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
+      capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
+      cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
     outputStatusState = outputStatus;
     const masterSlider = document.getElementById('masterSlider');
@@ -2307,19 +2498,13 @@ async function pollEffectStates() {
     }
     setRampBtn(ramp.active, ramp.last_tick);
     // feedDuration/feedIntensity are "start" settings — only loaded on readFromDevice
-    if (feed.active) {
-      setFeedBtn(true);
-      if (!feedCountdownInterval || feedRemaining === 0) startFeedCountdown(feed.remaining);
-    } else if (!feed.active && document.getElementById('feedPill').classList.contains('active')) {
-      setFeedBtn(false); clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0);
-    }
-    if (maintenance.active) {
-      setMaintenanceBtn(true);
-      if (!maintenanceCountdownInterval || maintenanceRemaining === 0) startMaintenanceCountdown(maintenance.remaining, maintenance.intensity);
+    applyFeedStatus(feed);
+    if (maintenance.active || maintenance.state === 'suspended') {
+      applyMaintenanceUI(maintenance);
       _setIfUnfocused('maintenanceDuration', el => { el.value = maintenance.duration ?? 30; });
       _setIfUnfocused('maintenanceIntensity', el => { el.value = maintenance.intensity ?? 70; });
-    } else if (!maintenance.active && document.getElementById('maintenancePill').classList.contains('active')) {
-      setMaintenanceBtn(false); clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null; maintenanceRemaining = 0; updateMaintenanceSub(0, maintenance.intensity ?? 70);
+    } else {
+      applyMaintenanceUI(maintenance);
     }
     siestaState = siesta;
     setSiestaAvailability(siestaAvailable(ramp.active));
@@ -2345,7 +2530,7 @@ async function pollEffectStates() {
     _setIfUnfocused('acStartPercent', el => { el.value = acclimation.start_percent ?? 70; });
     _setIfUnfocused('acDurationDays', el => { el.value = acclimation.duration_days ?? 21; });
     document.getElementById('acclimationSub').textContent = acclimation.enabled
-      ? `Today ${acclimation.current_percent ?? 100}% · ${acclimation.days_remaining ?? 0}d left`
+      ? (acclimation.status_available === false ? 'Clock unavailable' : `Today ${acclimation.current_percent ?? 100}% · ${acclimation.days_remaining ?? 0}d left`)
       : 'Off';
     updateAcclimationHint(acclimation);
     seasonalState = seasonal;
@@ -2432,12 +2617,12 @@ function onPresetChange() {
     activePresetKey = val; localStorage.setItem('k7-activePreset', val); setOk(`Preset loaded: ${p.name} — click Push to apply`);
   } else if (val.startsWith('saved:')) {
     const name = val.slice(6); const p = savedProfiles[name]; if (!p) return;
+    if (p.device && p.device !== cfg.device) { setErr(`Profile is for ${p.device}; reconcile the controller model before loading it.`); return; }
     document.getElementById('presetDesc').textContent = p.device !== cfg.device ? `⚠ Saved for ${p.device}` : `Saved profile`;
     document.getElementById('deleteProfileBtn').style.display = '';
     scheduleBase = p.scheduleBase.map(row => [...row]); manual = [...(p.manual || manual)];
     markScheduleDirty();
     masterBrightness = p.masterBrightness ?? 100; dayShift = p.dayShift ?? 0;
-    DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = p.channelBrightness?.[ch] ?? 100; });
     const sl = document.getElementById('masterSlider'); if (sl) sl.value = masterBrightness;
     const mv = document.getElementById('masterVal');    if (mv) mv.textContent = masterBrightness + '%';
     const sv = document.getElementById('shiftVal');
@@ -2457,7 +2642,7 @@ async function saveProfile() {
     await api('POST', '/api/profiles', {
       name: key, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();
@@ -2613,7 +2798,7 @@ async function saveImportedPresetAsProfile(p) {
   await api('POST', '/api/profiles', {
     name: key, device: cfg.device,
     scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-    channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+    masterBrightness, dayShift,
   });
   savedProfiles = await api('GET', '/api/profiles');
   rebuildPresetDropdown();
@@ -2654,7 +2839,7 @@ async function savePreset() {
     await api('POST', '/api/profiles', {
       name: key, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();
@@ -2920,6 +3105,7 @@ async function onBackupImport(event) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
+  if (!await bootstrapSession()) return;
   const savedTheme = localStorage.getItem('k7-theme') || 'dark';
   document.documentElement.setAttribute('data-theme', savedTheme);
   document.getElementById('themeBtn').textContent = savedTheme === 'light' ? '🌙' : '☀';
@@ -2985,9 +3171,15 @@ window.addEventListener('storage', e => {
     renderChannelScales();
     updateChart();
   }
+  if (e.key === CHANNEL_CAPS_KEY) {
+    const all = readChannelCapPrefs();
+    for (const [ch, value] of Object.entries(all[cfg.device] || {})) if (Number.isFinite(value)) channelBrightness[ch] = value;
+    renderChannelScales(); applyMaster(); updateChart(); updateColorStrip(); updateNowBars();
+  }
 });
 
-init();
+document.getElementById('authForm').addEventListener('submit', submitLogin);
+init().catch(error => setErr(error.message));
 
 function isScheduleBlank(sched) {
   return !sched || sched.every(row => row.slice(2).every(v => !v));
@@ -3010,7 +3202,7 @@ async function firstRunSave() {
     await api('POST', '/api/profiles', {
       name, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();

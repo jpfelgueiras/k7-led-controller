@@ -1,0 +1,232 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/api"
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
+)
+
+type fixedClockStatus struct{ status contracts.ClockStatus }
+
+func (c fixedClockStatus) Now() time.Time { return time.Now() }
+
+func (c fixedClockStatus) Status() contracts.ClockStatus { return c.status }
+
+func serviceBody(t *testing.T, value string) map[string]json.RawMessage {
+	t.Helper()
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(value), &body); err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+func serviceMap(t *testing.T, value any) map[string]any {
+	t.Helper()
+	got, ok := value.(map[string]any)
+	if !ok {
+		t.Fatalf("expected object response, got %T", value)
+	}
+	return got
+}
+
+func TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock(t *testing.T) {
+	snapshot := knownSnapshot()
+	app := newTestApplication(t, &testStore{snap: snapshot, exists: true}, &testLamp{})
+	app.clockStatusProvider = fixedClockStatus{contracts.ClockStatus{Validity: contracts.ClockUnknown, Fault: "trusted clock check pending"}}
+
+	for _, resource := range []string{"lunar", "seasonal", "siesta", "acclimation"} {
+		t.Run(resource, func(t *testing.T) {
+			value, err := app.Get(context.Background(), resource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := serviceMap(t, value)
+			if got["status_available"] != false || got["clock_valid"] != false || got["clock_fault"] != "trusted clock check pending" {
+				t.Fatalf("untrusted clock status not surfaced: %#v", got)
+			}
+			for _, key := range []string{"phase", "illumination", "current_shift_minutes", "current_percent", "days_remaining", "active"} {
+				if value, exists := got[key]; exists && value != nil {
+					t.Errorf("%s reports current %s during clock fault: %#v", resource, key, value)
+				}
+			}
+		})
+	}
+	value, err := app.Get(context.Background(), "output")
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := serviceMap(t, value)
+	if output["has_target"] != false || output["unknown"] != true || output["actual_known"] != false || output["last_write_ok"] != false {
+		t.Fatalf("output status made an unsupported current-output claim: %#v", output)
+	}
+}
+
+func TestAutomationInputCarriesValidatedClockStatus(t *testing.T) {
+	app := newTestApplication(t, &testStore{}, &testLamp{})
+	input := app.automationInput(time.Now())
+	if input.Clock.Validity != contracts.ClockValid {
+		t.Fatalf("automation input clock = %#v, want valid", input.Clock)
+	}
+}
+
+func TestServiceRejectsInvalidMiniChannelsAndModelChangeWithoutReconciliation(t *testing.T) {
+	store := &testStore{}
+	app := newTestApplication(t, store, &testLamp{})
+	_, err := app.Command(context.Background(), "hand", serviceBody(t, `{"channels":[10,20,30,1,2,3]}`))
+	if !errors.Is(err, api.ErrInvalid) {
+		t.Fatalf("Mini accepted nonzero unused channels: %v", err)
+	}
+	_, err = app.Update(context.Background(), "config", serviceBody(t, `{"device":"k7pro"}`))
+	if !errors.Is(err, api.ErrInvalid) {
+		t.Fatalf("model change without reconciliation = %v", err)
+	}
+	if _, saves := store.saved(); saves != 0 {
+		t.Fatalf("rejected updates persisted %d times", saves)
+	}
+}
+
+func TestProfileQuotasAndModelValidationRejectBeforePersistence(t *testing.T) {
+	t.Run("UTF-8 name length", func(t *testing.T) {
+		store := &testStore{}
+		app := newTestApplication(t, store, &testLamp{})
+		body := serviceBody(t, `{"device":"k7mini","schedule":[],"manual":[0,0,0,0,0,0]}`)
+		name, _ := json.Marshal(strings.Repeat("é", 65))
+		body["name"] = name
+		if _, err := app.Command(context.Background(), "profiles.save", body); !errors.Is(err, api.ErrInvalid) {
+			t.Fatalf("oversized UTF-8 name error = %v", err)
+		}
+		if _, saves := store.saved(); saves != 0 {
+			t.Fatalf("invalid profile persisted %d times", saves)
+		}
+	})
+
+	t.Run("model-specific channels", func(t *testing.T) {
+		store := &testStore{}
+		app := newTestApplication(t, store, &testLamp{})
+		if _, err := app.Command(context.Background(), "profiles.save", serviceBody(t, `{"name":"bad","device":"k7mini","manual":[1,2,3,4,0,0]}`)); !errors.Is(err, api.ErrInvalid) {
+			t.Fatalf("invalid Mini profile error = %v", err)
+		}
+		if _, saves := store.saved(); saves != 0 {
+			t.Fatalf("invalid model profile persisted %d times", saves)
+		}
+	})
+
+	t.Run("profile count", func(t *testing.T) {
+		snapshot := knownSnapshot()
+		snapshot.Profiles = make(map[string]json.RawMessage, maxProfileCount)
+		for i := 0; i < maxProfileCount; i++ {
+			snapshot.Profiles[fmt.Sprintf("p-%03d", i)] = json.RawMessage(`{"schedule":[]}`)
+		}
+		store := &testStore{snap: snapshot, exists: true}
+		app := newTestApplication(t, store, &testLamp{})
+		if _, err := app.Command(context.Background(), "profiles.save", serviceBody(t, `{"name":"overflow","device":"k7mini"}`)); !errors.Is(err, api.ErrInvalid) {
+			t.Fatalf("profile quota error = %v", err)
+		}
+		if _, saves := store.saved(); saves != 0 {
+			t.Fatalf("over-quota profile persisted %d times", saves)
+		}
+	})
+}
+
+func TestPersistenceFailureIsNotReportedAsInvalidInput(t *testing.T) {
+	store := &testStore{lastErr: errors.New("disk full")}
+	app := newTestApplication(t, store, &testLamp{})
+	_, err := app.Update(context.Background(), "master", serviceBody(t, `{"value":80}`))
+	if !errors.Is(err, api.ErrUnavailable) {
+		t.Fatalf("storage failure classification = %v, want unavailable", err)
+	}
+}
+
+func TestRepeatedTimedModeStartDoesNotExtendExpiry(t *testing.T) {
+	store := &testStore{}
+	app := newTestApplication(t, store, &testLamp{})
+	body := serviceBody(t, `{"duration":10,"intensity":60}`)
+	if _, err := app.Command(context.Background(), "feed.start", body); err != nil {
+		t.Fatal(err)
+	}
+	first, saves := store.saved()
+	if first.Runtime.TimedMode == nil || saves != 1 {
+		t.Fatalf("first start result = mode %v, saves %d", first.Runtime.TimedMode, saves)
+	}
+	if _, err := app.Command(context.Background(), "feed.start", body); err != nil {
+		t.Fatal(err)
+	}
+	second, saves := store.saved()
+	if second.Runtime.TimedMode == nil || !second.Runtime.TimedMode.ExpiresAt.Equal(first.Runtime.TimedMode.ExpiresAt) || saves != 1 {
+		t.Fatalf("repeated start changed expiry or persisted: before=%+v after=%+v saves=%d", first.Runtime.TimedMode, second.Runtime.TimedMode, saves)
+	}
+}
+
+func TestTimedModeStatusReportsSuspensionWithoutWallClockCountdown(t *testing.T) {
+	status := &contracts.TimedModeStatus{State: contracts.TimedModeActive, Kind: domain.ModeFeed}
+	got := timedModeServiceStatus(status, contracts.ClockStatus{Validity: contracts.ClockInvalid, Fault: "clock invalid"}, domain.ModeFeed, 10, 60)
+	if got["state"] != contracts.TimedModeSuspended || got["active"] != nil || got["remaining"] != nil || got["remaining_available"] != false {
+		t.Fatalf("timed status fabricated an active countdown: %#v", got)
+	}
+}
+
+func TestOutputDesiredTargetCanBeKnownWhileLampOutputIsUnknown(t *testing.T) {
+	app := newTestApplication(t, &testStore{snap: knownSnapshot(), exists: true}, &testLamp{})
+	at := time.Now()
+	app.statusMu.Lock()
+	app.output.Desired = domain.Channels{1, 2, 3, 0, 0, 0}
+	app.automationStatus.LastEvaluatedAt = &at
+	app.output.Unknown = true
+	app.statusMu.Unlock()
+	value, err := app.Get(context.Background(), "output")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := serviceMap(t, value)
+	if got["has_target"] != true || got["unknown"] != true || got["actual_known"] != false || got["acknowledged"] != false || got["last_write_ok"] != false {
+		t.Fatalf("desired/actual distinction was lost: %#v", got)
+	}
+}
+
+func TestPreviewServiceReturnsLeaseAndDelegatesCancellation(t *testing.T) {
+	lamp := &testLamp{status: contracts.TransportStatus{Connection: contracts.ConnectionConnected}}
+	app := newTestApplication(t, &testStore{snap: knownSnapshot(), exists: true}, lamp)
+	app.statusMu.Lock()
+	app.clockStatus = contracts.ClockStatus{Validity: contracts.ClockValid}
+	app.lampStatus = contracts.TransportStatus{Connection: contracts.ConnectionConnected}
+	app.statusMu.Unlock()
+	value, err := app.Command(context.Background(), "preview", serviceBody(t, `{"channels":[10,20,30,0,0,0],"duration_ms":10000}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease := value.(contracts.PreviewLease)
+	if lease.Generation == 0 || !lease.ExpiresAt.After(time.Now()) {
+		t.Fatalf("invalid Preview lease: %#v", lease)
+	}
+	body, _ := json.Marshal(map[string]uint64{"generation": lease.Generation})
+	var raw map[string]json.RawMessage
+	_ = json.Unmarshal(body, &raw)
+	if _, err := app.Command(context.Background(), "preview.cancel", raw); err != nil {
+		t.Fatalf("cancel lease: %v", err)
+	}
+	if app.preview != nil {
+		t.Fatal("cancel service left the app Preview lease active")
+	}
+}
+
+func TestEmptyLegacyProfileScheduleRemainsAccepted(t *testing.T) {
+	store := &testStore{}
+	app := newTestApplication(t, store, &testLamp{})
+	_, err := app.Command(context.Background(), "profiles.save", serviceBody(t, `{"name":"legacy","device":"k7mini","schedule":[]}`))
+	if err != nil {
+		t.Fatalf("empty optional legacy profile schedule rejected: %v", err)
+	}
+	snapshot, saves := store.saved()
+	if saves != 1 || snapshot.Profiles["legacy"] == nil {
+		t.Fatalf("legacy profile was not persisted: saves=%d profiles=%v", saves, snapshot.Profiles)
+	}
+}
