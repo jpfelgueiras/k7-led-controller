@@ -465,6 +465,8 @@ func (a *Application) outputEligible() bool {
 }
 
 func (a *Application) Preview(ctx context.Context, request contracts.PreviewRequest) (contracts.PreviewLease, error) {
+	a.mutationMu.Lock()
+	defer a.mutationMu.Unlock()
 	duration := time.Duration(request.DurationMS) * time.Millisecond
 	if request.DurationMS == 0 {
 		duration = contracts.DefaultPreviewDuration
@@ -499,9 +501,8 @@ func (a *Application) CancelPreview(ctx context.Context, lease contracts.Preview
 	a.preview = nil
 	a.generation++
 	a.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
+	// Restoration is app-owned and uses the application lifetime context. A
+	// disconnected HTTP client must not leave the lamp at preview brightness.
 	a.schedulePush()
 	return nil
 }
@@ -593,7 +594,11 @@ func (a *Application) run() {
 				a.recordAttempt(queued.channels)
 				err := a.lamp.Preview(a.ctx, queued.channels)
 				a.recordWriteResult(err, queued.channels, queued.command)
-				if err != nil { a.invalidatePreview(false, "preview write failed"); a.markOutputUnknown(); nextEval=time.Time{} }
+				if err != nil {
+					a.invalidatePreview(false, "preview write failed")
+					a.markOutputUnknown()
+					nextEval = time.Time{}
+				}
 				continue
 			}
 			err := a.sendOutput(a.ctx, queued.channels, queued.command)
@@ -645,6 +650,12 @@ func (a *Application) run() {
 					a.recordLampError(err)
 					nextProbe = now.Add(backoff)
 					backoff = min(backoff*2, time.Minute)
+					if errors.Is(err, contracts.ErrIncompleteSchedule) {
+						// The transport is alive, but the incomplete response is not a
+						// usable schedule. Reconcile from our saved schedule immediately.
+						a.markOutputUnknown()
+						nextEval = time.Time{}
+					}
 				}
 			}
 			if !nextEval.After(now) {
@@ -941,14 +952,24 @@ func (a *Application) saveSnapshot(ctx context.Context, mutate func(*domain.Snap
 	a.snapshot = next
 	a.generation++
 	a.preview = nil
-	if previousTimed == nil && next.Runtime.TimedMode != nil {
+	modeChanged := previousTimed == nil && next.Runtime.TimedMode != nil ||
+		previousTimed != nil && next.Runtime.TimedMode == nil ||
+		previousTimed != nil && next.Runtime.TimedMode != nil &&
+			(previousTimed.Kind != next.Runtime.TimedMode.Kind || !previousTimed.ExpiresAt.Equal(next.Runtime.TimedMode.ExpiresAt))
+	if modeChanged && next.Runtime.TimedMode != nil {
 		remaining := next.Runtime.TimedMode.ExpiresAt.Sub(a.clock.Now())
 		if remaining < 0 {
 			remaining = 0
 		}
-		a.timedDeadline = a.monotonicNow().Add(remaining)
-		a.timedSuspended = false
-		a.timedModeStatus = timedStatusFor(next.Runtime.TimedMode, false)
+		if a.clockIsValid() {
+			a.timedDeadline = a.monotonicNow().Add(remaining)
+			a.timedSuspended = false
+			a.timedModeStatus = timedStatusFor(next.Runtime.TimedMode, false)
+		} else {
+			a.timedDeadline = time.Time{}
+			a.timedSuspended = true
+			a.timedModeStatus = timedStatusFor(next.Runtime.TimedMode, true)
+		}
 	} else if next.Runtime.TimedMode == nil {
 		a.timedDeadline = time.Time{}
 		a.timedSuspended = false

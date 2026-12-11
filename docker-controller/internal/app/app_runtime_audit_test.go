@@ -79,7 +79,9 @@ func TestAuditPreviewBoundsEligibilityAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("eligible Preview rejected: %v", err)
 	}
-	if err := app.CancelPreview(context.Background(), lease); err != nil {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := app.CancelPreview(cancelled, lease); err != nil {
 		t.Fatal(err)
 	}
 	app.mu.RLock()
@@ -87,6 +89,73 @@ func TestAuditPreviewBoundsEligibilityAndCancellation(t *testing.T) {
 	app.mu.RUnlock()
 	if active != nil {
 		t.Fatal("cancelled Preview remained active")
+	}
+	select {
+	case queued := <-app.commands:
+		if queued.kind == commandPreview {
+			t.Fatal("cancellation queued the Preview instead of restored desired output")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancelled HTTP context prevented output restoration")
+	}
+}
+
+type gatedAuditStore struct {
+	mu      sync.Mutex
+	snap    domain.Snapshot
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (s *gatedAuditStore) Load(context.Context) (domain.Snapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.snap, nil
+}
+func (s *gatedAuditStore) Save(_ context.Context, snap domain.Snapshot) error {
+	s.entered <- struct{}{}
+	<-s.release
+	s.mu.Lock()
+	s.snap = snap
+	s.mu.Unlock()
+	return nil
+}
+
+func TestAuditPreviewCannotRacePersistedTimedModeTransition(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	snapshot := knownSnapshot()
+	store := &gatedAuditStore{snap: snapshot, entered: make(chan struct{}, 1), release: make(chan struct{})}
+	clock := &auditClock{now: now, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	app, err := New(context.Background(), appConfig(t), Options{Lamp: &testLamp{}, Store: store, Clock: clock, ClockStatus: clock, Logger: slog.New(slog.NewTextHandler(testWriter{t}, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.statusMu.Lock()
+	app.lampStatus.Connection = contracts.ConnectionConnected
+	app.statusMu.Unlock()
+	saved := make(chan error, 1)
+	go func() {
+		saved <- app.saveSnapshot(context.Background(), func(s *domain.Snapshot) error {
+			s.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeMaintenance, StartedAt: now, ExpiresAt: now.Add(time.Hour), Intensity: 20}
+			return nil
+		})
+	}()
+	select {
+	case <-store.entered:
+	case <-time.After(time.Second):
+		t.Fatal("state mutation did not reach persistence")
+	}
+	preview := make(chan error, 1)
+	go func() {
+		_, e := app.Preview(context.Background(), contracts.PreviewRequest{Channels: domain.Channels{10, 20, 30, 0, 0, 0}})
+		preview <- e
+	}()
+	close(store.release)
+	if err := <-saved; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-preview; err == nil {
+		t.Fatal("Preview raced a committed Maintenance transition")
 	}
 }
 
@@ -104,4 +173,32 @@ func TestAuditStaleLunarActiveIsClearedOutsideEligibility(t *testing.T) {
 	if loaded.Runtime.LunarActive {
 		t.Fatal("stale Lunar active state survived an ineligible boundary")
 	}
+}
+
+func TestAuditIncompleteLampReadReconcilesSavedSchedule(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	clock := &auditClock{now: now, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	lamp := &testLamp{readErr: contracts.ErrIncompleteSchedule}
+	app := newAuditApp(t, knownSnapshot(), clock, lamp, nil)
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if err := app.Stop(ctx); err != nil {
+			t.Error(err)
+		}
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		lamp.mu.Lock()
+		n := len(lamp.sets)
+		lamp.mu.Unlock()
+		if n > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("connected incomplete response did not trigger reconciliation from the saved schedule")
 }
