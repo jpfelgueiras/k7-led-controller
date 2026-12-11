@@ -10,7 +10,7 @@ Close evidence gaps C-20 and C-24 and add consumer regressions for every confirm
 Do not edit production source, existing tests or package-local tests owned by other tasks.
 
 ## Dependencies and decisions
-Fixture preparation may proceed in parallel, with source references. Production consumer tests depend on Tasks 01–05. Browser tests depend on Tasks 01 and 04. Use approved D-1–D-7 contracts as test oracles. This task does not change security, clock or output policy.
+Fixture preparation may proceed in parallel, with source references. Production consumer tests depend on Tasks 01–05. The project owner approved Playwright for permanent desktop and mobile acceptance tests; those tests depend on integrated Tasks 01, 04, and 07 so they exercise final authentication and runtime behavior. Use approved D-1–D-7 contracts as test oracles. This task does not change security, clock or output policy.
 
 ## Requirements and regression tests
 - Permanently execute source-derived fixtures against production evaluator; expand beyond three cases across both models, boundary instants and modifier combinations.
@@ -22,12 +22,12 @@ Fixture preparation may proceed in parallel, with source references. Production 
 
 ## Acceptance criteria
 - Deliberately changing a fixture expectation causes failure.
-- Browser tests display unknown status and never show unacknowledged output as confirmed.
+- Playwright browser tests exercise desktop and mobile login, CSRF-protected mutations, offline/unknown status, local channel preferences, Preview cancellation, and verify that unacknowledged output is never shown as confirmed.
 - Offline startup, blocked transport, persistence failure, restart/expiry, recovery and no-stale-replay are bounded and reproducible.
 - Full test/race suite passes with exact output recorded.
 - No physical compatibility claim is made from simulator results.
 
 ## Deliverables and blockers
-Deliver fixtures, tests, reproducible commands and evidence report. If browser automation needs an unapproved framework, propose options and stop before adding it.
+Deliver fixtures, Go consumers, the Playwright browser harness, reproducible commands, and an evidence report. Keep browser dependencies and generated artifacts within docker-controller/tests/browser/**; do not modify production or existing test files.
 
 Complexity: High. Validation: Go integration tests and browser runner if approved/available; simulator only.
