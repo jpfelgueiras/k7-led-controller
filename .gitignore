@@ -4,6 +4,7 @@ __pycache__/
 dist/
 /docker-controller/build/
 /docker-controller/data/
+/docker-controller/secrets/
 .android-sdk/
 .android-tools/
 .gradle/

@@ -1,6 +1,7 @@
 # This repository is the build context, but only the controller and its
 # canonical local web/preset assets are required by the image.
 *
+!LICENSE
 !docker-controller/
 !docker-controller/**
 !shared-ui/
@@ -25,3 +26,15 @@ community-presets/*
 **/node_modules
 **/target
 docker-controller/packaging_test.py
+docker-controller/tests
+docker-controller/tests/**
+docker-controller/**/*_test.go
+docker-controller/**/testdata
+docker-controller/**/testdata/**
+docker-controller/build
+docker-controller/build/**
+**/secrets
+**/secrets/**
+**/*.key
+**/*.pem
+**/*.crt

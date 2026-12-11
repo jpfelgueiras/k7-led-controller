@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 	"syscall"
 	"time"
 	_ "time/tzdata"
+
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 )
 
 const (
@@ -26,6 +29,7 @@ const (
 	DefaultConnectTimeout  = 500 * time.Millisecond
 	DefaultResponseTimeout = 5 * time.Second
 	MaxNetworkTimeout      = time.Minute
+	DefaultSecurityMode    = contracts.SecurityStandalone
 )
 
 // Config contains validated process settings. HTTPHost is required to avoid
@@ -42,6 +46,11 @@ type Config struct {
 	DataDir                  string
 	DataDirAllowForeignOwner bool
 	LogLevel                 slog.Level
+	SecurityMode             contracts.SecurityMode
+	TLSCertFile              string
+	TLSKeyFile               string
+	AdminPasswordFile        string
+	TrustedProxyCIDRs        []string
 }
 
 // Load reads the supported environment variables and applies documented defaults.
@@ -113,7 +122,124 @@ func Parse(lookup func(string) (string, bool)) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	if err := parseSecurity(&cfg, lookup); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func parseSecurity(cfg *Config, lookup func(string) (string, bool)) error {
+	mode := strings.ToLower(value(lookup, "SECURITY_MODE", string(DefaultSecurityMode)))
+	switch contracts.SecurityMode(mode) {
+	case contracts.SecurityStandalone, contracts.SecurityTrustedProxy, contracts.SecurityInsecureDevelopment:
+		cfg.SecurityMode = contracts.SecurityMode(mode)
+	default:
+		return fmt.Errorf("SECURITY_MODE must be standalone, trusted-proxy, or insecure-development")
+	}
+
+	cfg.TLSCertFile = strings.TrimSpace(get(lookup, "TLS_CERT_FILE"))
+	cfg.TLSKeyFile = strings.TrimSpace(get(lookup, "TLS_KEY_FILE"))
+	cfg.AdminPasswordFile = strings.TrimSpace(get(lookup, "ADMIN_PASSWORD_FILE"))
+	if cfg.AdminPasswordFile != "" && !filepath.IsAbs(cfg.AdminPasswordFile) {
+		return fmt.Errorf("ADMIN_PASSWORD_FILE must be an absolute path when set")
+	}
+
+	rawProxies := strings.TrimSpace(get(lookup, "TRUSTED_PROXY_CIDRS"))
+	if cfg.SecurityMode != contracts.SecurityStandalone && (cfg.TLSCertFile != "" || cfg.TLSKeyFile != "") {
+		return fmt.Errorf("TLS_CERT_FILE and TLS_KEY_FILE are only valid in standalone mode")
+	}
+	if cfg.SecurityMode == contracts.SecurityTrustedProxy {
+		if rawProxies == "" {
+			return fmt.Errorf("TRUSTED_PROXY_CIDRS is required in trusted-proxy mode")
+		}
+		proxies, err := parseTrustedProxyCIDRs(rawProxies)
+		if err != nil {
+			return err
+		}
+		if !cfg.HTTPHost.IsLoopback() {
+			hostAddress, parseErr := netip.ParseAddr(cfg.HTTPHost.String())
+			if parseErr != nil || !prefixListContains(proxies, hostAddress.Unmap()) {
+				return fmt.Errorf("TRUSTED_PROXY_CIDRS must include HTTP_HOST for local health checks when trusted-proxy mode binds a LAN address")
+			}
+		}
+		cfg.TrustedProxyCIDRs = proxies
+	}
+
+	switch cfg.SecurityMode {
+	case contracts.SecurityStandalone:
+		if cfg.TLSCertFile == "" || cfg.TLSKeyFile == "" {
+			return fmt.Errorf("TLS_CERT_FILE and TLS_KEY_FILE are required in standalone mode")
+		}
+		if err := validateReadableFile(cfg.TLSCertFile, "TLS_CERT_FILE"); err != nil {
+			return err
+		}
+		if err := validateReadablePrivateKey(cfg.TLSKeyFile); err != nil {
+			return err
+		}
+	case contracts.SecurityTrustedProxy:
+		// TLS terminates at the explicitly trusted reverse proxy. The controller
+		// backend remains authenticated and accepts protected requests only from
+		// the configured immediate proxy peers.
+	case contracts.SecurityInsecureDevelopment:
+		if !cfg.HTTPHost.IsLoopback() {
+			return fmt.Errorf("insecure-development mode requires a loopback HTTP_HOST")
+		}
+	}
+	return nil
+}
+
+func prefixListContains(rawPrefixes []string, address netip.Addr) bool {
+	for _, raw := range rawPrefixes {
+		prefix, err := netip.ParsePrefix(raw)
+		if err == nil && prefix.Contains(address) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseTrustedProxyCIDRs(raw string) ([]string, error) {
+	parts := strings.Split(raw, ",")
+	proxies := make([]string, 0, len(parts))
+	for _, part := range parts {
+		value := strings.TrimSpace(part)
+		prefix, err := netip.ParsePrefix(value)
+		if value == "" || err != nil || prefix.Addr().Is4In6() || prefix.Addr().IsUnspecified() || prefix.Addr().IsMulticast() || prefix.Bits() == 0 {
+			return nil, fmt.Errorf("TRUSTED_PROXY_CIDRS must be a comma-separated list of specific valid proxy CIDRs")
+		}
+		proxies = append(proxies, prefix.Masked().String())
+	}
+	return proxies, nil
+}
+
+func validateReadableFile(path, name string) error {
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("%s must be an absolute path", name)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("%s must be a readable regular file", name)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("%s must be a readable regular file", name)
+	}
+	return nil
+}
+
+func validateReadablePrivateKey(path string) error {
+	if err := validateReadableFile(path, "TLS_KEY_FILE"); err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("TLS_KEY_FILE must be a readable private regular file")
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("TLS_KEY_FILE must not grant group or other permissions (use mode 0400 or 0600)")
+	}
+	return nil
 }
 
 func parseLogLevel(lookup func(string) (string, bool)) (slog.Level, error) {
