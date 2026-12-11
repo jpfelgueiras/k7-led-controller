@@ -238,6 +238,7 @@ var routes = []routeSpec{
 	{path: "/api/master", method: http.MethodGet, operation: "get", resource: "master"},
 	{path: "/api/master", method: http.MethodPost, operation: "update", resource: "master", body: requiredBody},
 	{path: "/api/preview", method: http.MethodPost, operation: "command", resource: "preview", body: requiredBody},
+	{path: "/api/preview/cancel", method: http.MethodPost, operation: "command", resource: "preview.cancel", body: requiredBody},
 	{path: "/api/hand", method: http.MethodPost, operation: "command", resource: "hand", body: requiredBody},
 	{path: "/api/push", method: http.MethodPost, operation: "command", resource: "push", body: requiredBody},
 	{path: "/api/time", method: http.MethodPost, operation: "command", resource: "time", body: requiredBody},
