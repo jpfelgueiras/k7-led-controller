@@ -8,6 +8,10 @@
 !community-presets/
 community-presets/*
 !community-presets/index.json
+!pc-bridge/
+!pc-bridge/internal/
+!pc-bridge/internal/bridge/
+!pc-bridge/internal/bridge/presets.json
 
 # Never send local secrets, runtime state, generated output or repository
 # metadata to the daemon, even when they are inside an allowed source tree.

@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -150,10 +151,14 @@ type OutputSnapshot struct {
 }
 
 type Snapshot struct {
-	SchemaVersion uint32                      `json:"schema_version"`
-	Config        ControllerConfig            `json:"config"`
-	Runtime       RuntimeState                `json:"runtime"`
-	Profiles      map[string]ControllerConfig `json:"profiles,omitempty"`
+	SchemaVersion uint32 `json:"schema_version"`
+	// ScheduleKnown is false when a fresh installation has not yet read or
+	// received a complete schedule. Such a snapshot must never drive output.
+	ScheduleKnown  bool                       `json:"schedule_known,omitempty"`
+	ManualChannels Channels                   `json:"manual_channels"`
+	Config         ControllerConfig           `json:"config"`
+	Runtime        RuntimeState               `json:"runtime"`
+	Profiles       map[string]json.RawMessage `json:"profiles,omitempty"`
 }
 
 var (

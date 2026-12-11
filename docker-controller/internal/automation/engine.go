@@ -31,8 +31,36 @@ type LunarActionResult struct {
 	Apply   bool
 }
 
+// LunarStatusSnapshot contains the lunar-cycle details consumed by the shared
+// UI. Times are expressed in the configured controller timezone.
+type LunarStatusSnapshot struct {
+	Phase          float64
+	Illumination   int
+	PhaseName      string
+	EffectiveStart string
+	EffectiveEnd   string
+	ShiftMinutes   int
+}
+
 // New returns a stateless evaluator.
 func New() Engine { return Engine{} }
+
+// LunarStatus calculates the same phase and tracked window used by the output
+// evaluator without performing I/O.
+func LunarStatus(settings domain.LunarSettings, at time.Time, timezone string) (LunarStatusSnapshot, error) {
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return LunarStatusSnapshot{}, fmt.Errorf("load Lunar timezone: %w", err)
+	}
+	phase := moonPhase(at)
+	illumination := (1 - math.Cos(float64(phase)*2*math.Pi)) / 2
+	start, end, shift := effectiveLunarWindow(settings, at.In(loc))
+	return LunarStatusSnapshot{
+		Phase: float64(phase), Illumination: round(illumination * 100),
+		PhaseName: lunarPhaseName(phase), EffectiveStart: formatMinute(start),
+		EffectiveEnd: formatMinute(end), ShiftMinutes: shift,
+	}, nil
+}
 
 // Evaluate calculates the output for one immutable configuration/runtime snapshot.
 func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult, error) {
@@ -362,6 +390,15 @@ func moonPhase(at time.Time) float32 {
 }
 
 func lunarWindowActive(l domain.LunarSettings, at time.Time) bool {
+	start, end, _ := effectiveLunarWindow(l, at)
+	cur := at.Hour()*60 + at.Minute()
+	if start <= end {
+		return cur >= start && cur < end
+	}
+	return cur >= start || cur < end
+}
+
+func effectiveLunarWindow(l domain.LunarSettings, at time.Time) (int, int, int) {
 	start, ok := parseMinute(l.Start)
 	if !ok {
 		start = 18*60 + 30
@@ -370,6 +407,7 @@ func lunarWindowActive(l domain.LunarSettings, at time.Time) bool {
 	if !ok {
 		end = 6*60 + 30
 	}
+	shift := 0
 	if l.TrackMoonrise {
 		delta := moonPhase(at) - .5
 		if delta < -.5 {
@@ -378,7 +416,7 @@ func lunarWindowActive(l domain.LunarSettings, at time.Time) bool {
 		if delta >= .5 {
 			delta--
 		}
-		shift := round(float64(delta * 1440))
+		shift = round(float64(delta * 1440))
 		length := end - start
 		if length <= 0 {
 			length += 1440
@@ -399,11 +437,33 @@ func lunarWindowActive(l domain.LunarSettings, at time.Time) bool {
 			end = start
 		}
 	}
-	cur := at.Hour()*60 + at.Minute()
-	if start <= end {
-		return cur >= start && cur < end
+	return start, end, shift
+}
+
+func formatMinute(minute int) string {
+	minute = wrap(minute)
+	return fmt.Sprintf("%02d:%02d", minute/60, minute%60)
+}
+
+func lunarPhaseName(phase float32) string {
+	switch {
+	case phase < .0625 || phase >= .9375:
+		return "New Moon"
+	case phase < .1875:
+		return "Waxing Crescent"
+	case phase < .3125:
+		return "First Quarter"
+	case phase < .4375:
+		return "Waxing Gibbous"
+	case phase < .5625:
+		return "Full Moon"
+	case phase < .6875:
+		return "Waning Gibbous"
+	case phase < .8125:
+		return "Last Quarter"
+	default:
+		return "Waning Crescent"
 	}
-	return cur >= start || cur < end
 }
 
 func clampWindow(start, end, cs, ce int) (int, int, bool) {

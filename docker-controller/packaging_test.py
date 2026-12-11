@@ -77,6 +77,7 @@ class PackagingRegressionTests(unittest.TestCase):
                 "shared-ui/vendor/bootstrap.min.css": "vendor asset\n",
                 "community-presets/index.json": "[]\n",
                 "community-presets/other.json": "not packaged\n",
+                "pc-bridge/internal/bridge/presets.json": "{}\n",
                 "android/app.kt": "unrelated platform\n",
                 ".env": "SECRET=must-not-enter-context\n",
                 "AGENTS.md": "unrelated root file\n",
@@ -112,6 +113,7 @@ class PackagingRegressionTests(unittest.TestCase):
                 "shared-ui/index.html",
                 "shared-ui/vendor/bootstrap.min.css",
                 "community-presets/index.json",
+                "pc-bridge/internal/bridge/presets.json",
             ):
                 with self.subTest(included=relative):
                     self.assertTrue((output / "context" / relative).is_file())
@@ -145,6 +147,7 @@ class PackagingRegressionTests(unittest.TestCase):
         self.assertIn("!shared-ui/**", ignore)
         self.assertIn("community-presets/*", ignore)
         self.assertIn("!community-presets/index.json", ignore)
+        self.assertIn("!pc-bridge/internal/bridge/presets.json", ignore)
         self.assertIn("**/.env", ignore)
         self.assertIn("!docker-controller/.env.example", ignore)
         self.assertIn("docker-controller/packaging_test.py", ignore)
@@ -153,6 +156,7 @@ class PackagingRegressionTests(unittest.TestCase):
             "shared-ui/mobile.html",
             "shared-ui/vendor/bootstrap.min.css",
             "community-presets/index.json",
+            "pc-bridge/internal/bridge/presets.json",
         ):
             with self.subTest(source=source):
                 self.assertTrue((REPO / source).is_file())
@@ -163,11 +167,16 @@ class PackagingRegressionTests(unittest.TestCase):
             "COPY community-presets/index.json /usr/share/k7-controller/community-presets/index.json",
             dockerfile,
         )
+        self.assertIn(
+            "COPY pc-bridge/internal/bridge/presets.json /usr/share/k7-controller/presets.json",
+            dockerfile,
+        )
         for required in (
             "/usr/share/k7-controller/shared-ui/index.html",
             "/usr/share/k7-controller/shared-ui/mobile.html",
             "/usr/share/k7-controller/shared-ui/vendor/bootstrap.min.css",
             "/usr/share/k7-controller/community-presets/index.json",
+            "/usr/share/k7-controller/presets.json",
         ):
             self.assertIn(f"test -s {required}", dockerfile)
 

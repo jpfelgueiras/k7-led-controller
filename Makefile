@@ -12,7 +12,8 @@ vet:
 	cd $(CONTROLLER_DIR) && go vet ./...
 
 build:
-	cd $(CONTROLLER_DIR) && go build ./...
+	mkdir -p $(CONTROLLER_DIR)/build
+	go -C $(CONTROLLER_DIR) build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller
 
 check: fmt-check vet test build
 

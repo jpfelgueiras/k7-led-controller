@@ -192,6 +192,24 @@ func TestLunarPhaseAndOverlay(t *testing.T) {
 	}
 }
 
+func TestLunarStatusMatchesESP32PhaseAndEffectiveWindow(t *testing.T) {
+	full := time.Unix(refNewMoon, 0).Add(time.Duration(synodicDays * 86400 / 2 * float64(time.Second)))
+	settings := domain.LunarSettings{Enabled: true, TrackMoonrise: true, Start: "18:00", End: "06:00", ClampStart: "19:00", ClampEnd: "05:00", MaxIntensity: 15}
+	status, err := LunarStatus(settings, full, "Asia/Tokyo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.PhaseName != "Full Moon" || status.Illumination != 100 {
+		t.Fatalf("phase status = %+v, want full moon at 100%% illumination", status)
+	}
+	if status.EffectiveStart != "19:00" || status.EffectiveEnd != "05:00" || status.ShiftMinutes != 0 {
+		t.Fatalf("tracked window status = %+v, want 19:00–05:00", status)
+	}
+	if _, err := LunarStatus(settings, full, "Not/A-Timezone"); err == nil {
+		t.Fatal("invalid timezone was accepted")
+	}
+}
+
 func TestTrackedLunarWindowClampsToNightAndWraps(t *testing.T) {
 	full := time.Unix(refNewMoon, 0).Add(time.Duration(synodicDays * 86400 / 2 * float64(time.Second)))
 	settings := domain.LunarSettings{TrackMoonrise: true, Start: "18:00", End: "06:00", ClampStart: "19:00", ClampEnd: "05:00"}
