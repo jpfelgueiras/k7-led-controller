@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sync"
+	"syscall"
 
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
@@ -29,6 +29,9 @@ func (s *FileStore) Load(ctx context.Context) (domain.Snapshot, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := validatePersistentFile(s.path); err != nil {
+		return domain.Snapshot{}, err
+	}
 	b, err := os.ReadFile(s.path)
 	if err != nil {
 		return domain.Snapshot{}, err
@@ -81,37 +84,32 @@ func (s *FileStore) Save(ctx context.Context, snapshot domain.Snapshot) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := filepath.Dir(s.path)
-	f, err := os.CreateTemp(dir, ".controller-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create snapshot temporary file: %w", err)
-	}
-	tmp := f.Name()
-	defer os.Remove(tmp)
-	if err := f.Chmod(0600); err != nil {
-		_ = f.Close()
+	if err := validatePersistentFile(s.path); err != nil {
 		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("write snapshot: %w", err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("sync snapshot: %w", err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close snapshot: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, s.path); err != nil {
-		return fmt.Errorf("replace controller snapshot: %w", err)
+	return atomicReplace(s.path, append(b, '\n'), systemAtomicOps())
+}
+
+func validatePersistentFile(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("inspect persistence file %q: %w", path, err)
 	}
-	if d, err := os.Open(dir); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("persistence file %q must be a regular non-symlink file", path)
+	}
+	if info.Mode().Perm() != 0o600 {
+		return fmt.Errorf("persistence file %q must have mode 0600 (got %04o)", path, info.Mode().Perm())
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || uint32(stat.Uid) != uint32(os.Geteuid()) {
+		return fmt.Errorf("persistence file %q must be owned by effective uid %d", path, os.Geteuid())
 	}
 	return nil
 }

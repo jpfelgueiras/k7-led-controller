@@ -3,6 +3,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata"
 )
@@ -29,16 +31,17 @@ const (
 // Config contains validated process settings. HTTPHost is required to avoid
 // unintentionally binding the web service to every host interface.
 type Config struct {
-	Timezone        string
-	LampHost        string
-	LampPort        uint16
-	LampBindIP      net.IP
-	ConnectTimeout  time.Duration
-	ResponseTimeout time.Duration
-	HTTPHost        net.IP
-	HTTPPort        uint16
-	DataDir         string
-	LogLevel        slog.Level
+	Timezone                 string
+	LampHost                 string
+	LampPort                 uint16
+	LampBindIP               net.IP
+	ConnectTimeout           time.Duration
+	ResponseTimeout          time.Duration
+	HTTPHost                 net.IP
+	HTTPPort                 uint16
+	DataDir                  string
+	DataDirAllowForeignOwner bool
+	LogLevel                 slog.Level
 }
 
 // Load reads the supported environment variables and applies documented defaults.
@@ -95,6 +98,16 @@ func Parse(lookup func(string) (string, bool)) (Config, error) {
 	cfg.DataDir = value(lookup, "DATA_DIR", DefaultDataDir)
 	if !filepath.IsAbs(cfg.DataDir) {
 		return Config{}, fmt.Errorf("DATA_DIR must be an absolute path, got %q", cfg.DataDir)
+	}
+	if raw := strings.TrimSpace(get(lookup, "DATA_DIR_ALLOW_FOREIGN_OWNER")); raw != "" {
+		switch strings.ToLower(raw) {
+		case "true":
+			cfg.DataDirAllowForeignOwner = true
+		case "false":
+			cfg.DataDirAllowForeignOwner = false
+		default:
+			return Config{}, fmt.Errorf("DATA_DIR_ALLOW_FOREIGN_OWNER must be true or false")
+		}
 	}
 	cfg.LogLevel, err = parseLogLevel(lookup)
 	if err != nil {
@@ -156,32 +169,90 @@ func duration(lookup func(string) (string, bool), name string, fallback time.Dur
 }
 
 // PrepareDataDir creates the persistent directory with restrictive defaults
-// and verifies that the process can create files there. Existing permissions
-// are not changed; operators must fix ownership on the host if validation fails.
+// and validates its owner, path and durability without changing existing data.
 func (c Config) PrepareDataDir() error {
+	if !filepath.IsAbs(c.DataDir) || filepath.Clean(c.DataDir) != c.DataDir {
+		return fmt.Errorf("DATA_DIR must be an absolute, clean path")
+	}
+	if err := rejectDataDirSymlink(c.DataDir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(c.DataDir, 0o750); err != nil {
 		return fmt.Errorf("create DATA_DIR %q: %w", c.DataDir, err)
 	}
-	info, err := os.Stat(c.DataDir)
+	if err := rejectDataDirSymlink(c.DataDir); err != nil {
+		return err
+	}
+	info, err := os.Lstat(c.DataDir)
 	if err != nil {
 		return fmt.Errorf("inspect DATA_DIR %q: %w", c.DataDir, err)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("DATA_DIR %q is not a directory", c.DataDir)
 	}
+	if info.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("DATA_DIR %q must not be group- or other-writable (mode %04o)", c.DataDir, info.Mode().Perm())
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return fmt.Errorf("cannot verify DATA_DIR owner on this platform")
+	}
+	if uint32(stat.Uid) != uint32(os.Geteuid()) && !c.DataDirAllowForeignOwner {
+		return fmt.Errorf("DATA_DIR %q is owned by uid %d; expected effective uid %d (set DATA_DIR_ALLOW_FOREIGN_OWNER=true to override owner mismatch only)", c.DataDir, stat.Uid, os.Geteuid())
+	}
 	probe, err := os.CreateTemp(c.DataDir, ".k7-write-check-*")
 	if err != nil {
 		return fmt.Errorf("DATA_DIR %q must be writable by the controller user: %w", c.DataDir, err)
 	}
 	name := probe.Name()
+	if _, err := probe.Write([]byte{0}); err != nil {
+		_ = probe.Close()
+		_ = os.Remove(name)
+		return fmt.Errorf("write DATA_DIR %q probe: %w", c.DataDir, err)
+	}
+	if err := probe.Sync(); err != nil {
+		_ = probe.Close()
+		_ = os.Remove(name)
+		return fmt.Errorf("sync DATA_DIR %q probe: %w", c.DataDir, err)
+	}
 	if err := probe.Close(); err != nil {
 		_ = os.Remove(name)
 		return fmt.Errorf("close DATA_DIR permission check: %w", err)
 	}
+	if err := syncDirectory(c.DataDir); err != nil {
+		_ = os.Remove(name)
+		return fmt.Errorf("DATA_DIR %q does not provide required directory durability: %w", c.DataDir, err)
+	}
 	if err := os.Remove(name); err != nil {
 		return fmt.Errorf("remove DATA_DIR permission check: %w", err)
 	}
+	if err := syncDirectory(c.DataDir); err != nil {
+		return fmt.Errorf("sync DATA_DIR after write check: %w", err)
+	}
 	return nil
+}
+
+func rejectDataDirSymlink(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect DATA_DIR %q: %w", path, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("DATA_DIR %q must not be a symlink", path)
+	}
+	return nil
+}
+
+func syncDirectory(path string) error {
+	d, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 // HTTPAddress returns the exact address to which the web server must bind.
