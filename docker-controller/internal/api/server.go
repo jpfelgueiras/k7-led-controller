@@ -162,7 +162,7 @@ func (s *Server) healthLive(w http.ResponseWriter, r *http.Request) {
 	}
 	response := s.health.Liveness()
 	status := http.StatusServiceUnavailable
-	if response.Status == "live" && response.UptimeSeconds >= 0 {
+	if validLivenessSnapshot(response) {
 		status = http.StatusOK
 	} else {
 		response.Status = "not_live"
@@ -215,11 +215,15 @@ func (s *Server) controllerStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "Runtime status unavailable")
 		return
 	}
-	if s.health.Liveness().Status != "live" {
+	if !validLivenessSnapshot(s.health.Liveness()) {
 		writeError(w, http.StatusServiceUnavailable, "Controller is not live")
 		return
 	}
 	status := s.health.ControllerStatus()
+	if !validControllerStatus(status) {
+		writeError(w, http.StatusServiceUnavailable, "Runtime status unavailable")
+		return
+	}
 	// Current protocol implementations discard control response bytes. Do not
 	// expose an acknowledgement or known output until the protocol proves one.
 	status.Lamp.Acknowledgements = false
@@ -227,6 +231,51 @@ func (s *Server) controllerStatus(w http.ResponseWriter, r *http.Request) {
 	status.Output.LastAcknowledgedAt = nil
 	status.Output.Unknown = true
 	writeJSON(w, http.StatusOK, status)
+}
+
+func validLivenessSnapshot(snapshot contracts.LivenessResponse) bool {
+	return snapshot.Status == "live" && snapshot.UptimeSeconds >= 0
+}
+
+func validControllerStatus(status contracts.ControllerStatus) bool {
+	if status.Uptime < 0 {
+		return false
+	}
+
+	switch status.Lamp.Connection {
+	case contracts.ConnectionUnknown, contracts.ConnectionDisconnected, contracts.ConnectionConnected:
+	default:
+		return false
+	}
+	if status.Lamp.Connection == contracts.ConnectionUnknown &&
+		(status.Lamp.LastAttemptAt != nil || status.Lamp.LastExchangeAt != nil || status.Lamp.LastCommand != "" || status.Lamp.LastError != "" || status.Output.LastAttempted != nil || status.Output.LastAttemptAt != nil) {
+		return false
+	}
+
+	if err := status.Output.Desired.Validate(); err != nil {
+		return false
+	}
+	if status.Output.LastAttempted != nil {
+		if err := status.Output.LastAttempted.Validate(); err != nil {
+			return false
+		}
+	}
+	if (status.Output.LastAttempted == nil) != (status.Output.LastAttemptAt == nil) {
+		return false
+	}
+	if status.Output.LastAcknowledged != nil {
+		if err := status.Output.LastAcknowledged.Validate(); err != nil {
+			return false
+		}
+	}
+
+	// This protocol has no verified acknowledgement semantics. ACK fields or a
+	// supposedly known output contradict the approved status contract.
+	if status.Lamp.Acknowledgements || status.Output.LastAcknowledged != nil ||
+		status.Output.LastAcknowledgedAt != nil || !status.Output.Unknown {
+		return false
+	}
+	return true
 }
 
 func normalizeReadinessCheck(value string) string {

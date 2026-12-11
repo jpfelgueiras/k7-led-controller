@@ -315,11 +315,13 @@ func TestCanonicalDesktopMobileAndStaticAssetsResolve(t *testing.T) {
 }
 
 func TestHealthEndpointsReturnExactSnapshotContracts(t *testing.T) {
+	attempt := domain.Channels{7, 8, 9, 0, 0, 0}
+	attemptAt := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	status := contracts.ControllerStatus{
 		Version: "1.2.3", Uptime: 42 * time.Second,
-		Lamp:       contracts.TransportStatus{Connection: contracts.ConnectionDisconnected, Acknowledgements: false, LastError: "connection refused"},
+		Lamp:       contracts.TransportStatus{Connection: contracts.ConnectionDisconnected, Acknowledgements: false, LastAttemptAt: &attemptAt, LastError: "connection refused"},
 		Automation: contracts.AutomationStatus{Running: true, CurrentMode: "auto"},
-		Output:     domain.OutputSnapshot{Unknown: true, Desired: domain.Channels{10, 20, 30, 0, 0, 0}},
+		Output:     domain.OutputSnapshot{Unknown: true, Desired: domain.Channels{10, 20, 30, 0, 0, 0}, LastAttempted: &attempt, LastAttemptAt: &attemptAt},
 	}
 	health := &fakeHealth{
 		liveness:  contracts.LivenessResponse{Status: "live", Version: "1.2.3", UptimeSeconds: 42},
@@ -364,7 +366,10 @@ func TestHealthEndpointsReturnExactSnapshotContracts(t *testing.T) {
 	}
 	unknown := status
 	unknown.Lamp.Connection = contracts.ConnectionUnknown
-	unknown.Output.Unknown = true
+	unknown.Lamp.LastAttemptAt = nil
+	unknown.Lamp.LastError = ""
+	unknown.Output.LastAttempted = nil
+	unknown.Output.LastAttemptAt = nil
 	unknownHealth := &fakeHealth{liveness: health.liveness, status: unknown}
 	w := httptest.NewRecorder()
 	newTestHandlerWithHealth(&fakeServices{offline: true}, unknownHealth).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/controller/status", nil))
@@ -437,6 +442,84 @@ func TestHealthFailuresAndMissingProviderFailClosed(t *testing.T) {
 		if w.Code != http.StatusServiceUnavailable || strings.TrimSpace(w.Body.String()) != string(want) {
 			t.Errorf("invalid snapshot %s => %d %s, want 503 %s", tc.path, w.Code, w.Body.String(), want)
 		}
+	}
+}
+
+func TestControllerStatusUsesSharedLivenessValidation(t *testing.T) {
+	health := &fakeHealth{
+		liveness: contracts.LivenessResponse{Status: "live", Version: "test", UptimeSeconds: -1},
+		status: contracts.ControllerStatus{
+			Lamp:   contracts.TransportStatus{Connection: contracts.ConnectionUnknown},
+			Output: domain.OutputSnapshot{Unknown: true},
+		},
+	}
+	h := newTestHandlerWithHealth(&fakeServices{}, health)
+
+	liveResponse := httptest.NewRecorder()
+	h.ServeHTTP(liveResponse, httptest.NewRequest(http.MethodGet, "/health/live", nil))
+	statusResponse := httptest.NewRecorder()
+	h.ServeHTTP(statusResponse, httptest.NewRequest(http.MethodGet, "/api/controller/status", nil))
+	if liveResponse.Code != http.StatusServiceUnavailable || statusResponse.Code != http.StatusServiceUnavailable {
+		t.Fatalf("inconsistent liveness validation: /health/live=%d /api/controller/status=%d", liveResponse.Code, statusResponse.Code)
+	}
+	var live contracts.LivenessResponse
+	if err := json.Unmarshal(liveResponse.Body.Bytes(), &live); err != nil {
+		t.Fatal(err)
+	}
+	if live.Status != "not_live" || live.UptimeSeconds != 0 {
+		t.Fatalf("invalid liveness snapshot was not normalized: %#v", live)
+	}
+	if statusResponse.Body.String() != "{\"error\":\"Controller is not live\"}\n" {
+		t.Fatalf("invalid liveness snapshot exposed controller status: %s", statusResponse.Body.String())
+	}
+}
+
+func TestControllerStatusRejectsInvalidSnapshots(t *testing.T) {
+	stamp := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	attempt := domain.Channels{1, 2, 3, 4, 5, 6}
+	ack := domain.Channels{6, 5, 4, 3, 2, 1}
+	base := contracts.ControllerStatus{
+		Version: "test", Uptime: 5 * time.Second,
+		Lamp:   contracts.TransportStatus{Connection: contracts.ConnectionUnknown},
+		Output: domain.OutputSnapshot{Desired: domain.Channels{10, 20, 30, 0, 0, 0}, Unknown: true},
+	}
+	cases := []struct {
+		name   string
+		mutate func(*contracts.ControllerStatus)
+	}{
+		{name: "unsupported connection", mutate: func(s *contracts.ControllerStatus) { s.Lamp.Connection = "connecting" }},
+		{name: "negative uptime", mutate: func(s *contracts.ControllerStatus) { s.Uptime = -time.Second }},
+		{name: "unknown connection after attempt", mutate: func(s *contracts.ControllerStatus) { s.Lamp.LastAttemptAt = &stamp }},
+		{name: "unknown connection after output attempt", mutate: func(s *contracts.ControllerStatus) {
+			s.Output.LastAttempted = &attempt
+			s.Output.LastAttemptAt = &stamp
+		}},
+		{name: "out of range desired channel", mutate: func(s *contracts.ControllerStatus) { s.Output.Desired[5] = 101 }},
+		{name: "out of range attempted channel", mutate: func(s *contracts.ControllerStatus) {
+			s.Output.LastAttempted = &domain.Channels{1, 2, 3, 4, 5, 101}
+			s.Output.LastAttemptAt = &stamp
+		}},
+		{name: "attempt time without attempted output", mutate: func(s *contracts.ControllerStatus) { s.Output.LastAttemptAt = &stamp }},
+		{name: "attempted output without attempt time", mutate: func(s *contracts.ControllerStatus) { s.Output.LastAttempted = &attempt }},
+		{name: "acknowledgements claimed verified", mutate: func(s *contracts.ControllerStatus) {
+			s.Lamp.Connection = contracts.ConnectionConnected
+			s.Lamp.Acknowledgements = true
+		}},
+		{name: "acknowledged channels without verified ACK", mutate: func(s *contracts.ControllerStatus) { s.Output.LastAcknowledged = &ack }},
+		{name: "acknowledged timestamp without value", mutate: func(s *contracts.ControllerStatus) { s.Output.LastAcknowledgedAt = &stamp }},
+		{name: "known output without verified ACK", mutate: func(s *contracts.ControllerStatus) { s.Output.Unknown = false }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			status := base
+			tc.mutate(&status)
+			health := &fakeHealth{liveness: contracts.LivenessResponse{Status: "live", Version: "test", UptimeSeconds: 1}, status: status}
+			w := httptest.NewRecorder()
+			newTestHandlerWithHealth(&fakeServices{}, health).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/controller/status", nil))
+			if w.Code != http.StatusServiceUnavailable || w.Body.String() != "{\"error\":\"Runtime status unavailable\"}\n" {
+				t.Fatalf("invalid status was not rejected fail-closed: %d %s", w.Code, w.Body.String())
+			}
+		})
 	}
 }
 
@@ -513,15 +596,8 @@ func TestControllerStatusNeverReportsUnverifiedAcknowledgement(t *testing.T) {
 	health := &fakeHealth{liveness: contracts.LivenessResponse{Status: "live"}, status: status}
 	w := httptest.NewRecorder()
 	newTestHandlerWithHealth(&fakeServices{}, health).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/controller/status", nil))
-	var got contracts.ControllerStatus
-	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if w.Code != http.StatusOK || got.Lamp.Connection != contracts.ConnectionConnected || got.Lamp.Acknowledgements || !got.Output.Unknown {
-		t.Fatalf("unsafe status: %d %#v", w.Code, got)
-	}
-	if got.Output.LastAcknowledged != nil || got.Output.LastAcknowledgedAt != nil || got.Output.LastAttempted == nil {
-		t.Fatalf("status did not separate attempted from unverified acknowledged output: %#v", got.Output)
+	if w.Code != http.StatusServiceUnavailable || w.Body.String() != "{\"error\":\"Runtime status unavailable\"}\n" {
+		t.Fatalf("status exposed unverified acknowledgement information: %d %s", w.Code, w.Body.String())
 	}
 }
 
