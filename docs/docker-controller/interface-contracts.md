@@ -2,7 +2,7 @@
 
 ## Purpose and approval status
 
-Phase 0, Phase 0.5, Phase 0.6, and the Stage 1/2 contract decisions are approved. The Go definitions in `docker-controller/internal/domain/model.go`, `docker-controller/internal/contracts/contracts.go`, and `docker-controller/internal/config/config.go` are the compile-time source of truth for shared data, component and process configuration contracts. The new coordinator baseline adds a 5s full state-read timeout, `HealthProvider`, `ErrIncompleteSchedule`, and `RuntimeState.LunarActive`. Implementation worktrees must cherry-pick that baseline before remediation. Contract changes remain coordinator-reviewed.
+Phases 0, 0.5, 0.6 and the Stage 1/2 contract decisions are approved and integrated on `feature/docker-controller`. The Go definitions in `docker-controller/internal/domain/model.go`, `docker-controller/internal/contracts/contracts.go`, and `docker-controller/internal/config/config.go` remain the compile-time source of truth. The integrated baseline includes the 5s full state-read timeout, `HealthProvider`, `ErrIncompleteSchedule`, and `RuntimeState.LunarActive`. Workstream implementation and Task 06 application assembly have been integrated; cross-component acceptance evidence is recorded under `integration/`.
 
 ## Package dependency direction
 

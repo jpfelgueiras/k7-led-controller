@@ -1,8 +1,10 @@
 # Docker Controller Implementation Plan
 
+> Execution update: The approved plan has been implemented through workstreams 01–05 and sequential Task 06. The final tree uses a consolidated `internal/app` package for application assembly and reconciliation; the originally proposed standalone `internal/reconcile` package was not necessary. Evidence and remaining gates are recorded in `integration/final-integration-report.md`.
+
 ## Approval boundary
 
-The Phase 0 architecture and implementation plan are approved. Phase 0.6 has resolved the runtime contract and added config parsing/data-directory scaffolding. Workstreams 01–05 may proceed from the contract baseline under the isolated ownership rules in `parallel-development.md`; task 06 remains sequential. This approval does not authorize hardware testing, protocol probing, upstream platform changes, image publication or release. Existing platform code remains unchanged unless a phase explicitly calls for a backwards-compatible extraction.
+The Phase 0 architecture and implementation plan are approved. Phase 0.6 resolved the runtime contract; workstreams 01–05 and sequential Task 06 are now integrated on `feature/docker-controller`. No hardware tests, protocol probing, upstream platform changes, image publication or release were performed. Existing platform code remains unchanged.
 
 ## Recommended approach
 

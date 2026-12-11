@@ -913,39 +913,31 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 1/2 integration assessment and contract review; no workstream has been merged.
+Current phase: Stage 7 — Docker/runtime validation and independent-audit handoff.
 
-Phase 0 repository analysis is complete and approved. The selected
-architecture is a separate Go Linux controller that builds on the PC
-Bridge's native HTTP/TCP patterns, with ESP32 behavior ported into
-deterministic Go automation and parity fixtures. A narrow shared pure
-core extraction may be reconsidered after parity is established.
+Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
+controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
+ESP32-derived automation. Workstreams 01–05 have been integrated into
+`feature/docker-controller`; Stage A production consumer tests passed. Task 06
+application assembly is implemented with the executable, configuration,
+atomic persistence, offline startup, API services, health snapshots and
+serialized current-state reconciliation. Stages A and B passed, and Stage C
+AMD64/ARM64 Docker Desktop validation passed. The application is not hardware
+verified and full ESP32 feature parity is not established.
 
-Phase 0.5 strategy and workstream prompts are approved. Phase 0.6 adds the
-shared runtime environment parser, data-directory validation, process and
-health response contracts, executable/build paths and task requirements.
-The `feature/docker-controller` branch contains shared contracts and config
-scaffolding only. Transport, automation, API, packaging and test-harness
-implementation commits remain isolated in their worktrees. Stage 1 found
-remediation blockers in transport race/cancellation, API health/status routes,
-packaging assets, and cross-component test coverage; automation needs timed-mode
-validation and Lunar behavior tests. The executable, assembled lifecycle and
-Docker image are not yet implemented. Stage 1/2 findings and the approved
-merge/remediation sequence are in `docs/docker-controller/integration/`.
-Do not merge a workstream until its branch has synchronized the common baseline
-and passed its documented remediation gates.
+Current runtime decisions remain the 500ms connect timeout, 5s full-response
+timeout, bounded write/drain (drain is not ACK evidence), required specific
+unicast `HTTP_HOST`, persistent `/data`, UID/GID 10001, and lamp-independent
+health. Incomplete lamp schedules are rejected without replacing the last
+valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
+transient ESP32 task/API races are documented in
+`docs/docker-controller/decisions/lunar-precedence.md`.
 
-The original runtime contract is committed as `0f39ab1`. The user approved
-the 5s `K7_RESPONSE_TIMEOUT`, additive `contracts.HealthProvider`, bounded
-count-driven read parsing with explicit rejection of fewer than 24 rows, and
-the separate `RuntimeState.LunarActive` state with source-derived precedence.
-These coordinator changes are being committed as the common remediation
-baseline. Each existing implementation branch must preserve its commits and
-cherry-pick that new baseline before remediation. The implementation branches
-remain unmerged. Workstreams 01–05 retain exclusive ownership boundaries in
-`docs/docker-controller/parallel-development.md`; workstream 06 remains
-sequential integration work. The exact Lunar behavior and unresolved races are
-recorded in `docs/docker-controller/decisions/lunar-precedence.md`.
+The approved source-derived and test evidence is recorded in
+`docs/docker-controller/integration/`. Keep all parity statuses limited to
+integrated, reproducible evidence. No physical lamp tests, image publication,
+push, release or upstream merge has been authorized. Linux host networking on
+a native Linux host remains a deployment validation limitation.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

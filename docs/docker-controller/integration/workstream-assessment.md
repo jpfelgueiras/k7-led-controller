@@ -1,8 +1,10 @@
-# Parallel Workstream Assessment
+# Stage 3 Pre-Integration Workstream Assessment
+
+> Historical assessment of isolated branches before remediation. The readiness findings below were superseded by Stage 4 integration and Stage A/B verification. Current integrated status, exact commits and independently rerun evidence are in `final-integration-report.md`.
 
 ## Scope and evidence
 
-This assessment compares each workstream branch with the approved scaffold baseline `3ea41f0d7b98657ce9ebcae2c6ec4499a31629a8`, reads its original task and implementation report from that branch, and reviews the implementation diff and source. Test claims are distinguished from checks rerun in the worktrees. No branch was merged and no worktree files were changed.
+This assessment originally compared each workstream branch with the approved scaffold baseline `3ea41f0d7b98657ce9ebcae2c6ec4499a31629a8`, read its original task and implementation report, and reviewed its implementation diff and source. The statements below describe that pre-remediation snapshot only.
 
 The coordinator branch is `feature/docker-controller` at Phase 0.6 contract commit `0f39ab107ac37b45c1dcce724c2302b6f32b46d2`. The user approved the additional 5s response timeout, fast in-memory `HealthProvider`, count-driven incomplete-schedule policy, and `LunarActive` state/precedence. These are being committed as the common remediation baseline; its exact hash is recorded after commit.
 

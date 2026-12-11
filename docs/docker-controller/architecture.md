@@ -4,7 +4,7 @@
 
 **Recommendation: build a Linux native controller as a Go application by extending the PC Bridge platform layer and extract the ESP32 schedule/effect calculations into a small, platform independent core only where behavioral parity can be demonstrated.** Do not port the ESP32 application wholesale and do not move the Linux controller into the Android app. Go is already the PC Bridge's maintained Linux capable stack (`pc-bridge/go.mod`, Go 1.22); it provides native TCP, HTTP, JSON, embedded static assets, tests and a deployable single executable. The ESP32 behavior is a reference to reproduce, not a Linux runtime to emulate.
 
-Phase 0 architecture was approved. This analysis remains the source for the implementation tasks; it does not claim that any Docker controller feature has been implemented. Parallel workstreams may begin after the shared bootstrap commit, within the ownership and interface contracts documented in this directory.
+Phase 0 architecture was approved and implemented through workstreams 01–05 and Task 06 on `feature/docker-controller`. This analysis remains the rationale for the design; tested status and current limitations are recorded in `feature-parity.md` and `integration/final-integration-report.md`. It does not claim hardware verification or complete ESP32 parity.
 
 ## Current repository shape
 

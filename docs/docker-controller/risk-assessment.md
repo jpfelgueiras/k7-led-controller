@@ -1,6 +1,12 @@
 # Docker Controller Risk Assessment
 
-Phase 0 assessment based on repository source inspection. Risks are not evidence of observed hardware failure. Severity is High where incorrect behavior could cause unpredictable light output, loss of scheduled control or exposure of an unauthenticated control API.
+## Current assessment
+
+The risk inventory below began as a Phase 0 source review. Stage A/B automated mitigations have since been integrated and tested; the remaining material limitations are (a) no physical lamp/protocol verification, so ACK and output application are unknown; (b) source-visible ESP32 Lunar task/API transition races whose transient winner is nondeterministic; (c) no native Linux host-network validation; and (d) an unauthenticated LAN control API requiring a trusted bind/firewall. Docker Desktop runtime checks do not close those gaps. See `integration/final-integration-report.md` for the tested mitigations and audit recommendation. No test establishes production readiness or complete ESP32 parity.
+
+## Source-derived risk inventory
+
+Risks are not evidence of observed hardware failure. Severity is High where incorrect behavior could cause unpredictable light output, loss of scheduled control or exposure of an unauthenticated control API.
 
 | Risk / unknown | Severity | Source evidence and why it matters | Mitigation / evidence needed |
 | --- | --- | --- | --- |

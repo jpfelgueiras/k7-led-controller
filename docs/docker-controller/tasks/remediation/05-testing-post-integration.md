@@ -1,5 +1,7 @@
 # Workstream 05 — Post-Integration Consumer and Application Test Plan
 
+> Execution update: Stage A, Stage B, and the available Stage C Docker Desktop checks have been executed. Final evidence and environment limits are recorded in `../../integration/final-integration-report.md`. The original phase descriptions below remain as the reproducible test plan.
+
 ## Purpose and execution point
 
 This plan closes the consumer-testing gates left open by the independent harness remediation. Execute it after workstreams 01–05 have been integrated in the approved order and before task 06 begins; then execute the application section after task 06 is integrated. It is a test plan only. It does not authorize edits to production packages, copying another workstream's implementation, merging branches, pushing, or communicating with a physical lamp.
@@ -15,7 +17,7 @@ Use the approved contracts in `interface-contracts.md` as the oracle for Go inte
 | Lamp transport | `internal/transport` implementing the approved `contracts.Lamp`, including count-driven parser, cancellation ownership, status snapshots, deadlines, and error state | Call the actual transport over loopback TCP to `tests/simulator`; do not replace the client with a fake in transport consumer tests. |
 | Automation | `internal/automation` implementing `contracts.AutomationEngine` and consuming explicit input time/timezone and `LunarActive`/`LunarStopped` | Call the actual engine for each fixture and mode case. A fake engine cannot establish parity. |
 | HTTP API | `internal/api` handlers and options using the approved `contracts.HealthProvider` and API services | Send HTTP requests to the actual handler/router. Use fakes only for injected service/provider collaborators where the test specifically checks API isolation. |
-| Application assembly | task 06 `cmd`, `internal/app`, `internal/persistence`, and `internal/reconcile` | Start the actual app/runtime with a temporary data directory and the actual transport/API/engine. No fake application or store in end-to-end app assertions. |
+| Application assembly | task 06 `cmd`, `internal/app`, and `internal/persistence` (reconciliation lives in `internal/app`) | Start the actual app/runtime with a temporary data directory and the actual transport/API/engine. No fake application or store in end-to-end app assertions. |
 | Test peer | `tests/simulator` and `testsupport` | The simulator is the remote lamp peer only. It must bind loopback, use explicit gates/events for blocked operations, and emit no invented ACK. |
 
 Before testing, verify the integrated coordinator branch includes all approved component commits and frozen contracts. Confirm each working tree is clean before integration work, inspect the combined diff for ownership violations, and confirm the canonical shared UI and upstream platform files are unchanged.
@@ -89,7 +91,7 @@ The route inventory and expected schemas must be based on the integrated task-03
 
 ## Application integration (requires task 06)
 
-Place cross-component tests under `docker-controller/tests/application/`. Use the real executable/app assembly, real persistence implementation, real reconciler, real automation engine, real API, and real transport. The simulator is only the lamp peer. Seed a temporary data directory using the production schema/API; do not substitute an in-memory store for persistence assertions.
+Cross-component assembled tests currently live with their owners under `docker-controller/internal/app/**` and `docker-controller/cmd/**`; Task 05 owns `docker-controller/tests/**`. Use the real executable/app assembly, persistence implementation, reconciler, automation engine, API, and transport. The simulator is only the lamp peer. Seed a temporary data directory using the production schema/API; do not substitute an in-memory store for persistence assertions.
 
 | Scenario | Production components | Stage | Required assertions / acceptance criteria |
 | --- | --- | --- | --- |
@@ -127,9 +129,9 @@ The target-specific command names above are mandated by the transport remediatio
 ### Stage B — required after task 06
 
 ```sh
-(cd docker-controller && go test ./tests/application ./cmd/... ./internal/app/... ./internal/persistence/... ./internal/reconcile/...)
-(cd docker-controller && go test -race ./tests/application ./cmd/... ./internal/app/... ./internal/persistence/... ./internal/reconcile/...)
-(cd docker-controller && go test ./tests/... ./internal/transport ./internal/automation ./internal/api ./internal/app ./internal/persistence ./internal/reconcile ./cmd/...)
+(cd docker-controller && go test ./cmd/... ./internal/app/... ./internal/persistence/...)
+(cd docker-controller && go test -race ./cmd/... ./internal/app/... ./internal/persistence/...)
+(cd docker-controller && go test ./tests/... ./internal/transport ./internal/automation ./internal/api ./internal/app ./internal/persistence ./cmd/...)
 make check
 make test-race
 git diff --check
@@ -141,7 +143,7 @@ Build and exercise the exact executable as an additional process-level check:
 (cd docker-controller && go build -o /tmp/k7-controller ./cmd/k7-controller)
 ```
 
-The application test package must start that built binary (or the same main package) as a subprocess with an isolated temporary `DATA_DIR`, loopback-specific `HTTP_HOST`, non-conflicting `HTTP_PORT`, and a loopback simulator address in `K7_HOST`/`K7_PORT`. Wait for HTTP readiness with a bounded client; drive SIGTERM; assert exit within 15 seconds. Do not place credentials or persistent user data in command output. Exact environment variable names and ports must match the merged config contract and test fixture reservation.
+The command package test starts the built binary as a subprocess with an isolated temporary `DATA_DIR`, loopback-specific `HTTP_HOST`, non-conflicting `HTTP_PORT`, and a loopback lamp address in `K7_HOST`/`K7_PORT`. It waits for HTTP readiness with a bounded client, drives SIGTERM, and asserts exit within 15 seconds. Do not place credentials or persistent user data in command output. Exact environment variable names and ports match the merged config contract and test fixture reservation.
 
 ### Final integration gate
 

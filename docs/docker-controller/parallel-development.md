@@ -1,8 +1,10 @@
 # Phase 0.5 — Parallel Development Preparation
 
+> Historical execution plan: workstreams 01–05 have been integrated and Task 06 has been assembled on `feature/docker-controller`. The original branch synchronization section below records the preparation strategy only. Current integration evidence and remaining limits are in `integration/final-integration-report.md`.
+
 ## Status and boundary
 
-Phase 0, Phase 0.5, Phase 0.6, and the remediation baseline decisions are approved. Workstreams 01–05 have implementation/report commits in isolated worktrees; none is integrated. Before remediation, workstreams 01, 02, 03, and 05 must cherry-pick runtime-contract commit `0f39ab107ac37b45c1dcce724c2302b6f32b46d2` and then the new coordinator baseline. Packaging already contains `0f39ab1` and needs only the new baseline. Preserve existing commits; do not fast-forward or merge unfinished implementation branches. Workstream 06 remains sequential.
+Phase 0, Phase 0.5, Phase 0.6, and the remediation baseline decisions are approved. The table and ownership boundaries below describe how work was organized; all five workstreams have since been integrated and Task 06 remains coordinator-owned sequential work.
 
 ## Execution model
 
