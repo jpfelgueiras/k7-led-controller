@@ -226,6 +226,8 @@ func validBody(resource string) string {
 		return `{"value":100}`
 	case "preview", "hand":
 		return `{"channels":[0,0,0,0,0,0]}`
+	case "preview.cancel":
+		return `{"generation":1}`
 	case "push":
 		rows := make([][]int, 24)
 		for hour := range rows {

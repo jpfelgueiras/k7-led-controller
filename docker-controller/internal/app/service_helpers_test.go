@@ -35,7 +35,9 @@ func (s *lunarActionSpy) StopLunar(input contracts.AutomationInput) (automation.
 }
 
 func TestRestoreMigratesESP32BackupState(t *testing.T) {
-	store := &testStore{}
+	initial := defaultSnapshot("Europe/Lisbon")
+	initial.Config.Model = domain.ModelPro
+	store := &testStore{snap: initial, exists: true}
 	app := newTestApplication(t, store, &testLamp{status: contracts.TransportStatus{Connection: contracts.ConnectionUnknown}})
 	body := json.RawMessage(fmt.Sprintf(`{
 		"kind":"k7controller_backup","schema":1,
@@ -64,6 +66,28 @@ func TestRestoreMigratesESP32BackupState(t *testing.T) {
 	}
 	if !got.Config.Lunar.Enabled || !got.Config.Siesta.Enabled || len(got.Profiles) != 1 {
 		t.Fatalf("restored ESP32 effect/profile state = %+v profiles=%v", got.Config, got.Profiles)
+	}
+}
+
+func TestRestoreRejectsCrossModelBackupBeforePersistence(t *testing.T) {
+	initial := defaultSnapshot("Europe/Lisbon")
+	store := &testStore{snap: initial, exists: true}
+	app := newTestApplication(t, store, &testLamp{status: contracts.TransportStatus{Connection: contracts.ConnectionUnknown}})
+	body := json.RawMessage(fmt.Sprintf(`{
+		"kind":"k7controller_backup","schema":1,
+		"controller":{"device":"k7pro"},
+		"state":{"schedule":%s,"manual":[1,2,3,4,5,6]}
+	}`, encodedSchedule(24)))
+	var decoded map[string]json.RawMessage
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.restoreBackup(context.Background(), decoded); err == nil {
+		t.Fatal("cross-model backup was accepted without explicit reconciliation")
+	}
+	after, saves := store.saved()
+	if saves != 0 || after.Config.Model != domain.ModelMini || after.ScheduleKnown {
+		t.Fatalf("rejected backup changed persisted state: saves=%d snapshot=%+v", saves, after)
 	}
 }
 
@@ -261,7 +285,7 @@ func TestESP32BackupRestoreRunsLunarOneShot(t *testing.T) {
 		t.Run(fmt.Sprintf("active_%t", active), func(t *testing.T) {
 			store := &testStore{}
 			engine := &lunarActionSpy{engine: automation.New()}
-			app, err := New(context.Background(), appConfig(t), Options{Lamp: &testLamp{}, Store: store, Engine: engine})
+			app, err := New(context.Background(), appConfig(t), Options{Lamp: &testLamp{}, Store: store, Engine: engine, ClockStatus: trustedTestClock{}})
 			if err != nil {
 				t.Fatal(err)
 			}

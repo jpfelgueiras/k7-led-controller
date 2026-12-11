@@ -197,6 +197,8 @@ func validMutationBody(path string) []byte {
 		return []byte(`{"value":50}`)
 	case "/api/preview", "/api/hand":
 		return []byte(`{"channels":[10,20,30,40,50,60]}`)
+	case "/api/preview/cancel":
+		return []byte(`{"generation":1}`)
 	case "/api/push":
 		rows := make([][]int, 24)
 		for hour := range rows {

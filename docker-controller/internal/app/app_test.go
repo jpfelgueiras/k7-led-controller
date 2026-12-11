@@ -237,6 +237,7 @@ func newTestApplication(t *testing.T, store *testStore, lamp contracts.Lamp) *Ap
 	if err != nil {
 		t.Fatal(err)
 	}
+	app.refreshClockStatus(app.clock.Now())
 	return app
 }
 

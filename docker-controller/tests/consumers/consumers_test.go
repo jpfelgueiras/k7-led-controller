@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"reflect"
@@ -234,7 +235,7 @@ func TestProductionAutomationConsumesESP32GoldenFixtures(t *testing.T) {
 				cfg.BaseSchedule[12].Channels = fixture.LowerChannels
 				cfg.BaseSchedule[13].Channels = fixture.UpperChannels
 			}
-			input := contracts.AutomationInput{Config: cfg, At: at, Zone: zone}
+			input := contracts.AutomationInput{Config: cfg, At: at, Zone: zone, Clock: contracts.ClockStatus{Validity: contracts.ClockValid}}
 			first, err := automation.New().Evaluate(input)
 			if err != nil {
 				t.Fatal(err)
@@ -268,7 +269,7 @@ func TestProductionAutomationLunarOneShotAndSchedulerState(t *testing.T) {
 		cfg.BaseSchedule[i] = domain.ScheduleRow{MinuteOfDay: uint16(i * 60), Channels: domain.Channels{10, 10, 10, 0, 0, 0}}
 	}
 	manual := domain.Channels{40, 30, 20, 0, 0, 0}
-	input := contracts.AutomationInput{Config: cfg, Runtime: domain.RuntimeState{ManualOutput: &manual}, At: at, Zone: zone}
+	input := contracts.AutomationInput{Config: cfg, Runtime: domain.RuntimeState{ManualOutput: &manual}, At: at, Zone: zone, Clock: contracts.ClockStatus{Validity: contracts.ClockValid}}
 	engine := automation.New()
 
 	started, err := engine.StartLunar(input)
@@ -329,6 +330,57 @@ func (apiServices) Capabilities(context.Context) (map[string]bool, error) {
 }
 func (apiServices) Presets(context.Context) (any, error) { return []any{}, nil }
 
+type consumerAuthState struct {
+	state  contracts.SecuritySnapshot
+	exists bool
+}
+
+func (s *consumerAuthState) LoadAuthState(context.Context) (contracts.SecuritySnapshot, error) {
+	if !s.exists {
+		return contracts.SecuritySnapshot{}, api.AuthStateMissing
+	}
+	return s.state, nil
+}
+
+func (s *consumerAuthState) SaveAuthState(_ context.Context, state contracts.SecuritySnapshot) error {
+	s.state, s.exists = state, true
+	return nil
+}
+
+func newAuthenticatedConsumerServer(t *testing.T, services api.Services, health contracts.HealthProvider, assets fstest.MapFS) (*httptest.Server, *http.Client) {
+	t.Helper()
+	security := api.SecurityOptions{Mode: contracts.SecurityInsecureDevelopment, ListenHost: net.ParseIP("127.0.0.1"), BootstrapPassword: "test-only-password", AuthStateStore: &consumerAuthState{}}
+	handler, err := api.NewWithError(api.Options{Services: services, Health: health, Version: "test", Assets: assets, Security: &security})
+	if err != nil {
+		t.Fatalf("construct authenticated API handler: %v", err)
+	}
+	server := httptest.NewServer(handler)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		server.Close()
+		t.Fatal(err)
+	}
+	client := &http.Client{Jar: jar, Timeout: 3 * time.Second}
+	login, err := http.NewRequest(http.MethodPost, server.URL+"/auth/login", strings.NewReader(`{"password":"test-only-password"}`))
+	if err != nil {
+		server.Close()
+		t.Fatal(err)
+	}
+	login.Header.Set("Content-Type", "application/json")
+	login.Header.Set("Origin", server.URL)
+	response, err := client.Do(login)
+	if err != nil {
+		server.Close()
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		server.Close()
+		t.Fatalf("test API login status=%d", response.StatusCode)
+	}
+	return server, client
+}
+
 type transportHealth struct {
 	client *transport.Transport
 }
@@ -361,10 +413,9 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 		"mobile.html":              {Data: []byte("mobile-ui")},
 		"vendor/bootstrap.min.css": {Data: []byte("css")},
 	}
-	handler := api.New(api.Options{Services: apiServices{}, Health: transportHealth{client}, Version: "test", Assets: assets})
-	server := httptest.NewServer(handler)
+	server, httpClient := newAuthenticatedConsumerServer(t, apiServices{}, transportHealth{client}, assets)
 	defer server.Close()
-	unknownResponse, err := http.Get(server.URL + "/api/controller/status")
+	unknownResponse, err := httpClient.Get(server.URL + "/api/controller/status")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +441,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 
 	for _, path := range []string{"/health/live", "/health/ready", "/api/controller/status", "/api/state"} {
 		started := time.Now()
-		response, err := http.Get(server.URL + path)
+		response, err := httpClient.Get(server.URL + path)
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
@@ -416,7 +467,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 		}
 	}
 
-	ui, err := http.Get(server.URL + "/")
+	ui, err := httpClient.Get(server.URL + "/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +479,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 	if ui.StatusCode != http.StatusOK || string(uiBody) != "desktop-ui" {
 		t.Fatalf("desktop asset status=%d body=%q", ui.StatusCode, uiBody)
 	}
-	mobile, err := http.Get(server.URL + "/?view=mobile")
+	mobile, err := httpClient.Get(server.URL + "/?view=mobile")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +488,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 	if err != nil || mobile.StatusCode != http.StatusOK || string(mobileBody) != "mobile-ui" {
 		t.Fatalf("mobile asset status=%d body=%q error=%v", mobile.StatusCode, mobileBody, err)
 	}
-	static, err := http.Get(server.URL + "/static/vendor/bootstrap.min.css")
+	static, err := httpClient.Get(server.URL + "/static/vendor/bootstrap.min.css")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +498,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 		t.Fatalf("static asset status=%d body=%q error=%v", static.StatusCode, staticBody, err)
 	}
 
-	capabilities, err := http.Get(server.URL + "/api/capabilities")
+	capabilities, err := httpClient.Get(server.URL + "/api/capabilities")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +512,7 @@ func TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked(t *testing.T) {
 	if !capabilityResponse.Capabilities["read_lamp"] || capabilityResponse.Capabilities["smooth_ramp"] {
 		t.Fatalf("capabilities=%v", capabilityResponse.Capabilities)
 	}
-	wifi, err := http.Get(server.URL + "/api/wifi/signal")
+	wifi, err := httpClient.Get(server.URL + "/api/wifi/signal")
 	if err != nil {
 		t.Fatal(err)
 	}

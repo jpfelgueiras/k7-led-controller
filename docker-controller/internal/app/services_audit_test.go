@@ -42,6 +42,7 @@ func TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock(t *testing.T
 	snapshot := knownSnapshot()
 	app := newTestApplication(t, &testStore{snap: snapshot, exists: true}, &testLamp{})
 	app.clockStatusProvider = fixedClockStatus{contracts.ClockStatus{Validity: contracts.ClockUnknown, Fault: "trusted clock check pending"}}
+	app.refreshClockStatus(app.clock.Now())
 
 	for _, resource := range []string{"lunar", "seasonal", "siesta", "acclimation"} {
 		t.Run(resource, func(t *testing.T) {
