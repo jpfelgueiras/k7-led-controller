@@ -208,6 +208,8 @@ func appConfig(t *testing.T) config.Config {
 		switch key {
 		case "HTTP_HOST":
 			return "127.0.0.1", true
+		case "SECURITY_MODE":
+			return "insecure-development", true
 		case "DATA_DIR":
 			return t.TempDir(), true
 		default:

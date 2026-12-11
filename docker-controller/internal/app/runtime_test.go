@@ -33,6 +33,8 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 		switch key {
 		case "HTTP_HOST":
 			return "127.0.0.1", true
+		case "SECURITY_MODE":
+			return "insecure-development", true
 		case "DATA_DIR":
 			return t.TempDir(), true
 		default:

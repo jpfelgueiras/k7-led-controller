@@ -15,8 +15,26 @@ func lookup(values map[string]string) func(string) (string, bool) {
 	}
 }
 
+func withTestTLSFiles(t *testing.T, values map[string]string) map[string]string {
+	t.Helper()
+	if values == nil {
+		values = make(map[string]string)
+	}
+	cert := filepath.Join(t.TempDir(), "tls.crt")
+	key := filepath.Join(filepath.Dir(cert), "tls.key")
+	if err := os.WriteFile(cert, []byte("test certificate"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(key, []byte("test private key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	values["TLS_CERT_FILE"] = cert
+	values["TLS_KEY_FILE"] = key
+	return values
+}
+
 func TestParseDefaultsAndHTTPBind(t *testing.T) {
-	values := map[string]string{"HTTP_HOST": "192.168.1.10"}
+	values := withTestTLSFiles(t, map[string]string{"HTTP_HOST": "192.168.1.10"})
 	cfg, err := Parse(lookup(values))
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +54,7 @@ func TestParseDefaultsAndHTTPBind(t *testing.T) {
 }
 
 func TestParseConfiguredValues(t *testing.T) {
-	values := map[string]string{
+	values := withTestTLSFiles(t, map[string]string{
 		"TZ":                  "UTC",
 		"K7_HOST":             "192.168.4.20",
 		"K7_PORT":             "9000",
@@ -47,7 +65,7 @@ func TestParseConfiguredValues(t *testing.T) {
 		"HTTP_PORT":           "8088",
 		"DATA_DIR":            "/var/lib/k7-controller",
 		"LOG_LEVEL":           "DEBUG",
-	}
+	})
 	cfg, err := Parse(lookup(values))
 	if err != nil {
 		t.Fatal(err)
@@ -193,11 +211,13 @@ func TestPrepareDataDirRejectsUnwritableExistingDirectory(t *testing.T) {
 
 func TestParseDataDirForeignOwnerOverrideIsStrictBoolean(t *testing.T) {
 	for _, value := range []string{"yes", "1", "1x"} {
-		if _, err := Parse(lookup(map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": value})); err == nil {
+		values := withTestTLSFiles(t, map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": value})
+		if _, err := Parse(lookup(values)); err == nil {
 			t.Fatalf("invalid override %q was accepted", value)
 		}
 	}
-	cfg, err := Parse(lookup(map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": "true"}))
+	values := withTestTLSFiles(t, map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": "true"})
+	cfg, err := Parse(lookup(values))
 	if err != nil || !cfg.DataDirAllowForeignOwner {
 		t.Fatalf("valid override parse = %+v, %v", cfg, err)
 	}
