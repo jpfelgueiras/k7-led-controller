@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 )
 
@@ -78,6 +79,71 @@ func TestControllerConfigValidateEnforcesFirmwareModeRanges(t *testing.T) {
 	config.TimedModes.FeedDurationMinutes = 61
 	if err := config.Validate(); err == nil {
 		t.Fatal("feed duration above firmware maximum was accepted")
+	}
+}
+
+func TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels(t *testing.T) {
+	for channel := 3; channel < ChannelCount; channel++ {
+		t.Run("schedule-channel-"+strconv.Itoa(channel+1), func(t *testing.T) {
+			config := validConfig()
+			config.Model = ModelMini
+			config.BaseSchedule[12].Channels[channel] = 1
+			if err := config.Validate(); !errors.Is(err, ErrUnsupportedChannelForModel) {
+				t.Fatalf("Mini schedule channel %d error=%v, want unsupported-channel error", channel+1, err)
+			}
+		})
+
+		t.Run("manual-channel-"+strconv.Itoa(channel+1), func(t *testing.T) {
+			config := validConfig()
+			config.Model = ModelMini
+			manual := Channels{}
+			manual[channel] = 1
+			snapshot := Snapshot{Config: config, ManualChannels: manual}
+			if err := snapshot.Validate(); !errors.Is(err, ErrUnsupportedChannelForModel) {
+				t.Fatalf("Mini manual channel %d error=%v, want unsupported-channel error", channel+1, err)
+			}
+			snapshot.ManualChannels = Channels{}
+			snapshot.Runtime.ManualOutput = &manual
+			if err := snapshot.Validate(); !errors.Is(err, ErrUnsupportedChannelForModel) {
+				t.Fatalf("Mini runtime manual channel %d error=%v, want unsupported-channel error", channel+1, err)
+			}
+		})
+	}
+}
+
+func TestModelSpecificValidationPreservesAllProChannels(t *testing.T) {
+	channels := Channels{10, 20, 30, 40, 50, 60}
+	if err := channels.ValidateForModel(ModelPro); err != nil {
+		t.Fatalf("Pro six-channel output rejected: %v", err)
+	}
+
+	config := validConfig()
+	for row := range config.BaseSchedule {
+		config.BaseSchedule[row].Channels = channels
+	}
+	config.ChannelLimits = channels
+	if err := config.Validate(); err != nil {
+		t.Fatalf("Pro six-channel schedule and limits rejected: %v", err)
+	}
+
+	manual := channels
+	snapshot := Snapshot{Config: config, ManualChannels: channels}
+	snapshot.Runtime.ManualOutput = &manual
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Pro six-channel snapshot rejected: %v", err)
+	}
+}
+
+func TestMiniLegacyChannelLimitsRemainRangeValidAndCompatible(t *testing.T) {
+	config := validConfig()
+	config.Model = ModelMini
+	for i := range config.ChannelLimits {
+		config.ChannelLimits[i] = 100
+		config.ChannelVisibility[i] = true
+	}
+	snapshot := Snapshot{Config: config}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("legacy Mini snapshot with six range-valid UI limit/visibility entries rejected: %v", err)
 	}
 }
 
