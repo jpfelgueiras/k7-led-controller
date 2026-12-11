@@ -447,6 +447,161 @@ func TestLoginAuthenticationAttemptsAreRateLimitedAndRecover(t *testing.T) {
 	}
 }
 
+func TestGlobalLoginWorkBudgetBoundsConcurrentChecksAcrossSources(t *testing.T) {
+	server := newSecurityTestServer(t, contracts.SecurityStandalone, nil, &fakeServices{}, nil)
+	now := time.Unix(1_800_000_000, 0)
+	server.security.now = func() time.Time { return now }
+	server.security.workBudget = newLoginWorkBudget(now)
+
+	var active, maximum atomic.Int32
+	entered := make(chan struct{}, maxConcurrentPasswordChecks+24)
+	release := make(chan struct{})
+	server.security.verifyPassword = func(string, []byte) bool {
+		current := active.Add(1)
+		for previous := maximum.Load(); current > previous && !maximum.CompareAndSwap(previous, current); previous = maximum.Load() {
+		}
+		entered <- struct{}{}
+		<-release
+		active.Add(-1)
+		return false
+	}
+
+	var requests sync.WaitGroup
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+		requests.Wait()
+	}()
+
+	for i := 1; i <= maxConcurrentPasswordChecks; i++ {
+		requests.Add(1)
+		go func(source int) {
+			defer requests.Done()
+			_ = loginAttempt(server, fmt.Sprintf("192.0.2.%d", source), "wrong-password")
+		}(i)
+	}
+	for i := 0; i < maxConcurrentPasswordChecks; i++ {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("password verification did not start")
+		}
+	}
+
+	// These requests use distinct source identities. They must be rejected
+	// while the first two test verifiers remain blocked, proving there is no
+	// hidden waiter queue behind the KDF slots.
+	const additionalSources = 24
+	rejected := make(chan *httptest.ResponseRecorder, additionalSources)
+	for i := 0; i < additionalSources; i++ {
+		requests.Add(1)
+		go func(source int) {
+			defer requests.Done()
+			rejected <- loginAttempt(server, fmt.Sprintf("198.51.100.%d", source+1), "wrong-password")
+		}(i)
+	}
+	for i := 0; i < additionalSources; i++ {
+		select {
+		case response := <-rejected:
+			if response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") != "1" {
+				t.Fatalf("saturated login status=%d Retry-After=%q, want immediate 429/1", response.Code, response.Header().Get("Retry-After"))
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("overloaded login waited for a password-verification slot")
+		}
+	}
+	if got := maximum.Load(); got != maxConcurrentPasswordChecks {
+		t.Fatalf("maximum simultaneous password checks=%d, want %d", got, maxConcurrentPasswordChecks)
+	}
+	close(release)
+	requests.Wait()
+	if got := active.Load(); got != 0 {
+		t.Fatalf("password checks still active after release: %d", got)
+	}
+}
+
+func TestGlobalLoginRateBudgetComposesWithSourceLimitAndRecovers(t *testing.T) {
+	server := newSecurityTestServer(t, contracts.SecurityStandalone, nil, &fakeServices{}, nil)
+	now := time.Unix(1_800_000_000, 0)
+	server.security.now = func() time.Time { return now }
+	server.security.workBudget = newLoginWorkBudget(now)
+	var checks atomic.Int32
+	server.security.verifyPassword = func(_ string, password []byte) bool {
+		checks.Add(1)
+		return string(password) == testPassword
+	}
+
+	var firstInvalid *httptest.ResponseRecorder
+	for attempt := 0; attempt < loginBurst; attempt++ {
+		response := loginAttempt(server, "192.0.2.80", "wrong-password")
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("same-source attempt %d status=%d, want 401", attempt+1, response.Code)
+		}
+		if firstInvalid == nil {
+			firstInvalid = response
+		}
+	}
+	emptyPassword := loginAttempt(server, "192.0.2.81", "")
+	if emptyPassword.Code != http.StatusUnauthorized || emptyPassword.Body.String() != firstInvalid.Body.String() {
+		t.Fatalf("invalid credential responses differ: wrong=%q empty=%q", firstInvalid.Body.String(), emptyPassword.Body.String())
+	}
+	if got := checks.Load(); got != loginBurst {
+		t.Fatalf("empty credential invoked verifier: checks=%d, want %d", got, loginBurst)
+	}
+	perSourceLimited := loginAttempt(server, "192.0.2.80", "wrong-password")
+	if perSourceLimited.Code != http.StatusTooManyRequests || perSourceLimited.Header().Get("Retry-After") != "6" {
+		t.Fatalf("per-source limit status=%d Retry-After=%q", perSourceLimited.Code, perSourceLimited.Header().Get("Retry-After"))
+	}
+	if got := checks.Load(); got != loginBurst {
+		t.Fatalf("per-source-rejected request reached verifier: checks=%d", got)
+	}
+
+	// Distinct sources share the remaining global work budget.
+	for source := 1; source <= globalLoginBurst-loginBurst; source++ {
+		response := loginAttempt(server, fmt.Sprintf("198.51.100.%d", source), "wrong-password")
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("distinct-source attempt %d status=%d, want 401", source, response.Code)
+		}
+	}
+	globalLimited := loginAttempt(server, "198.51.100.20", "wrong-password")
+	if globalLimited.Code != http.StatusTooManyRequests || globalLimited.Header().Get("Retry-After") != "2" {
+		t.Fatalf("global limit status=%d Retry-After=%q, want 429/2", globalLimited.Code, globalLimited.Header().Get("Retry-After"))
+	}
+	if got := checks.Load(); got != globalLoginBurst {
+		t.Fatalf("globally rejected request reached verifier: checks=%d, want %d", got, globalLoginBurst)
+	}
+
+	// One global token refills every two seconds; after six seconds the
+	// original source also has one per-source token again.
+	now = now.Add(2 * time.Second)
+	globalRecovered := loginAttempt(server, "203.0.113.10", testPassword)
+	if globalRecovered.Code != http.StatusOK {
+		t.Fatalf("valid login after global budget refill status=%d body=%s", globalRecovered.Code, globalRecovered.Body.String())
+	}
+	now = now.Add(4 * time.Second)
+	sourceRecovered := loginAttempt(server, "192.0.2.80", testPassword)
+	if sourceRecovered.Code != http.StatusOK {
+		t.Fatalf("valid login after source and global refill status=%d body=%s", sourceRecovered.Code, sourceRecovered.Body.String())
+	}
+	if got := checks.Load(); got != globalLoginBurst+2 {
+		t.Fatalf("unexpected verifier count after recovery: %d", got)
+	}
+}
+
+func loginAttempt(server *Server, source, password string) *httptest.ResponseRecorder {
+	body, _ := json.Marshal(map[string]string{"password": password})
+	req := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(body))
+	req.RemoteAddr = net.JoinHostPort(source, "1234")
+	req.Host = "controller.example:8443"
+	req.TLS = &tls.ConnectionState{}
+	req.Header.Set("Origin", "https://controller.example:8443")
+	req.Header.Set("Content-Type", "application/json")
+	return performRequest(server, req)
+}
+
 func TestTrustedProxyHeadersRequireConfiguredImmediatePeerAndNeverAuthenticate(t *testing.T) {
 	services := &fakeServices{}
 	server := newSecurityTestServer(t, contracts.SecurityTrustedProxy, nil, services, nil)
