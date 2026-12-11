@@ -93,8 +93,9 @@ deliverable.
 - `docs/docker-controller/tasks/audit-remediation/01b-global-auth-work-budget.md`
 - `docs/docker-controller/implementation/audit-remediation/01b-global-auth-work-budget.md`
 
-Code and test implementation commit: to be recorded after the focused commit.
-The final branch commit hash is returned to the coordinator with this report.
+Code and test implementation commit: `e89037acc94e0a21dd1b3d8c0e245ef2dba470ab`.
+The final branch commit includes this exact implementation commit as an
+ancestor; its current hash is returned to the coordinator with this report.
 
 ## Residual risks and limitations
 
