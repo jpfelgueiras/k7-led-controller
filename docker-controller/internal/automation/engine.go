@@ -4,6 +4,7 @@
 package automation
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -20,6 +21,25 @@ const (
 )
 
 type Engine struct{}
+
+var ErrClockUntrusted = errors.New("automation clock is not validated")
+
+// ClockValidityError marks an evaluation that cannot safely produce a new
+// time-dependent output. It preserves the caller's validity and fault details
+// so the application can expose the clock problem without inventing output.
+type ClockValidityError struct {
+	Validity contracts.ClockValidity
+	Fault    string
+}
+
+func (e *ClockValidityError) Error() string {
+	if e.Fault != "" {
+		return fmt.Sprintf("%v (%s): %s", ErrClockUntrusted, e.Validity, e.Fault)
+	}
+	return fmt.Sprintf("%v (%s)", ErrClockUntrusted, e.Validity)
+}
+
+func (e *ClockValidityError) Is(target error) bool { return target == ErrClockUntrusted }
 
 // LunarActionResult describes the state and optional one-shot output produced
 // by an explicit Lunar API transition. Apply is false when the corresponding
@@ -68,15 +88,16 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 	if err := cfg.Validate(); err != nil {
 		return contracts.AutomationResult{}, fmt.Errorf("invalid automation config: %w", err)
 	}
-	if at.IsZero() {
-		return contracts.AutomationResult{}, fmt.Errorf("evaluation instant is required")
+	if err := in.Runtime.ValidateForModel(cfg.Model); err != nil {
+		return contracts.AutomationResult{}, fmt.Errorf("invalid automation runtime: %w", err)
 	}
-	if in.Runtime.ManualOutput != nil {
-		if err := in.Runtime.ManualOutput.Validate(); err != nil {
-			return contracts.AutomationResult{}, fmt.Errorf("invalid manual output: %w", err)
-		}
-		if cfg.Model == domain.ModelMini && nonzeroChannels(*in.Runtime.ManualOutput, 3) {
-			return contracts.AutomationResult{}, fmt.Errorf("mini manual output must leave unused channels zero")
+	if in.Clock.Validity != contracts.ClockValid {
+		return contracts.AutomationResult{}, &ClockValidityError{Validity: in.Clock.Validity, Fault: in.Clock.Fault}
+	}
+	if at.IsZero() || !timeIsSane(at) {
+		return contracts.AutomationResult{}, &ClockValidityError{
+			Validity: contracts.ClockInvalid,
+			Fault:    "evaluation instant is outside the accepted host-clock range",
 		}
 	}
 	if in.Runtime.SmoothRampActive && !in.Runtime.RampConsent {
@@ -88,13 +109,6 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		}
 		if m.StartedAt.IsZero() || m.ExpiresAt.IsZero() || m.ExpiresAt.Before(m.StartedAt) {
 			return contracts.AutomationResult{}, fmt.Errorf("timed mode requires nonzero instants with expiry at or after start")
-		}
-	}
-	if cfg.Model == domain.ModelMini {
-		for i, row := range cfg.BaseSchedule {
-			if nonzeroChannels(row.Channels, 3) {
-				return contracts.AutomationResult{}, fmt.Errorf("mini schedule row %d must leave unused channels zero", i)
-			}
 		}
 	}
 	zoneName := in.Zone
@@ -179,7 +193,8 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		}
 	}
 	next := nextEvaluation(in, at, loc, source)
-	return contracts.AutomationResult{EffectiveSchedule: effective, Desired: channels, Source: source, NextEvaluationAt: next}, nil
+	warnings := analyzeScheduleWarnings(effective, cfg.MasterBrightness, acclimation)
+	return contracts.AutomationResult{EffectiveSchedule: effective, Desired: channels, Source: source, Warnings: warnings, NextEvaluationAt: next}, nil
 }
 
 // StartLunar models one explicit API start as a single pure evaluation. The
@@ -261,6 +276,82 @@ func applyMaster(ch *domain.Channels, master uint8) {
 	}
 }
 
+// analyzeScheduleWarnings mirrors ApiServer.cpp::buildWarningsDoc. The
+// schedule is already shifted and acclimated; master brightness is applied to
+// each 15-minute sample before the dark, daylight and peak thresholds.
+func analyzeScheduleWarnings(schedule domain.Schedule, master uint8, acclimationPercent int) []string {
+	const sampleStep = 15
+	const sampleCount = domain.MinutesPerDay / sampleStep
+
+	var dark [sampleCount]bool
+	litSamples, peakSamples := 0, 0
+	peakTotal, peakChannel := 0, 0
+	for i := 0; i < sampleCount; i++ {
+		channels := interpolate(schedule, i*sampleStep)
+		applyMaster(&channels, master)
+		total, maximum := 0, 0
+		for _, value := range channels {
+			total += int(value)
+			maximum = max(maximum, int(value))
+		}
+		peakTotal = max(peakTotal, total)
+		peakChannel = max(peakChannel, maximum)
+	}
+
+	darkMaxChannel := max(3, round(float64(float32(peakChannel)*float32(0.08))))
+	darkMaxTotal := max(8, round(float64(float32(peakTotal)*float32(0.08))))
+	daylightMinChannel := max(12, round(float64(float32(peakChannel)*float32(0.18))))
+	daylightMinTotal := max(24, round(float64(float32(peakTotal)*float32(0.18))))
+	for i := 0; i < sampleCount; i++ {
+		channels := interpolate(schedule, i*sampleStep)
+		applyMaster(&channels, master)
+		total, maximum := 0, 0
+		for _, value := range channels {
+			total += int(value)
+			maximum = max(maximum, int(value))
+		}
+		if maximum >= daylightMinChannel || total >= daylightMinTotal {
+			litSamples++
+		}
+		dark[i] = maximum <= darkMaxChannel && total <= darkMaxTotal
+		if maximum >= 90 {
+			peakSamples++
+		}
+	}
+
+	maxDarkRun, darkRun := 0, 0
+	for i := 0; i < sampleCount*2; i++ {
+		if dark[i%sampleCount] {
+			darkRun += sampleStep
+			maxDarkRun = max(maxDarkRun, darkRun)
+		} else {
+			darkRun = 0
+		}
+	}
+
+	warnings := make([]string, 0, 5)
+	if maxDarkRun < 240 {
+		warnings = append(warnings, "Main schedule has less than 4 hours of true darkness after ignoring low twilight levels relative to peak output. Lunar is ignored for this check.")
+	}
+	photoperiodMins := litSamples * sampleStep
+	if photoperiodMins > 14*60 {
+		warnings = append(warnings, "Effective daylight period is longer than 14 hours, excluding low twilight levels.")
+	} else if photoperiodMins > 0 && photoperiodMins < 6*60 {
+		warnings = append(warnings, "Effective daylight period is shorter than 6 hours, excluding low twilight levels.")
+	}
+	if peakSamples*sampleStep >= 240 {
+		warnings = append(warnings, "At least one channel stays at 90%+ for 4 hours or more.")
+	}
+	combinedPercent := round(float64(float32(acclimationPercent) * float32(master) / 100))
+	if combinedPercent < 60 {
+		warnings = append(warnings, fmt.Sprintf("Acclimation and master brightness currently cap the schedule to about %d%% of base output before Siesta/Lunar.", combinedPercent))
+	}
+	if len(warnings) == 0 {
+		warnings = append(warnings, "No obvious schedule issues detected.")
+	}
+	return warnings
+}
+
 func applySiesta(ch *domain.Channels, intensity uint8) {
 	factor := 100 - int(intensity)
 	for c := range ch {
@@ -291,15 +382,6 @@ func interpolateAt(s domain.Schedule, at time.Time) domain.Channels {
 		out[c] = uint8(max(0, min(100, round(float64(float32(lo[c])+frac*float32(int(hi[c])-int(lo[c])))))))
 	}
 	return out
-}
-
-func nonzeroChannels(ch domain.Channels, from int) bool {
-	for _, value := range ch[from:] {
-		if value != 0 {
-			return true
-		}
-	}
-	return false
 }
 
 func acclimationPercent(a domain.AcclimationSettings, at time.Time) int {
@@ -335,6 +417,21 @@ func seasonalShift(s domain.SeasonalSettings, at time.Time, loc *time.Location) 
 	doy := at.In(loc).YearDay()
 	angle := float32(2) * float32(math.Pi) * float32(doy-172) / float32(365.2422)
 	return round(float64(float32(math.Cos(float64(angle))) * float32(maxShift)))
+}
+
+// SeasonalShift exposes the calculation used by Evaluate for status adapters.
+// Callers must supply the same trusted instant and configured timezone they
+// use for output evaluation.
+func SeasonalShift(settings domain.SeasonalSettings, at time.Time, timezone string) (int, error) {
+	if at.IsZero() || !timeIsSane(at) {
+		return 0, &ClockValidityError{Validity: contracts.ClockInvalid, Fault: "seasonal shift requires an accepted host-clock instant"}
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return 0, fmt.Errorf("invalid timezone %q: %w", timezone, err)
+	}
+	at = at.In(loc)
+	return seasonalShift(settings, at, loc), nil
 }
 
 func feedChannels(model domain.DeviceModel, intensity uint8) domain.Channels {
@@ -594,7 +691,9 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 		base = at.Add(2 * time.Minute).In(loc)
 	}
 	lunarMayChange := in.Runtime.LunarActive || (in.Config.Lunar.Enabled && !in.Runtime.LunarStopped)
-	lunarPath := source == "auto" || source == "ramp" || source == "lunar" || (source == "manual" && in.Runtime.LunarActive)
+	manualLunarMayChange := source == "manual" && !in.Runtime.LunarStopped &&
+		(in.Runtime.LunarActive || in.Config.Lunar.Enabled)
+	lunarPath := source == "auto" || source == "ramp" || source == "lunar" || manualLunarMayChange
 	if lunarMayChange && lunarPath && !isRamp {
 		minute := nextLocalMinute(local)
 		if minute.Before(base) {

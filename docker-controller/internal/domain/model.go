@@ -164,10 +164,26 @@ type Snapshot struct {
 	Profiles       map[string]json.RawMessage `json:"profiles,omitempty"`
 }
 
+// Validate checks the typed configuration, runtime and manual-channel fields
+// before a snapshot is persisted or made active. Profiles remain opaque here.
+func (s Snapshot) Validate() error {
+	if err := s.Config.Validate(); err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := s.ManualChannels.ValidateForModel(s.Config.Model); err != nil {
+		return fmt.Errorf("manual channels: %w", err)
+	}
+	if err := s.Runtime.ValidateForModel(s.Config.Model); err != nil {
+		return err
+	}
+	return nil
+}
+
 var (
-	ErrInvalidModel    = errors.New("unsupported device model")
-	ErrInvalidChannels = errors.New("channel value must be between 0 and 100")
-	ErrInvalidSchedule = errors.New("schedule must contain 24 strictly ordered points in the day")
+	ErrInvalidModel               = errors.New("unsupported device model")
+	ErrInvalidChannels            = errors.New("channel value must be between 0 and 100")
+	ErrUnsupportedChannelForModel = errors.New("channel is not available on device model")
+	ErrInvalidSchedule            = errors.New("schedule must contain 24 strictly ordered points in the day")
 )
 
 func (m DeviceModel) Validate() error {
@@ -181,6 +197,26 @@ func (c Channels) Validate() error {
 	for i, value := range c {
 		if value > 100 {
 			return fmt.Errorf("%w: channel %d is %d", ErrInvalidChannels, i, value)
+		}
+	}
+	return nil
+}
+
+// ValidateForModel checks both the supported value range and the physical
+// channel layout. Values for channels that do not exist on a Mini are rejected
+// instead of being silently dropped or reinterpreted.
+func (c Channels) ValidateForModel(model DeviceModel) error {
+	if err := model.Validate(); err != nil {
+		return err
+	}
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	if model == ModelMini {
+		for i, value := range c[3:] {
+			if value != 0 {
+				return fmt.Errorf("%w: Mini channel %d (index %d) must be zero", ErrUnsupportedChannelForModel, i+4, i+3)
+			}
 		}
 	}
 	return nil
@@ -201,11 +237,40 @@ func (s Schedule) Validate() error {
 	return nil
 }
 
+// ValidateForModel applies channel-layout rules to every schedule row.
+func (s Schedule) ValidateForModel(model DeviceModel) error {
+	if err := model.Validate(); err != nil {
+		return err
+	}
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	for i, row := range s {
+		if err := row.Channels.ValidateForModel(model); err != nil {
+			return fmt.Errorf("schedule row %d: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// ValidateForModel checks persisted manual output against the selected lamp.
+func (r RuntimeState) ValidateForModel(model DeviceModel) error {
+	if err := model.Validate(); err != nil {
+		return err
+	}
+	if r.ManualOutput != nil {
+		if err := r.ManualOutput.ValidateForModel(model); err != nil {
+			return fmt.Errorf("manual output: %w", err)
+		}
+	}
+	return nil
+}
+
 func (c ControllerConfig) Validate() error {
 	if err := c.Model.Validate(); err != nil {
 		return err
 	}
-	if err := c.BaseSchedule.Validate(); err != nil {
+	if err := c.BaseSchedule.ValidateForModel(c.Model); err != nil {
 		return err
 	}
 	if c.MasterBrightness > MaxMasterBrightness {
