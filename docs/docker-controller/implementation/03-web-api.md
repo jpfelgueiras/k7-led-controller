@@ -6,7 +6,7 @@
 
 **Implementation status: Partially Complete; API remediation complete.** The handler package now implements typed runtime health/status endpoints, the canonical UI route layer, selected payload validation, stable errors and injected static assets. It is ready for application integration, but this workstream does not assemble the controller or supply transport, automation, persistence, production asset wiring or lifecycle health snapshots.
 
-**Delivered functionality:** the `api` package registers the controller route inventory plus `GET /health/live`, `GET /health/ready` and `GET /api/controller/status`; dispatches methods; validates selected payloads; maps service errors to stable JSON responses; serves injected desktop/mobile/static assets; and exposes version, devices and application-supplied capabilities. Health/status handlers consume only the typed in-memory `contracts.HealthProvider`. Controller output is marked unknown and ACK fields are cleared because protocol evidence does not establish acknowledgement semantics.
+**Delivered functionality:** the `api` package registers the controller route inventory plus `GET /health/live`, `GET /health/ready` and `GET /api/controller/status`; dispatches methods; validates selected payloads and runtime snapshots; maps service errors to stable JSON responses; serves injected desktop/mobile/static assets; and exposes version, devices and application-supplied capabilities. Both consumers of liveness snapshots now use the same status-and-nonnegative-uptime validation. Invalid controller snapshots fail closed with 503. Returned valid output remains unknown, with no ACK claims, because protocol evidence does not establish acknowledgement semantics.
 
 **Original versus delivered scope:** all task routes are represented, the three runtime endpoints are implemented, and UI/ESP32 route schemas and capability guards were traced. The API passes application endpoint data through `Services`; it does not implement business logic or persistence. It deliberately returns 503 for `/api/wifi/signal` instead of inventing Linux RSSI semantics. App assembly and hardware behavior remain outside this workstream.
 
@@ -18,7 +18,7 @@
 - `Services` is the API-owned application boundary. It separates reads, updates, commands, capability discovery, and preset listing. Results are JSON-compatible values supplied by the integration layer.
 - A route table maps each HTTP path and method to an operation and resource/action key. Since multiple methods share paths such as `/api/config`, one mux handler is registered per path and `dispatchRoute` selects the matching method.
 - `Options.Assets` accepts an `fs.FS` rooted at the canonical `shared-ui` assets. The executable must provide it: Go's module-scoped embed patterns cannot reach `../../shared-ui` from `docker-controller`.
-- The handler has no background workers, hardware calls, transport imports, external module dependencies, or application state store. Runtime health handlers normalize invalid provider snapshots conservatively: invalid liveness uptime yields `not_live` and zero uptime, and unrecognized readiness check values become `failed`.
+- The handler has no background workers, hardware calls, transport imports, external module dependencies, or application state store. Runtime health endpoints fail closed: invalid liveness uptime yields `not_live` and zero uptime; unrecognized readiness checks become `failed`; invalid controller-status snapshots return a generic 503 without serializing invalid fields.
 
 ### Routes and behaviors
 
@@ -31,7 +31,7 @@ The route table in `server.go` includes:
 - Diagnostics: warning and output status, plus `GET /api/wifi/signal`.
 - Runtime: `GET /health/live`, `GET /health/ready`, and `GET /api/controller/status`.
 
-The version and device endpoints return local values. Capabilities are supplied by the application and are not hardcoded as supported. Other endpoint results are passed through from the service layer. Backup downloads receive an attachment filename. Profile names are URL-decoded and empty names or names containing a decoded slash are rejected. Liveness/readiness status codes follow their typed snapshots and local check values; lamp connectivity does not affect either. Controller status is returned only while the application is live. It forces `acknowledgements_verified:false`, clears unverified acknowledged output, and keeps output unknown.
+The version and device endpoints return local values. Capabilities are supplied by the application and are not hardcoded as supported. Other endpoint results are passed through from the service layer. Backup downloads receive an attachment filename. Profile names are URL-decoded and empty names or names containing a decoded slash are rejected. Liveness/readiness status codes follow their typed snapshots and local check values; lamp connectivity does not affect either. Controller status is returned only while the application is live and its snapshot passes validation. A valid status has `acknowledgements_verified:false`, no acknowledged output fields, and `unknown:true`; the handler retains a final defensive normalization for those fields.
 
 Request bodies are limited to 1 MiB, must be one JSON object, and reject trailing non-JSON data. Handler validation enforces master brightness 0–200; six channel values 0–100; 24 schedule rows with hour/index agreement, minute 0–59, and six channel values 0–100; positive millisecond timestamps; explicit Smooth Ramp consent; nonblank profile names; supported schema-1 firmware or PC Bridge backup kind; and firmware feed/maintenance duration and intensity bounds when supplied. Feed and maintenance bodies remain optional to preserve firmware defaults. Config/modifier schemas and service-level domain validation remain integration responsibilities.
 
@@ -53,8 +53,8 @@ The implementation commit created only these owned files; it modified and delete
 
 | File | Purpose |
 | --- | --- |
-| `docker-controller/internal/api/server.go` | API-owned `Services`, typed `HealthProvider` option, runtime health/status handlers, UI HTTP route table/dispatch, JSON decoding and validators, error mapping, static asset handling, and device catalog. |
-| `docker-controller/internal/api/server_test.go` | Fake application/health providers and regression tests for exact health/status JSON, fail-closed behavior, ACK confidence, blocked-operation responsiveness, UI route/payload/field/capability behavior, errors, offline state, and canonical static asset paths. |
+| `docker-controller/internal/api/server.go` | API-owned `Services`, typed `HealthProvider` option, runtime health/status handlers, shared liveness validation, controller-status snapshot validation, UI HTTP route table/dispatch, JSON decoding and validators, error mapping, static asset handling, and device catalog. |
+| `docker-controller/internal/api/server_test.go` | Fake application/health providers and regression tests for exact health/status JSON, consistent liveness validation, invalid snapshot rejection, ACK confidence, attempted/unknown output preservation, blocked-operation responsiveness, UI route/payload/field/capability behavior, errors, offline state, and canonical static asset paths. |
 
 This report is the only file added by the documentation commit. No shared contracts, module files, packaging files, upstream implementations, or UI files were changed.
 
@@ -73,9 +73,9 @@ This report is the only file added by the documentation commit. No shared contra
 | Offline operation for UI and cached state | Implemented at handler boundary and fake-tested | `Options.Assets`, state service read; `TestOfflineStateAndCapabilitiesStayAvailable`, `TestCanonicalDesktopMobileAndStaticAssetsResolve` | Requires the actual app to return cached state/capabilities and the executable to inject assets. |
 | Error mapping and stable JSON | Implemented and tested | `fail`, `writeError`; `TestStableErrorMappingDoesNotExposeInternalDetails` | Logging internal details is an app concern; handler deliberately does not log. |
 | Canonical UI asset serving | Implemented with injection and fake-tested | `root`, `static`, `serveAsset`; `TestCanonicalDesktopMobileAndStaticAssetsResolve` | No production asset bundle/executable wiring in this workstream. |
-| Truthful capability and unknown ACK handling | Implemented at handler boundary; capability truth depends on app | Capabilities pass through; `controllerStatus` clears unverified ACK and forces unknown output; `TestControllerStatusNeverReportsUnverifiedAcknowledgement` | Physical protocol ACK semantics remain unverified and are intentionally not claimed. |
+| Truthful capability and unknown ACK handling | Implemented at handler boundary; capability truth depends on app | Capabilities pass through; `validControllerStatus` rejects ACK claims or known output without evidence; `TestControllerStatusNeverReportsUnverifiedAcknowledgement` | Physical protocol ACK semantics remain unverified and are intentionally not claimed. |
 | Route requiring Linux Wi-Fi signal semantics | Safely unavailable; no contract decision blocks integration | `GET /api/wifi/signal` returns JSON 503 `Wi-Fi signal telemetry is unavailable`; `TestWiFiSignalIsExplicitlyUnavailable` | Neither ESP32 nor PC Bridge defines it; mobile UI renders “no signal” on failure. Accurate RSSI remains optional future work. |
-| Runtime health/status routes | Implemented and tested | `healthLive`, `healthReady`, `controllerStatus`; `TestHealthEndpointsReturnExactSnapshotContracts`, `TestHealthFailuresAndMissingProviderFailClosed`, `TestHealthEndpointsStayResponsiveWhileLampCommandIsBlocked` | Application assembly must provide fast, in-memory lifecycle snapshots; no app provider is implemented here. |
+| Runtime health/status routes and fail-closed snapshot validation | Implemented and regression-tested | `validLivenessSnapshot`, `validControllerStatus`; `TestControllerStatusUsesSharedLivenessValidation`, `TestControllerStatusRejectsInvalidSnapshots`, `TestControllerStatusNeverReportsUnverifiedAcknowledgement`, `TestHealthEndpointsReturnExactSnapshotContracts`, `TestHealthFailuresAndMissingProviderFailClosed`, `TestHealthEndpointsStayResponsiveWhileLampCommandIsBlocked` | Application assembly must provide fast, in-memory lifecycle snapshots; no app provider is implemented here. |
 | Keep handler thin, injected, no global mutable runtime state | Satisfied | `Services`, `Options`, `New`; local device catalog returned per request; no workers | Static route descriptor table is package-level immutable-by-convention metadata. |
 
 ### Shared UI and ESP32 route contract trace
@@ -103,7 +103,7 @@ This report is the only file added by the documentation commit. No shared contra
 | Lunar status/start/stop/schedule | Status fields: active/phase/illumination/phase name, config, effective window and shift. Start/stop are bodyless; schedule writes raw config. | `tracked_lunar` OR `fixed_lunar` | GET field fixtures and schedule payload/response tests; manual commands are still handled as declared by UI. |
 | `GET /api/warnings/status`, `/api/output/status` | Warnings `{items,count}`; output `{source,last_write_ok,target_age_ms,sent_age_ms,has_target,has_sent,target,sent}`. | `logs` | Exact field presence in route schema test; output API remains service-provided and not treated as an ACK. |
 | `GET /api/wifi/signal` | No request body; unavailable response is tolerated by mobile UI, which renders “no signal.” | Mobile-only optional widget | Explicit JSON 503 tested; absent from ESP32 and PC Bridge, so no RSSI is invented. |
-| `GET /health/live`, `/health/ready`, `/api/controller/status` | Exact typed schemas from `contracts`; 200 for live/ready, 503 otherwise; controller status requires live app and is returned offline. | Not a shared UI route; used by runtime/diagnostics. | Exact response/code, absent-provider, disconnected/unknown, ACK sanitation, and blocked-operation tests. |
+| `GET /health/live`, `/health/ready`, `/api/controller/status` | Exact typed schemas from `contracts`; 200 for live/ready, 503 otherwise; controller status requires live app and is returned offline. | Not a shared UI route; used by runtime/diagnostics. | Exact response/code, absent-provider, disconnected/unknown, invalid snapshot, ACK rejection, and blocked-operation tests. |
 
 UI capability gating is client-side: `capGet` and `cap()` in both canonical pages select feature polling and controls. The HTTP handler intentionally does not rewrite capabilities or silently reject a route based on them; its capability endpoint returns exactly the application-supplied map. Tests assert key/false-value preservation, while the app must advertise truthful support.
 
@@ -135,7 +135,8 @@ The approved shared `contracts.Application` was intentionally not expanded; the 
 
 - Every route table entry rejects PATCH with 405 and advertises the accepted method.
 - Every route table entry accepts its declared method with fake services and returns parseable JSON.
-- Exact liveness/readiness/status snapshots, 200/503 codes, missing-provider fail-closed behavior, disconnected/unknown output states, and malformed provider snapshot normalization are asserted.
+- Exact liveness/readiness/status snapshots, 200/503 codes, missing-provider fail-closed behavior, disconnected/unknown output states, and malformed provider snapshot normalization are asserted. `/health/live` and `/api/controller/status` share the same liveness validator; negative uptime cannot yield conflicting endpoint outcomes.
+- Controller status rejects unsupported connection states, unknown connection state combined with prior attempt metadata, negative controller uptime, out-of-range desired/attempted channels, unmatched attempted value/time fields, verified or populated ACK data under the current no-ACK contract, and known output without verified ACK evidence. A valid disconnected status preserves desired and attempted values while keeping output unknown.
 - Liveness/readiness/status remain responsive while a fake lamp-read service operation is blocked for up to the test's 250 ms response bound; the health endpoints make no generic service calls.
 - Offline cached state and capabilities remain available while lamp reads return 503.
 - Validation/error mapping covers channel/master ranges, schedule shape, ramp consent, profile names, backup kinds, internal error redaction, missing-resource and unavailable sentinels, malformed/trailing JSON, and body-size limit.
@@ -147,14 +148,15 @@ Repository-wide Make targets and diff checks ran from repository root. Go module
 
 ```sh
 gofmt -w docker-controller/internal/api/server.go docker-controller/internal/api/server_test.go
-cd docker-controller && go test ./internal/api
-cd docker-controller && go test -race ./internal/api
-make check
-make test-race
+cd docker-controller && go test -count=1 ./internal/api
+cd docker-controller && go vet ./...
+cd docker-controller && go test -count=1 ./...
+cd docker-controller && go test -race -count=1 ./...
+cd docker-controller && go build ./...
 git diff --check
 ```
 
-Results: all commands exited 0. Both API-only commands reported **137 passed in 1 package**. `make check` passed gofmt validation, `go vet ./...`, `go test ./...` across API/config/domain (contracts has no test files), and `go build ./...`. `make test-race` passed `go test -race ./...` across all packages. `git diff --check` reported no whitespace errors. The module declares Go 1.22; checks used locally installed Go 1.27.5.
+Results: all commands exited 0. API-only tests reported **151 passed in 1 package**. Repository-wide tests and race tests each reported **175 passed in 4 packages**. Vet, build, and `git diff --check` succeeded. The module declares Go 1.22; checks used locally installed Go 1.27.5.
 
 During development, the first module test invocation was run from repository root and could not start because no `go.mod` exists there; subsequent module commands were run from `docker-controller/`. An assertion initially expected one provider liveness call, while `/api/controller/status` correctly performs its own liveness check; the test was corrected to expect the endpoint reads. An output-status test fixture was corrected after source inspection showed the firmware fields use age values and presence booleans. These issues did not lead to weakened validation. No final tests were skipped.
 
@@ -171,7 +173,8 @@ Tests use fake services/providers and in-memory `fstest.MapFS`; they do not laun
 | Route by path, then method | Standard `ServeMux` cannot register duplicate identical path patterns for GET and POST without method-aware patterns; explicit dispatch keeps route metadata centralized and compatibility with Go 1.22. | Method matching logic is custom and covered by route tests. |
 | Pass through endpoint success values | Keeps handlers thin and allows app layer to own persistence and domain semantics. | Handler tests can assert JSON but cannot prove every endpoint's complete schema until integrated. |
 | Add typed health/status dependency and fail closed | Matches approved `HealthProvider`; avoids generic service calls and any dependency on lamp connectivity for liveness/readiness. | App assembly must supply fast snapshots, and controller status requires a live provider. |
-| Sanitize controller output acknowledgements | Current protocol code does not establish ACK semantics; clear ACK fields and mark output unknown even if an adapter snapshot attempts to claim otherwise. | Future ACK exposure requires protocol evidence and a reviewed contract change. |
+| Validate snapshots before returning controller status | Prevents malformed enums, channel values, attempt metadata, and ACK claims from being presented as valid runtime state. Unknown output remains explicit; unverified acknowledged output is rejected with a generic 503. | Provider implementations must meet the approved snapshot invariants; invalid snapshots are unavailable until corrected. |
+| Validate ACK state, then normalize defensively | Current protocol code does not establish ACK semantics; reject snapshots that claim ACK verification, provide acknowledged fields, or mark output known. Valid responses keep ACK fields empty and output unknown. | Future ACK exposure requires protocol evidence and a reviewed contract change. |
 | Accept both schema-1 backup kind strings | Firmware exports `k7controller_backup`; PC Bridge exports `k7_pc_bridge_backup`; task/architecture favor preserving both upstream formats. | App service must actually migrate and restore each shape; accepting the identifier alone is not proof of compatibility. |
 | Return unavailable for `/api/wifi/signal` | No ESP32/PC Bridge contract exists and mobile UI catches failures. | Avoids false RSSI; optional signal display remains unavailable until Linux interface semantics are agreed. |
 
@@ -207,8 +210,9 @@ The API files have exclusive task ownership, so no known source-file overlap is 
 - **Prior implementation commit:** `050fb0cb3d387ae73e55eb22552a232ad3c0907b` (`feat(docker): implement shared UI web API`).
 - **Prior implementation report:** `dfe1f2916e644ce28caafd8fef43856c04c73c73` (`docs(docker): report web API implementation`).
 - **Remediation implementation commit:** `6facec7ebcd745e1ef3bd1317df86583e787fcd9` (`fix(docker): add runtime API health endpoints`).
-- **Report commit:** this report update is committed separately after the implementation commit to preserve a reviewable source change; its hash is recorded in branch history and final completion report.
-- **Working tree:** clean after the report-only commit. The remediation implementation touched only `docker-controller/internal/api/**`; this follow-up changes only this report. No merge or push has been performed.
+- **Stage 3 remediation commit:** `07e0d8d727f2f2af6d21a6dd3a90775ca5074a4c` (`fix(docker): validate API runtime status snapshots`), parent `9bfd8a0348da8465ac76855e365b95a6c09d5c7d`.
+- **Report commit:** this Stage 3 report update is committed separately after the implementation commit to preserve a reviewable source change; its hash is recorded in branch history and final completion report.
+- **Working tree:** clean after the report-only commit. The Stage 3 source change touched only `docker-controller/internal/api/**`; this report commit changes only this file. No merge or push has been performed.
 
 ## 11. Acceptance Criteria
 
@@ -218,16 +222,17 @@ The API files have exclusive task ownership, so no known source-file overlap is 
 | API remains available and serves cached state while fake lamp reports offline. | **Satisfied at handler boundary.** | Fake offline test returns 200 for `/api/state`, 200 for capabilities, and 503 for lamp read. Static serving is separately tested. |
 | Capabilities accurately represent implemented service support. | **Partially satisfied.** | Response uses supplied capability map and test confirms true/false values pass through. Correct derivation from actual feature implementation is the app adapter's responsibility. |
 | `/health/live` and `/health/ready` follow exact schema/status rules and exclude lamp connectivity. | **Satisfied at handler boundary.** | Typed snapshot/status tests, offline fake service, readiness failure and missing-provider tests. |
-| `/api/controller/status` returns typed state while live, including unknown/disconnected lamp, and makes no unverified ACK claim. | **Satisfied at handler boundary.** | Exact status tests for disconnected and unknown states, ACK sanitization regression, and no service calls from handlers. |
+| `/api/controller/status` uses the same liveness validation as `/health/live` and rejects invalid runtime snapshots. | **Satisfied at handler boundary.** | `TestControllerStatusUsesSharedLivenessValidation` and table-driven `TestControllerStatusRejectsInvalidSnapshots`; invalid liveness and controller snapshots return 503. |
+| `/api/controller/status` returns typed state while live, including unknown/disconnected lamp, and makes no unverified ACK claim. | **Satisfied at handler boundary.** | Exact status tests preserve desired/attempted/unknown values; ACK claims and inconsistent ACK fields are rejected; handlers make no service calls. |
 | Health/status remains responsive while lamp communication is blocked. | **Satisfied with a blocking fake service operation.** | `TestHealthEndpointsStayResponsiveWhileLampCommandIsBlocked` bounds each request at 250 ms and confirms command remains blocked. |
 | UI routes, payloads, response fields, capabilities and static paths are traced/tested. | **Satisfied at API boundary.** | Trace table, route/payload/response/capability tests and injected `fstest.MapFS` covering the canonical asset path inventory. |
-| Formatting, package/race tests, repository checks and builds pass. | **Satisfied.** | API-only commands reported 137 passed; `make check` and `make test-race` exited 0; `git diff --check` clean. |
+| Formatting, package/race tests, vet and builds pass without weakening tests. | **Satisfied.** | `go test -count=1 ./...` and `go test -race -count=1 ./...` each reported 175 passed; vet/build and `git diff --check` exited 0. |
 | Task-required interface isolation and ownership boundaries. | **Satisfied.** | Shared contracts were consumed unchanged; remediation changes are limited to `docker-controller/internal/api/**` and this report. |
 | Physical lamp behavior or ACK semantics verified. | **Not applicable to this workstream; not performed.** | All tests use fakes. No hardware/network communication was performed. |
 
 ## 12. Final Assessment
 
-**Overall status: Partially Complete; remediation acceptance criteria satisfied and ready for application integration.** The API route layer, runtime health/status handlers, static-file mechanism, selected safety validation, status/error mapping, UI route trace, and isolated tests are implemented and build cleanly. End-to-end behavior depends on the application adapter supplying UI-compatible values, offline cached data, and lifecycle snapshots.
+**Overall status: Partially Complete; Stage 3 findings are resolved and the workstream is ready for integration review.** The API route layer, runtime health/status handlers, shared liveness validation, fail-closed controller snapshot validation, static-file mechanism, selected request safety validation, status/error mapping, UI route trace, and regression tests are implemented and pass clean checks. End-to-end behavior depends on the application adapter supplying UI-compatible values, offline cached data, and valid lifecycle snapshots.
 
 **Outstanding integration dependencies:** sequential app assembly must supply `api.Services`, a fast `contracts.HealthProvider`, the canonical asset filesystem, local preset data, and backup migration behavior. `/api/wifi/signal` is deliberately optional and safely unavailable; it does not block integration. No physical ACK semantics or hardware behavior have been verified.
 
