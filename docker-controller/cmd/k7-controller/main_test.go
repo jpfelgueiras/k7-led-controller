@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,12 +33,19 @@ func TestProcessOfflineStartupPersistentScheduleAndGracefulRestart(t *testing.T)
 	}
 
 	dataDir := t.TempDir()
+	secretDir := t.TempDir()
+	password := "stage10-process-test-password"
+	passwordFile := filepath.Join(secretDir, "admin-password")
+	if err := os.WriteFile(passwordFile, []byte(password+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	port := freePort(t)
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	env := runtimeEnvironment(dataDir, port)
+	env := runtimeEnvironment(dataDir, port, passwordFile)
 	first := startController(t, binary, repositoryRoot, env)
 	waitForHTTP(t, baseURL+"/health/ready", http.StatusOK)
-	waitForLampStatus(t, baseURL)
+	client, csrfToken := processLogin(t, baseURL, password)
+	waitForLampStatus(t, baseURL, client)
 	healthcheck := exec.Command(binary, "healthcheck")
 	healthcheck.Dir = filepath.Join(repositoryRoot, "docker-controller")
 	healthcheck.Env = env
@@ -63,7 +71,9 @@ func TestProcessOfflineStartupPersistentScheduleAndGracefulRestart(t *testing.T)
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(request)
+	request.Header.Set("Origin", baseURL)
+	request.Header.Set("X-CSRF-Token", csrfToken)
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +81,7 @@ func TestProcessOfflineStartupPersistentScheduleAndGracefulRestart(t *testing.T)
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("POST /api/push = %d", response.StatusCode)
 	}
-	state := fetchState(t, baseURL)
+	state := fetchState(t, baseURL, client)
 	if !state.ScheduleKnown || len(state.Schedule) != 24 || state.ActivePreset != "audit-test" {
 		t.Fatalf("accepted schedule was not reflected in local state: %+v", state)
 	}
@@ -79,7 +89,7 @@ func TestProcessOfflineStartupPersistentScheduleAndGracefulRestart(t *testing.T)
 
 	second := startController(t, binary, repositoryRoot, env)
 	waitForHTTP(t, baseURL+"/health/ready", http.StatusOK)
-	state = fetchState(t, baseURL)
+	state = fetchState(t, baseURL, client)
 	if !state.ScheduleKnown || len(state.Schedule) != 24 || state.ActivePreset != "audit-test" || state.Schedule[23][2] != 33 {
 		t.Fatalf("persisted schedule did not survive graceful process replacement: %+v", state)
 	}
@@ -92,9 +102,9 @@ type uiState struct {
 	ActivePreset  string  `json:"active_preset"`
 }
 
-func fetchState(t *testing.T, baseURL string) uiState {
+func fetchState(t *testing.T, baseURL string, client *http.Client) uiState {
 	t.Helper()
-	response, err := http.Get(baseURL + "/api/state")
+	response, err := client.Get(baseURL + "/api/state")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +119,13 @@ func fetchState(t *testing.T, baseURL string) uiState {
 	return state
 }
 
-func runtimeEnvironment(dataDir string, port int) []string {
+func runtimeEnvironment(dataDir string, port int, passwordFile string) []string {
 	values := map[string]string{
 		"HTTP_HOST": "127.0.0.1", "HTTP_PORT": strconv.Itoa(port),
 		"K7_HOST": "127.0.0.1", "K7_PORT": "1", "K7_CONNECT_TIMEOUT": "100ms",
 		"DATA_DIR": dataDir, "TZ": "Europe/Lisbon", "LOG_LEVEL": "error",
+		"SECURITY_MODE": "insecure-development", "TLS_CERT_FILE": "", "TLS_KEY_FILE": "",
+		"ADMIN_PASSWORD_FILE": passwordFile,
 	}
 	env := make([]string, 0, len(os.Environ())+len(values))
 	for _, entry := range os.Environ() {
@@ -181,11 +193,11 @@ func waitForHTTP(t *testing.T, endpoint string, status int) {
 	t.Fatalf("%s did not become HTTP %d", endpoint, status)
 }
 
-func waitForLampStatus(t *testing.T, baseURL string) {
+func waitForLampStatus(t *testing.T, baseURL string, client *http.Client) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		response, err := http.Get(baseURL + "/api/controller/status")
+		response, err := client.Get(baseURL + "/api/controller/status")
 		if err == nil {
 			var status struct {
 				Lamp struct {
@@ -201,6 +213,40 @@ func waitForLampStatus(t *testing.T, baseURL string) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatal("lamp status did not report the expected offline connection")
+}
+
+func processLogin(t *testing.T, baseURL, password string) (*http.Client, string) {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Jar: jar, Timeout: 5 * time.Second}
+	body, err := json.Marshal(map[string]string{"password": password})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := http.NewRequest(http.MethodPost, baseURL+"/auth/login", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", baseURL)
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("POST /auth/login = %d", response.StatusCode)
+	}
+	var result struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil || result.CSRFToken == "" {
+		t.Fatalf("login did not return a CSRF token: %v", err)
+	}
+	return client, result.CSRFToken
 }
 
 func assertHTTP(t *testing.T, endpoint string, status int) {
