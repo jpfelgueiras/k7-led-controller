@@ -37,6 +37,7 @@ type Options struct {
 	Services Services
 	Health   contracts.HealthProvider
 	Version  string
+	Security *SecurityOptions
 	// Assets is the canonical shared-ui directory (index.html, mobile.html,
 	// vendor/ and favicon.png). It is supplied by the executable because Go's
 	// embed patterns cannot cross the module boundary to ../../shared-ui.
@@ -44,19 +45,69 @@ type Options struct {
 }
 
 type Server struct {
-	services Services
-	health   contracts.HealthProvider
-	version  string
-	assets   fs.FS
+	services    Services
+	health      contracts.HealthProvider
+	version     string
+	assets      fs.FS
+	mux         http.Handler
+	security    *securityManager
+	securityErr error
+	activeAPI   chan struct{}
 }
 
 func New(options Options) http.Handler {
-	s := &Server{services: options.Services, health: options.Health, version: options.Version, assets: options.Assets}
+	handler, err := NewWithError(options)
+	if err == nil {
+		return handler
+	}
+	return newUnavailableServer(options, err)
+}
+
+// NewWithError builds a handler only when authentication state and the selected
+// transport security mode are valid. New remains available for compatibility,
+// but fails closed when this constructor returns an error.
+func NewWithError(options Options) (http.Handler, error) {
+	if options.Security == nil {
+		return nil, errors.New("API security configuration is required")
+	}
+	security, err := newSecurityManager(*options.Security)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		services:  options.Services,
+		health:    options.Health,
+		version:   options.Version,
+		assets:    options.Assets,
+		security:  security,
+		activeAPI: make(chan struct{}, maxConcurrentAPIHandlers),
+	}
+	s.mux = s.routesHandler()
+	return s, nil
+}
+
+func newUnavailableServer(options Options, err error) http.Handler {
+	s := &Server{
+		services:    options.Services,
+		health:      options.Health,
+		version:     options.Version,
+		assets:      options.Assets,
+		securityErr: err,
+		activeAPI:   make(chan struct{}, maxConcurrentAPIHandlers),
+	}
+	s.mux = s.routesHandler()
+	return s
+}
+
+func (s *Server) routesHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.root)
 	mux.HandleFunc("/static/", s.static)
 	mux.HandleFunc("/health/live", s.healthLive)
 	mux.HandleFunc("/health/ready", s.healthReady)
+	mux.HandleFunc("/auth/login", s.login)
+	mux.HandleFunc("/auth/csrf", s.csrf)
+	mux.HandleFunc("/auth/logout", s.logout)
 	mux.HandleFunc("/api/controller/status", s.controllerStatus)
 	paths := make(map[string]struct{})
 	for _, route := range routes {
@@ -69,6 +120,82 @@ func New(options Options) http.Handler {
 	}
 	mux.HandleFunc("/api/profiles/", s.profile)
 	return mux
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	s.security.login(w, r)
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.security != nil && s.security.mode == contracts.SecurityStandalone && r.TLS == nil {
+		writeError(w, http.StatusForbidden, "Standalone mode requires HTTPS")
+		return
+	}
+	if s.security != nil && s.security.mode == contracts.SecurityInsecureDevelopment {
+		peer, err := requestPeerIP(r)
+		if err != nil || !peer.IsLoopback() {
+			writeError(w, http.StatusForbidden, "Insecure-development mode is loopback-only")
+			return
+		}
+	}
+	if s.security != nil && s.security.mode == contracts.SecurityTrustedProxy && isHealthProbe(r.URL.Path) {
+		peer, err := requestPeerIP(r)
+		if err != nil || (!peer.IsLoopback() && s.security.checkRequestPeer(r) != nil) {
+			writeError(w, http.StatusForbidden, "Health probes require the local host or trusted HTTPS proxy")
+			return
+		}
+	}
+	if isProtectedPath(r.URL.Path) {
+		w.Header().Set("Cache-Control", "no-store")
+		select {
+		case s.activeAPI <- struct{}{}:
+			defer func() { <-s.activeAPI }()
+		default:
+			w.Header().Set("Retry-After", "1")
+			writeError(w, http.StatusServiceUnavailable, "API busy")
+			return
+		}
+		if s.security == nil {
+			writeError(w, http.StatusServiceUnavailable, "API security unavailable")
+			return
+		}
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+		}
+		if r.ContentLength > maxRequestBodyBytes {
+			writeError(w, http.StatusRequestEntityTooLarge, "Request body too large")
+			return
+		}
+		if err := s.security.checkRequestPeer(r); err != nil {
+			writeError(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+		if r.URL.Path == "/auth/login" {
+			s.mux.ServeHTTP(w, r)
+			return
+		}
+		claims, err := s.security.authenticateRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		if isMutationMethod(r.Method) {
+			if err := s.security.validateOrigin(r); err != nil {
+				writeError(w, http.StatusForbidden, "Origin rejected")
+				return
+			}
+			csrfValues := r.Header.Values(csrfHeaderName)
+			if len(csrfValues) != 1 || !constantStringEqual(csrfValues[0], claims.CSRF) || claims.CSRF == "" {
+				writeError(w, http.StatusForbidden, "CSRF validation failed")
+				return
+			}
+			if requiresJSONContentType(r.URL.Path, r.Method) && !hasJSONContentType(r) {
+				writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+				return
+			}
+		}
+	}
+	s.mux.ServeHTTP(w, r)
 }
 
 func (s *Server) dispatchRoute(w http.ResponseWriter, r *http.Request, path string) {
@@ -230,6 +357,7 @@ func (s *Server) controllerStatus(w http.ResponseWriter, r *http.Request) {
 	status.Output.LastAcknowledged = nil
 	status.Output.LastAcknowledgedAt = nil
 	status.Output.Unknown = true
+	status.Security = s.security.status()
 	writeJSON(w, http.StatusOK, status)
 }
 
@@ -332,6 +460,11 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request, spec routeSpec) {
 	}
 	body, err := decodeBody(r, spec.body)
 	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "Request body too large")
+			return
+		}
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -468,8 +601,11 @@ func decodeBody(r *http.Request, policy bodyPolicy) (map[string]json.RawMessage,
 		return nil, fmt.Errorf("Bad JSON")
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, (1<<20)+1))
-	if err != nil || len(data) > 1<<20 {
-		return nil, fmt.Errorf("Bad JSON")
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 1<<20 {
+		return nil, &http.MaxBytesError{Limit: 1 << 20}
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var body map[string]json.RawMessage
