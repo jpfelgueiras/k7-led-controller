@@ -37,7 +37,13 @@ const (
 	loginBurst               = 5
 	loginRefillPerMinute     = 10
 	maxLoginSources          = 4096
-	authSchemaVersion        = 1
+	// One API instance can run at most two expensive password derivations at
+	// once. Its global token bucket allows ten attempts immediately, then
+	// refills at thirty attempts per minute, regardless of client source.
+	maxConcurrentPasswordChecks = 2
+	globalLoginBurst            = 10
+	globalLoginRefillPerMinute  = 30
+	authSchemaVersion           = 1
 )
 
 // SecurityOptions supplies already-validated runtime settings. BootstrapPassword
@@ -60,14 +66,16 @@ type sessionClaims struct {
 }
 
 type securityManager struct {
-	mode         contracts.SecurityMode
-	tlsActive    bool
-	passwordHash string
-	sessionKey   []byte
-	authStore    contracts.AuthStateStore
-	proxies      []netip.Prefix
-	limiter      *loginLimiter
-	now          func() time.Time
+	mode           contracts.SecurityMode
+	tlsActive      bool
+	passwordHash   string
+	sessionKey     []byte
+	authStore      contracts.AuthStateStore
+	proxies        []netip.Prefix
+	limiter        *loginLimiter
+	workBudget     *loginWorkBudget
+	verifyPassword func(encoded string, password []byte) bool
+	now            func() time.Time
 
 	keyMu sync.RWMutex
 }
@@ -142,12 +150,14 @@ func newSecurityManager(options SecurityOptions) (*securityManager, error) {
 	if state.SchemaVersion != authSchemaVersion || len(state.SessionKey) != 32 || !validPasswordHash(state.PasswordHash) {
 		return nil, errors.New("API authentication state is invalid")
 	}
+	now := time.Now
 	return &securityManager{
 		mode: options.Mode, tlsActive: options.TLSActive,
 		passwordHash: state.PasswordHash,
 		sessionKey:   append([]byte(nil), state.SessionKey...),
 		authStore:    options.AuthStateStore,
-		proxies:      proxies, limiter: newLoginLimiter(), now: time.Now,
+		proxies:      proxies, limiter: newLoginLimiter(), workBudget: newLoginWorkBudget(now()),
+		verifyPassword: checkPassword, now: now,
 	}, nil
 }
 
@@ -297,7 +307,17 @@ func (s *securityManager) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Authentication failed")
 		return
 	}
-	if !checkPassword(s.passwordHash, []byte(credentials.Password)) {
+	if s.workBudget == nil || s.verifyPassword == nil {
+		writeError(w, http.StatusServiceUnavailable, "Authentication unavailable")
+		return
+	}
+	if ok, retryAfter := s.workBudget.TryStart(s.now()); !ok {
+		w.Header().Set("Retry-After", retryAfterHeader(retryAfter))
+		writeError(w, http.StatusTooManyRequests, "Too many authentication attempts")
+		return
+	}
+	defer s.workBudget.Finish()
+	if !s.verifyPassword(s.passwordHash, []byte(credentials.Password)) {
 		writeError(w, http.StatusUnauthorized, "Authentication failed")
 		return
 	}
@@ -618,6 +638,70 @@ type loginBucket struct {
 	tokens   float64
 	updated  time.Time
 	lastSeen time.Time
+}
+
+// loginWorkBudget bounds expensive password derivations independently of the
+// source-address buckets. Its fixed state has no waiter queue: a full KDF
+// budget rejects the request immediately, before password verification.
+type loginWorkBudget struct {
+	mu      sync.Mutex
+	active  int
+	tokens  float64
+	updated time.Time
+}
+
+func newLoginWorkBudget(now time.Time) *loginWorkBudget {
+	return &loginWorkBudget{tokens: globalLoginBurst, updated: now}
+}
+
+// TryStart atomically checks the global rate and concurrency budgets. It does
+// not reserve a token when concurrency is already full, so rejected waiters
+// cannot drain the work-rate budget while another verifier is running.
+func (b *loginWorkBudget) TryStart(now time.Time) (bool, time.Duration) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.refill(now)
+	if b.active >= maxConcurrentPasswordChecks {
+		return false, time.Second
+	}
+	if b.tokens < 1 {
+		wait := time.Duration(float64(time.Minute) * (1 - b.tokens) / globalLoginRefillPerMinute)
+		retryAfter := ((wait + time.Second - 1) / time.Second) * time.Second
+		if retryAfter < time.Second {
+			retryAfter = time.Second
+		}
+		return false, retryAfter
+	}
+	b.tokens--
+	b.active++
+	return true, 0
+}
+
+func (b *loginWorkBudget) Finish() {
+	b.mu.Lock()
+	if b.active > 0 {
+		b.active--
+	}
+	b.mu.Unlock()
+}
+
+func (b *loginWorkBudget) refill(now time.Time) {
+	if elapsed := now.Sub(b.updated); elapsed > 0 {
+		b.tokens += float64(elapsed) * globalLoginRefillPerMinute / float64(time.Minute)
+		if b.tokens > globalLoginBurst {
+			b.tokens = globalLoginBurst
+		}
+		b.updated = now
+	}
+}
+
+func retryAfterHeader(delay time.Duration) string {
+	seconds := int((delay + time.Second - 1) / time.Second)
+	if seconds < 1 {
+		seconds = 1
+	}
+	return strconv.Itoa(seconds)
 }
 
 func newLoginLimiter() *loginLimiter {
