@@ -1,0 +1,57 @@
+[
+  {
+    "id": "mini-midnight-start",
+    "source": "arduino/src/Effects.cpp: getScheduleAtTime/interpolateChannels",
+    "model": "k7mini",
+    "instant_local": "00:00",
+    "schedule_channels": [12, 24, 36, 0, 0, 0],
+    "expected_channels": [12, 24, 36, 0, 0, 0]
+  },
+  {
+    "id": "mini-last-minute",
+    "source": "arduino/src/Effects.cpp: getScheduleAtTime/interpolateChannels",
+    "model": "k7mini",
+    "instant_local": "23:59",
+    "schedule_channels": [12, 24, 36, 0, 0, 0],
+    "expected_channels": [12, 24, 36, 0, 0, 0]
+  },
+  {
+    "id": "pro-midnight-start",
+    "source": "arduino/src/Effects.cpp: getScheduleAtTime/interpolateChannels",
+    "model": "k7pro",
+    "instant_local": "00:00",
+    "schedule_channels": [12, 24, 36, 48, 60, 72],
+    "expected_channels": [12, 24, 36, 48, 60, 72]
+  },
+  {
+    "id": "pro-last-minute",
+    "source": "arduino/src/Effects.cpp: getScheduleAtTime/interpolateChannels",
+    "model": "k7pro",
+    "instant_local": "23:59",
+    "schedule_channels": [12, 24, 36, 48, 60, 72],
+    "expected_channels": [12, 24, 36, 48, 60, 72]
+  },
+  {
+    "id": "mini-schedule-shift-and-acclimation",
+    "source": "arduino/src/Effects.cpp: rebuildEffectiveSchedule; samples hour minus shift then scales/rounds by acclimation percent",
+    "model": "k7mini",
+    "instant_local": "12:00",
+    "schedule_shift_minutes": 60,
+    "sampled_base_hour": 11,
+    "schedule_channels": [40, 20, 10, 0, 0, 0],
+    "acclimation_percent": 50,
+    "expected_effective_channels": [20, 10, 5, 0, 0, 0]
+  },
+  {
+    "id": "pro-siesta-master-lunar-order",
+    "source": "arduino/src/Effects.cpp: applySiestaDimming -> applyMasterBrightness -> applyLunarOverlay; arduino/src/Moon.cpp: illumination",
+    "model": "k7pro",
+    "instant_local": "21:00",
+    "schedule_channels": [40, 20, 10, 0, 0, 0],
+    "siesta_depth_percent": 50,
+    "master_brightness_percent": 50,
+    "moon_illumination": 1.0,
+    "lunar_max_intensity": 20,
+    "expected_channels": [10, 20, 3, 0, 14, 0]
+  }
+]
