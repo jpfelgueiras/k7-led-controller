@@ -116,13 +116,13 @@ func (f *fakeServices) Presets(context.Context) (any, error) {
 }
 
 func newTestHandler(f *fakeServices) http.Handler {
-	return New(Options{Services: f, Version: "test", Assets: fstest.MapFS{
+	return newAuthenticatedTestHandler(Options{Services: f, Version: "test", Assets: fstest.MapFS{
 		"index.html": {Data: []byte("desktop")}, "mobile.html": {Data: []byte("mobile")}, "vendor/bootstrap.min.css": {Data: []byte("css")}, "vendor/chart.umd.min.js": {Data: []byte("chart")}, "vendor/chartjs-plugin-dragdata.min.js": {Data: []byte("dragdata")}, "favicon.png": {Data: []byte("png")}, "icon32.png": {Data: []byte("icon")},
 	}})
 }
 
 func newTestHandlerWithHealth(f *fakeServices, health contracts.HealthProvider) http.Handler {
-	return New(Options{Services: f, Health: health, Version: "test", Assets: fstest.MapFS{
+	return newAuthenticatedTestHandler(Options{Services: f, Health: health, Version: "test", Assets: fstest.MapFS{
 		"index.html": {Data: []byte("desktop")}, "mobile.html": {Data: []byte("mobile")}, "vendor/bootstrap.min.css": {Data: []byte("css")}, "vendor/chart.umd.min.js": {Data: []byte("chart")}, "vendor/chartjs-plugin-dragdata.min.js": {Data: []byte("dragdata")}, "favicon.png": {Data: []byte("png")}, "icon32.png": {Data: []byte("icon")},
 	}})
 }
@@ -290,12 +290,16 @@ func TestPayloadValidationMatchesSafetyLimits(t *testing.T) {
 }
 
 func TestMalformedAndOversizedJSONAreRejected(t *testing.T) {
-	for _, body := range []string{`{"value":10} trailing`, strings.Repeat(" ", (1<<20)+1)} {
+	cases := []struct {
+		body string
+		want int
+	}{{`{"value":10} trailing`, http.StatusBadRequest}, {strings.Repeat(" ", (1<<20)+1), http.StatusRequestEntityTooLarge}}
+	for _, tc := range cases {
 		w := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodPost, "/api/master", strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPost, "/api/master", strings.NewReader(tc.body))
 		newTestHandler(&fakeServices{}).ServeHTTP(w, r)
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("body length %d => %d", len(body), w.Code)
+		if w.Code != tc.want {
+			t.Errorf("body length %d => %d, want %d", len(tc.body), w.Code, tc.want)
 		}
 	}
 }
@@ -322,6 +326,10 @@ func TestHealthEndpointsReturnExactSnapshotContracts(t *testing.T) {
 		Lamp:       contracts.TransportStatus{Connection: contracts.ConnectionDisconnected, Acknowledgements: false, LastAttemptAt: &attemptAt, LastError: "connection refused"},
 		Automation: contracts.AutomationStatus{Running: true, CurrentMode: "auto"},
 		Output:     domain.OutputSnapshot{Unknown: true, Desired: domain.Channels{10, 20, 30, 0, 0, 0}, LastAttempted: &attempt, LastAttemptAt: &attemptAt},
+	}
+	status.Security = &contracts.SecurityStatus{
+		Mode: contracts.SecurityInsecureDevelopment, AuthenticationEnabled: true,
+		TLSActive: false, Warning: "INSECURE DEVELOPMENT MODE: loopback-only HTTP; application authentication remains enabled.",
 	}
 	health := &fakeHealth{
 		liveness:  contracts.LivenessResponse{Status: "live", Version: "1.2.3", UptimeSeconds: 42},
@@ -631,7 +639,7 @@ func TestCapabilitiesPreserveFirmwareKeysAndUnsupportedFlags(t *testing.T) {
 
 func TestVersionEndpointReturnsSharedUIFields(t *testing.T) {
 	for _, options := range []struct{ version, firmware string }{{"v2.4.0", "v2.4.0"}, {"", "dev"}} {
-		h := New(Options{Services: &fakeServices{}, Version: options.version})
+		h := newAuthenticatedTestHandler(Options{Services: &fakeServices{}, Version: options.version})
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/version", nil))
 		var got map[string]string
