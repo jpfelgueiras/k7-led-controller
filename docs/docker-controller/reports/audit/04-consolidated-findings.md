@@ -42,18 +42,18 @@ The 345-test result and successful static/race checks are real but do not cover 
 
 ## Unique finding summary
 
-There are **33 consolidated entries: 10 High, 16 Medium and 7 Low**. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
+There are **34 consolidated entries: 10 High, 17 Medium and 7 Low**. C-34 was added after the Stage 10 independent API-security review; the original three-audit Stage 8 register remains traceable. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
 
 | Consolidated severity | Count | Interpretation |
 |---|---:|---|
 | High | 10 | Gate A, C, D or E blockers; includes confirmed defects, release blockers and hardware uncertainty. |
-| Medium | 16 | Correctness, security hardening, parity, validation or operational gaps; gate-specific impact is listed per finding. |
+| Medium | 17 | Correctness, security hardening, parity, validation or operational gaps; gate-specific impact is listed per finding. |
 | Low | 7 | Traceability, documentation, build hygiene, license/hardening items, plus the single rejected false positive. |
 
 ### Classification and confirmed-defect summary
 
 - **Confirmed implementation/output defects:** C-06, C-07, C-08, C-09, C-12, C-13, C-14, C-17, C-18 and C-19.
-- **Confirmed security vulnerability:** C-01. **Resource/security reliability concerns:** C-02 and C-03.
+- **Confirmed security vulnerability:** C-01. **Resource/security reliability concerns:** C-02, C-03 and C-34.
 - **Feature-parity gaps:** C-14 through C-20 and C-32 where applicable; C-15 is a safety-relevant status presentation gap.
 - **Missing coverage:** C-11, C-13, C-20 and C-24. The exact no-consumer assertion in TEST-01 is rejected at C-33.
 - **Documentation/release deficiencies:** C-05 and C-25 through C-31, with C-05 a public-release blocker and no particular CVE asserted.
@@ -394,14 +394,24 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Correction / tests / acceptance:** No code correction. Retain the permanent consumer test and cite this finding as rejected; continue expanding the corpus under C-20.
 - **Dependencies / complexity / environment / gates:** None; no physical hardware. Does not block a gate. Physical hardware: no.
 
+### C-34 — Login password-derivation work lacks a global budget
+
+- **Original ID / severity:** Stage 10 independent API-security review SR-01 / Medium (supplemental finding after the three Stage 8 audits).
+- **Classification / validity:** Security vulnerability with availability/reliability impact; confirmed by direct source review. This does not establish a remote exploit outside the configured LAN/trusted-proxy boundary.
+- **Components / evidence:** `internal/api/security.go::login` applies the 10-per-minute, burst-5 limiter by client address, then performs 600,000-round PBKDF2-HMAC-SHA256 in `checkPassword`. `internal/api/server.go::ServeHTTP` caps protected handlers at 32, but all 32 can be occupied by admitted logins from distinct addresses doing expensive derivations concurrently. No process-wide derivation semaphore or global work budget exists.
+- **Root cause / impact:** Per-source throttling and a request-count cap were treated as sufficient CPU-work bounds. A distributed LAN client can multiply allowed KDF work across sources, contend with automation and make authenticated control/API service unresponsive.
+- **Aquarium impact:** Availability loss could delay operator control or health/status visibility. No unsafe output or actual attack was observed.
+- **Correction / tests / acceptance:** Add a global login-work rate budget and a non-queueing bound on concurrent password derivations, preserving the per-source limiter and uniform authentication failures. Over-budget requests must be rejected promptly; they must not wait in an unbounded KDF queue. Add deterministic tests using many distinct client identities that prove the global concurrency ceiling, prompt overload rejection, limiter recovery, and successful login after recovery.
+- **Dependencies / complexity / environment / gates:** Supplemental Task 01B, after Task 01 API security integration; medium complexity; deterministic API unit/race and stress tests. Adds a C-02 resource-bound gate item: blocks B, C and D until closed; Gate A remains independently subject to C-02’s existing security criteria. Physical hardware: no.
+
 ## Gate impact at this baseline
 
 | Gate | Decision | Current blockers |
 |---|---|---|
 | A — Safe isolated bench | **NO-GO** | C-01, C-06 through C-09, C-14, C-15, C-22 and C-23. Before any lamp write, resolve unauthorized control, clock/full-output behavior, Mini mutation, unknown-output suppression, stale Lunar actions and UI ambiguity; validate networking on native Linux. This does not authorize contact. |
-| B — Supervised stocked aquarium | **NO-GO** | A plus C-02, C-10, C-11, C-17, C-18, C-24. Supervision does not replace safe command-state behavior or security controls. |
+| B — Supervised stocked aquarium | **NO-GO** | A plus C-02/C-34, C-10, C-11, C-17, C-18, C-24. Supervision does not replace safe command-state behavior or security controls. |
 | C — Unattended production | **NO-GO** | B plus C-03, C-04 policy, C-12, C-13, C-19, C-26, C-27 and endurance validation. |
-| D — Public release | **NO-GO** | C plus C-05, C-25, C-28, C-30, C-31 and access-control decision. |
+| D — Public release | **NO-GO** | C plus C-05, C-25, C-28, C-30, C-31, C-34 and access-control decision. |
 | E — Full ESP32 parity | **NO-GO** | C-06 through C-21 as applicable, C-22 evidence, C-24 and C-32; a complete matrix and independent evidence review are required. |
 
 These gate decisions are assessment only. Physical testing remains separately unauthorized until the user approves a plan after remediation and independent review.

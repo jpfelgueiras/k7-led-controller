@@ -109,6 +109,7 @@ No previous five-agent branch layout is assumed. The ownership table avoids conc
 | Task | Primary findings | Exclusive production/documentation ownership | Dependencies |
 |---|---|---|---|
 | 01 Access control and request bounds | C-01, C-02 | internal/api/** and API-owned tests/security design docs. HTTP body-read deadlines remain in cmd/k7-controller/main.go under Task 07; API active-handler limits bound HTTP-generated command waiters. | Approved D-1 and AuthStateStore contract; coordinate C-02 budgets with Tasks 03/07. |
+| 01B Global authentication work budget | C-34 (supplemental Stage 10 independent review finding) | internal/api/security.go, security_test.go, task report only; no route, app, config or shared-contract edits. | Task 01 integrated; preserve D-1 modes and per-source limiter. Can proceed in parallel with Task 03 because file ownership is disjoint. |
 | 02 Time/model/automation invariants | C-06, C-07, C-14, C-16, C-19 | internal/domain/**; internal/automation/** and their package-local tests. | Approved D-2/D-3; does not edit app runtime. |
 | 03 Application command ownership and recovery | C-08, C-09, C-10, C-11, C-13, C-18 | internal/app/app.go; app.go-owned tests only. | Tasks 02/05; approved D-4/D-5. |
 | 04 UI services and parity behavior | C-03, C-15, C-17, C-19, C-32 | internal/app/services.go, service_helpers.go and their helper tests; canonical shared-ui/**. | Tasks 02–03 and Task 05 quotas; approved D-4/D-7; no concurrent edits to app.go. |
@@ -120,10 +121,10 @@ No previous five-agent branch layout is assumed. The ownership table avoids conc
 
 ### Parallel and sequential execution
 
-- **Wave 1 parallel work after the common baseline:** Task 01 API security/bounds; Task 02 domain/automation; Task 05 persistence/config; Task 09 protocol vectors. Task 06 prepares fixture/browser cases only. Task 08 prepares docs with unverified facts labeled. Task 07 may prepare digest/SBOM/context/license items only; runtime config waits for Tasks 01/05.
+- **Wave 1 parallel work after the common baseline:** Task 01 API security/bounds; Task 02 domain/automation; Task 05 persistence/config; Task 09 protocol vectors. Task 06 prepares fixture/browser cases only. Task 08 prepares docs with unverified facts labeled. Task 07 may prepare digest/SBOM/context/license items only; runtime config waits for Tasks 01/05. Supplemental Task 01B can start after Task 01 is integrated and run alongside Task 03 because it owns only the API login-work budget.
 - **Must be sequential:** Task 02 before Task 03 for clock/model/Lunar contracts; Task 03 and Task 05 storage semantics before Task 04 error mapping; Task 03 before Task 04 for status and command ownership; Task 01 before Task 07 server/config changes; Tasks 01–05 before Task 06 consumer/browser acceptance; Task 07 runtime packaging after executable/config changes; Task 08 native Linux evidence after packaging/runtime stabilizes.
 - **Single-owner constraint:** Tasks 03 and 04 share the internal/app package but own disjoint files. They must not concurrently edit common app tests. Task 06 adds new external tests only and must not modify package tests owned by other tasks.
-- **Integration order:** coordinator baseline; integrate parallel Tasks 01, 02, 05 and 09 one at a time (01 → 02 → 05 → 09); Task 03; Task 04; Task 06; Task 07; Task 08 native Linux; full gates; independent audit. Parallel commits may be reviewed together, but integrations follow this order.
+- **Integration order:** coordinator baseline; integrate parallel Tasks 01, 02, 05 and 09 one at a time (01 → 02 → 05 → 09); then Task 03 and supplemental Task 01B in either order after their independent reviews; Task 04; Task 06; Task 07; Task 08 native Linux; full gates; independent audit. Parallel commits may be reviewed together, but integrations follow this order.
 
 ## Focused task documents
 
