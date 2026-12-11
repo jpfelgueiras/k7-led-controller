@@ -37,6 +37,14 @@ type Options struct {
 	Schedule      [][8]byte
 	AutoMode      bool
 	Name          string
+	// RawReadResponse overrides the generated state body for malformed-frame
+	// consumer tests. It is still wrapped in the documented model echo only.
+	RawReadResponse []byte
+	// RequestEvents receives a copy of each decoded request when a buffer slot
+	// is immediately available. Tests use it to synchronize blocked I/O checks.
+	RequestEvents chan<- []byte
+	// Gate holds a silent response open until released or the server closes.
+	Gate <-chan struct{}
 }
 
 type Server struct {
@@ -124,12 +132,26 @@ func (s *Server) serve(conn net.Conn, mode Mode) {
 	if err != nil || len(request) < 5 {
 		return
 	}
+	if s.opts.RequestEvents != nil {
+		copyOfRequest := append([]byte(nil), request...)
+		select {
+		case s.opts.RequestEvents <- copyOfRequest:
+		default:
+		}
+	}
 	// Only the read-all reply structure is evidenced in source. Other command
 	// responses are intentionally omitted because ACK meanings are unknown.
 	if request[2] != 0x10 || request[3] != 0x08 {
 		return
 	}
 	if mode == Silent {
+		if s.opts.Gate != nil {
+			select {
+			case <-s.opts.Gate:
+			case <-s.closed:
+			}
+			return
+		}
 		select {
 		case <-time.After(5 * time.Second):
 		case <-s.closed:
@@ -145,6 +167,9 @@ func (s *Server) serve(conn net.Conn, mode Mode) {
 	}
 	echo := append([]byte(nil), readEcho...)
 	body := s.readResponse()
+	if s.opts.RawReadResponse != nil {
+		body = append([]byte(nil), s.opts.RawReadResponse...)
+	}
 	switch mode {
 	case BadMagic:
 		body[0] = 0

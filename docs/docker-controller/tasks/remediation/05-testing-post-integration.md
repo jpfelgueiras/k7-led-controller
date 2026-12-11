@@ -73,7 +73,7 @@ Source-derived fixtures are behavioral evidence from inspected ESP32 source, not
 
 ## Web API integration
 
-Place black-box route tests under `docker-controller/tests/api/` and run the actual production API handler/router. Use `httptest` only as an HTTP client/server transport. An in-memory `contracts.HealthProvider` is an allowed injected collaborator for handler tests; it is not a substitute for the API handler or for the application provider in Stage B.
+Place black-box route tests under `docker-controller/tests/consumers/` (or a focused `tests/api/` package) and run the actual production API handler/router. Use `httptest` only as an HTTP client/server transport. An in-memory `contracts.HealthProvider` is an allowed injected collaborator for handler tests; it is not a substitute for the API handler or for the application provider in Stage B.
 
 | Scenario | Production components | Stage | Required assertions / acceptance criteria |
 | --- | --- | --- | --- |
@@ -113,9 +113,10 @@ Run all commands from repository root unless a command explicitly changes to `do
 ```sh
 (cd docker-controller && go test ./tests/... ./internal/transport ./internal/automation ./internal/api)
 (cd docker-controller && go test -race ./tests/... ./internal/transport ./internal/automation ./internal/api)
-(cd docker-controller && go test -race -count=5 ./internal/transport -run 'TestReadStateCancellationReleasesCommandOwner|TestReadStateHandlesFragmentedTCPResponse|TestConcurrentCommandsAreSerializedAndReportNoAckConfidence')
-(cd docker-controller && go test ./tests/parity ./internal/automation)
-(cd docker-controller && go test ./internal/api)
+(cd docker-controller && go test -race -count=5 ./internal/transport -run 'TestReadStateCancellationReleasesCommandOwner|TestReadStateDeadlineCancellationIsNotOverwritten|TestReadStateHandlesFragmentedTCPResponse|TestConcurrentCommandsAreSerializedAndReportNoAckConfidence|TestCanceledQueuedCommandDoesNotReachLamp')
+(cd docker-controller && go test ./tests/consumers ./internal/transport)
+(cd docker-controller && go test ./tests/consumers ./internal/automation)
+(cd docker-controller && go test ./tests/consumers ./internal/api)
 make check
 make test-race
 git diff --check
