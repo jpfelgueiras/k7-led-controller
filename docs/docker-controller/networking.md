@@ -54,7 +54,7 @@ The entry point is `docker-controller/cmd/k7-controller/main.go`, executable `k7
 
 Allow inbound TCP only to the configured controller HTTP port from the trusted home LAN. Restrict outbound TCP to the lamp host/port where host firewall policy supports it. Do not forward the controller port from the Internet. Host networking means Docker's normal port publishing/firewall isolation should not be assumed; document nftables/ufw/firewalld considerations for the chosen host platform. Keep the lamp SSID isolated and do not enable IP forwarding between Ethernet and Wi-Fi.
 
-The HTTP API has no authentication in the current platforms (`pc-bridge/internal/bridge/server.go` also enables permissive CORS), so LAN binding and firewall restriction are security boundaries. Reuse of that behavior must be explicitly assessed before production; authentication would be a separate API/UI decision due compatibility implications.
+The existing PC Bridge is unauthenticated, but Docker must not reuse that security boundary. Approved D-1 requires standalone HTTPS with built-in application authentication, authenticated trusted-proxy mode with forwarding trusted only from configured peer CIDRs, and explicit loopback-only insecure development. Only minimal health probes are unauthenticated; all `/api/*` routes require authentication. Host firewalling remains required with host networking, and direct backend exposure in proxy mode must be prevented and documented.
 
 ## Recovery behavior
 

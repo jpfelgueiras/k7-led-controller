@@ -42,8 +42,8 @@ This order is safety relevant: lunar overlay is not scaled by master brightness 
 Other behavior in `Effects.cpp` and `Moon.cpp` includes:
 
 - Smooth Ramp uses explicit consent, an active persisted flag and timed ticks; the shared UI may request `/api/ramp/tick`, while firmware schedulers also run independently. It sends transient output updates.
-- Feed and maintenance are mutually exclusive timed modes. Defaults in firmware are Feed 15 minutes/80% and Maintenance 30 minutes/70%, with device-specific channel profiles. Timings use monotonic `millis()` values while active.
-- Lunar cycle uses a fixed synodic period and reference new moon (`Moon::phase()`, `illumination()`) and may shift its configured time window by phase when `track_moonrise` is enabled. Its window is clamped to night; behavior depends on valid wall-clock time.
+- Feed and Maintenance are mutually exclusive timed modes. Defaults in firmware are Feed 15 minutes/80% and Maintenance 30 minutes/70%, with device-specific channel profiles. Docker uses monotonic expiry during runtime and persisted wall expiry for restart; same-mode activation is idempotent. Invalid-time restart suspends the mode until time validation, then expires or resumes for remaining duration.
+- Lunar cycle uses a fixed synodic period and reference new moon (`Moon::phase()`, `illumination()`) and may shift its configured time window by phase when `track_moonrise` is enabled. Its window is clamped to night; behavior depends on valid wall-clock time. Under D-2, invalid wall time withholds new time-dependent output, preserves configuration and reports a clock fault; recovery recomputes current output without replaying missed ticks. This is an intentional safety deviation from the ESP32 invalid-time fallback.
 - Acclimation linearly increases from configured start percent across duration, using elapsed epoch days. Seasonal Shift is a cosine over local day-of-year.
 - Manual output, schedule, master brightness, shift and preset identity persist in state. Lunar, siesta, acclimation and seasonal configs persist separately. Files are written directly through LittleFS, not atomically.
 

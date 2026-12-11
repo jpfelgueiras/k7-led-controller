@@ -11,16 +11,17 @@ Resolve C-03, C-15, C-17, C-19 and C-32 in service adapters and canonical UI. Ta
 Do not edit app.go, domain/automation, persistence/config, API server, Docker files, existing app tests or other platforms. Shared UI changes must remain additive.
 
 ## Dependencies and decisions
-Requires approved D-4 and D-7. Consumes Task 02 calculations and Task 03 status/error semantics. Profile quotas coordinate with Task 05 snapshot limits.
+D-4 and D-7 are approved. Follow the D-7 UI-local preference contract and D-4 repeated-mode behavior. Consume Task 02 calculations and Task 03 status/error semantics. Profile quotas coordinate with Task 05 snapshot limits.
 
 ## Requirements and regression tests
-- Bound profile name, count, individual size and total serialized snapshot before mutation.
+- Enforce shared limits: profile name <=128 UTF-8 bytes, <=100 profiles, <=64 KiB per profile, and <=16 MiB serialized snapshot before mutation.
 - Return Mini validation errors before success; do not save invalid data.
 - Same-mode Feed/Maintenance start is idempotent and does not reset expiry.
-- Expose warning and output-status capability separately from logs.
+- Expose warning and output-status capabilities independently of logs; do not mark unsupported functionality available.
 - Render disconnected, unknown, attempted and acknowledged (only if verified) distinctly on desktop/mobile. Unknown must never look green/confirmed.
+- Preserve the existing Preview request shape; default omitted duration to 10 seconds, enforce the 30-second ceiling, expose the returned lease generation/expiry, and provide explicit cancellation. UI must not display a completed/confirmed Preview as lamp actual output.
 - Return real Seasonal shift. Specify channel cap/visibility behavior without applying UI preferences twice.
-- Test limits/no-mutation failures, repeated starts, capabilities, status styling/data, Seasonal values, Mini/Pro preferences, profile and backup round trips.
+- Test limits/no-mutation failures, repeated starts, capabilities independent of logs, truthful unknown/unacknowledged status, warning/Seasonal values, Mini/Pro desktop/mobile local preferences applied once, Preview lease start/expiry/cancel and API compatibility, profile and backup round trips.
 
 ## Acceptance criteria
 - Profile changes remain within approved storage quota.

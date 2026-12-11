@@ -10,12 +10,12 @@ Close evidence gaps C-20 and C-24 and add consumer regressions for every confirm
 Do not edit production source, existing tests or package-local tests owned by other tasks.
 
 ## Dependencies and decisions
-Fixture preparation may proceed in parallel, with source references. Production consumer tests depend on Tasks 01–05. Browser tests depend on Tasks 01 and 04. This task does not decide security, clock or output policy.
+Fixture preparation may proceed in parallel, with source references. Production consumer tests depend on Tasks 01–05. Browser tests depend on Tasks 01 and 04. Use approved D-1–D-7 contracts as test oracles. This task does not change security, clock or output policy.
 
 ## Requirements and regression tests
 - Permanently execute source-derived fixtures against production evaluator; expand beyond three cases across both models, boundary instants and modifier combinations.
 - Exercise production transport against simulator no-apply, silence, malformed, partial, recovery, cancellation and queue-pressure cases.
-- Exercise production HTTP handlers and canonical desktop/mobile UI offline, unknown, failed and authenticated/unauthorized.
+- Exercise production HTTP handlers and canonical desktop/mobile UI offline, unknown, failed, authenticated/unauthorized, each approved security mode, Preview lifetime/cancellation and clock/model faults.
 - Fault-inject persistence/time changes in assembled app; verify stale commands are not replayed.
 - Keep fixture provenance tied to exact upstream source. Do not assert undocumented ACK behavior.
 - Owner tasks must retain permanent package-level regression tests; this suite supplements rather than replaces them.

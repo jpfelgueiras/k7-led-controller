@@ -10,10 +10,10 @@ Resolve automation/domain portions of C-06, C-07, C-14, C-16 and C-19. C-07 API 
 Do not edit internal/app, API, shared UI, config, persistence, packaging or upstream code.
 
 ## Dependencies and decisions
-Requires explicit approval of D-2 and D-3 in reports/audit/05-remediation-plan.md. Share warning and seasonal calculation contracts with Task 04 first.
+D-2 and D-3 are approved; follow docs/docker-controller/decisions/audit-remediation/D-2-invalid-time.md and D-3-model-mismatch.md. Agree warning/Seasonal DTOs with Task 04 before implementation.
 
 ## Requirements and regression tests
-- A nonsensical clock must not yield normal full-intensity acclimation output. Implement the approved fail-closed evaluator result without inventing lamp output.
+- Require `AutomationInput.Clock.Validity == ClockValid` before any time-dependent output; unknown/untrusted is invalid. A nonsensical clock must never yield normal full-intensity acclimation output. Implement the approved fail-closed evaluator result without inventing lamp output.
 - Enforce K7 Mini unused-channel zero invariants in domain validation and evaluator inputs; retain all six Pro channels.
 - Schedule Manual-mode automatic Lunar eligibility checks at minute boundaries before activation, preserving stopped overrides and approved precedence.
 - Implement deterministic ESP32-derived schedule warning calculations, or an explicit unavailable result if source cannot define a rule.
@@ -29,6 +29,6 @@ Requires explicit approval of D-2 and D-3 in reports/audit/05-remediation-plan.m
 - Focused tests, vet and race tests pass with provenance for fixtures.
 
 ## Deliverables and blockers
-Deliver package code, permanent package tests and updated parity evidence. Coordinate typed clock/model/status results with Tasks 03/04. Stop if preserving an approved behavior requires an unapproved deviation.
+Deliver package code, permanent package tests and updated parity evidence. Coordinate typed clock/model/status results with Tasks 03/04. Stop if source-derived ESP32 behavior conflicts with an approved Docker safety deviation; record evidence rather than inventing semantics.
 
 Complexity: Medium. Validation: deterministic Go tests; no physical hardware.

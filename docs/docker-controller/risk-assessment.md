@@ -1,8 +1,8 @@
 # Docker Controller Risk Assessment
 
-## Stage 8 status
+## Stage 8 audit and Stage 9 approved decision status
 
-At commit ee0e30a95f8031e2a7983aedbea152f9322695e7, three independent audits unanimously recommend **NO-GO for physical hardware testing**. Treat this as a formal gate failure. Current decisions are NO-GO for isolated bench, supervised stocked aquarium, unattended deployment, public release and full ESP32 parity. No hardware communication is authorized.
+At audit target ee0e30a95f8031e2a7983aedbea152f9322695e7, three independent audits unanimously recommended **NO-GO for physical hardware testing**. This remains a formal gate failure. Gates A–E remain NO-GO. The project owner approved D-1–D-7; remediation implementation has not started and no hardware communication is authorized. See `reports/audit/04-consolidated-findings.md`, `05-remediation-plan.md`, `06-acceptance-gates.md` and the seven ADRs under `decisions/audit-remediation/`.
 
 Stage 4–7 Go tests, race tests, simulator tests, image builds and Docker Desktop runtime checks are evidence for covered software behavior only. They do not prove lamp output, ACK meaning or native Linux routing.
 
@@ -12,7 +12,7 @@ The authoritative register is reports/audit/04-consolidated-findings.md; priorit
 
 | Finding | Current risk | Required control |
 |---|---|---|
-| C-01 | LAN control API has no authorization or CSRF defense. | Approve secure trust boundary; do not expose LAN mutations until protected. |
+| C-01 | LAN control API has no authorization or CSRF defense. | Implement approved D-1: authenticated HTTPS standalone, authenticated trusted-proxy mode, and explicit loopback-only insecure development. Do not expose mutations until protected. |
 | C-06, C-07 | Invalid time can yield full acclimation output; Mini-invalid channels can be saved before evaluator failure. | Fail closed on untrusted time; validate model invariants before persistence. |
 | C-08 through C-10 | Attempted output is treated as a match while actual output remains unknown; stale Lunar/preview writes can race newer state. | One state-aware command owner, bounded reassertion and generation-checked transitions. |
 | C-14, C-17 | Manual automatic Lunar can be late; repeated Feed/Maintenance starts extend expiry. | Correct minute deadlines and source-derived idempotent mode behavior. |

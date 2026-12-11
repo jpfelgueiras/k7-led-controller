@@ -1,5 +1,7 @@
 # Docker Controller Implementation Plan
 
+> Stage 9 audit remediation decisions D-1 through D-7 are approved. Individual remediation has not started on this baseline. The project is not approved for physical testing, unattended deployment, public release, or full parity claims until all applicable gates pass.
+
 > Execution update: The approved plan has been implemented through workstreams 01–05 and sequential Task 06. The final tree uses a consolidated `internal/app` package for application assembly and reconciliation; the originally proposed standalone `internal/reconcile` package was not necessary. Evidence and remaining gates are recorded in `integration/final-integration-report.md`.
 
 ## Approval boundary
@@ -88,7 +90,7 @@ MQTT, Home Assistant discovery, metrics, multi-lamp support and image publishing
 
 - Use Go for a separate always-on Linux controller command; retain the PC Bridge as-is at the product/API level.
 - Reuse behavior through deterministic parity fixtures first; reconsider narrow C++ core extraction only after feasibility is established.
-- Use host-managed networking and Linux host networking as the initial deployment, bind the web server to the required `HTTP_HOST` LAN address, and use optional `K7_BIND_IP` for lamp source selection.
+- Use host-managed networking and Linux host networking as the initial deployment, bind to required `HTTP_HOST`, and use optional `K7_BIND_IP` for lamp source selection. Apply D-1 standalone HTTPS/authentication, trusted-proxy authentication with configured trusted peers, or explicit loopback-only development mode; no unauthenticated fallback.
 - Use `docker-controller/cmd/k7-controller/main.go`, build the `k7-controller` executable to `docker-controller/build/k7-controller`, and install it at `/usr/local/bin/k7-controller` in the image.
 - Keep liveness independent of lamp connectivity; health endpoints and shutdown semantics are defined in `interface-contracts.md`.
 

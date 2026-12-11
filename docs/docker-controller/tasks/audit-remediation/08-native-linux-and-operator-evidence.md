@@ -11,7 +11,7 @@ Close evidence/documentation C-22, C-23, C-26, C-27 and C-28.
 Do not edit production source, tests, Docker files or contact a lamp.
 
 ## Dependencies and decisions
-Native Linux evidence depends on Tasks 01–07 being integrated. C-22 remains hardware-dependent and cannot be closed here. Prepare, but do not execute, a controlled bench protocol.
+D-1 and D-6 are approved. Native Linux evidence must also verify the host clock-validation signal in online and offline operation and document when the app fails closed. Native Linux evidence depends on Tasks 01–07 being integrated. C-22 remains hardware-dependent and cannot be closed here. Prepare, but do not execute, a controlled bench protocol; Gate A remains NO-GO pending independent GO and separate authorization.
 
 ## Requirements and acceptance tests
 - On native Debian/Ubuntu, verify Ethernet default route, dedicated lamp Wi-Fi source binding, HTTP bind, firewall scope, subnet conflict handling and recovery using the simulator only.

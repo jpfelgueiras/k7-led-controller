@@ -12,7 +12,7 @@ Resolve C-05, C-25, C-29, C-30 and C-31.
 Do not edit application packages, shared UI, operator docs or existing package tests.
 
 ## Dependencies and decisions
-Requires D-1 for TLS/auth config and D-6 for data-directory behavior. Complete runtime packaging after application/config changes stabilize. Validate read-only root and capability dropping rather than assuming compatibility.
+D-1 and D-6 are approved; use their ADRs as configuration and filesystem requirements. Complete runtime packaging after Tasks 01/05 and app changes stabilize. Validate read-only root and capability dropping rather than assuming compatibility.
 
 ## Requirements and regression tests
 - Pin maintained builder/runtime image digests and scan exact multi-arch images; record SBOM and expiring exceptions.
@@ -20,7 +20,9 @@ Requires D-1 for TLS/auth config and D-6 for data-directory behavior. Complete r
 - Filter tests/fixtures from BuildKit context while retaining application and canonical UI/preset inputs.
 - Include LICENSE and applicable notices in runtime image.
 - Enable read-only root, bounded tmpfs and drop unnecessary capabilities if application tests pass.
-- Configure finite HTTP body/read deadlines and header limits agreed with Task 01; test slow-body cancellation and overload behavior.
+- Configure a 5-second header timeout, 15-second request/body-read timeout, 60-second idle timeout and 1 MiB maximum header bytes; test slow-body cancellation and overload behavior.
+- Package standalone HTTPS as the default, explicit authenticated trusted-proxy mode, and visibly insecure loopback-only development mode; never fall back between modes.
+- Initialize DATA_DIR ownership/mode for UID/GID 10001 without silently changing existing paths.
 - Preserve non-root UID/GID, host networking, required HTTP bind, /data, shutdown and health contract.
 - Test context manifest, AMD64/ARM64 builds, exact-image scan, image metadata/license, hardened runtime, health, persistence and SIGTERM.
 

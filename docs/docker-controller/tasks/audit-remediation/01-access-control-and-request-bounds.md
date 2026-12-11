@@ -10,11 +10,12 @@ Resolve C-01 and the API-side portion of C-02: protect state-changing LAN routes
 Do not edit app, automation, persistence, packaging, shared UI or upstream platform code. HTTP server wiring in cmd/k7-controller/main.go is reserved for Task 07 after API middleware requirements are fixed.
 
 ## Dependencies and decisions
-Requires explicit approval of D-1 in reports/audit/05-remediation-plan.md before production changes. Do not treat LAN binding or a firewall as authentication.
+D-1 is approved; follow docs/docker-controller/decisions/audit-remediation/D-1-api-security.md exactly. Consume contracts.AuthStateStore for hashed credentials/session signing state; do not persist password text. LAN binding and firewall rules are not authentication.
 
 ## Requirements and regression tests
 - Implement approved authenticated access and CSRF/Origin protections for every mutation route.
-- Bound active API handlers, body size and HTTP-generated queued calls; return documented overload errors. Task 07 owns HTTP server body-read deadlines and the assembled slow-body test.
+- Enforce at most 32 concurrent API handlers, a 1 MiB request-body cap, and a 15-second body-read deadline (server wiring in Task 07); bound HTTP-generated queued calls and return documented overload errors.
+- Rate-limit authentication attempts to 10/minute per source with a burst of 5; do not use permanent account lockout.
 - Reject unsupported content types for mutation JSON bodies. Never log credentials.
 - Test each mutation unauthenticated/authorized, same/hostile Origin, text/plain, malformed/oversized/slow bodies, concurrent calls, cancellation, health responsiveness and bounded waiters.
 
@@ -25,6 +26,6 @@ Requires explicit approval of D-1 in reports/audit/05-remediation-plan.md before
 - Focused API tests, vet and race tests pass.
 
 ## Deliverables and blockers
-Deliver code, permanent regression tests, configuration/security docs and exact test output. If D-1 is not approved or a larger security architecture is required, stop and report options. Do not ship an unauthenticated workaround.
+Deliver code, permanent regression tests, configuration/security docs and exact test output. Do not weaken the approved modes or add an external identity provider. Stop only if the approved contract cannot be implemented without a materially different architecture.
 
 Complexity: High. Validation: Go/API stress tests and browser-origin checks; no lamp or image is required.

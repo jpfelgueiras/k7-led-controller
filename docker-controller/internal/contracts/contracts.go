@@ -44,6 +44,7 @@ type AutomationInput struct {
 	Runtime domain.RuntimeState     `json:"runtime"`
 	At      time.Time               `json:"at"`
 	Zone    string                  `json:"timezone"`
+	Clock   ClockStatus             `json:"clock"`
 }
 
 type AutomationResult struct {
@@ -60,6 +61,89 @@ type AutomationStatus struct {
 	NextEvaluationAt *time.Time `json:"next_evaluation_at,omitempty"`
 	LastEvaluatedAt  *time.Time `json:"last_evaluated_at,omitempty"`
 	LastError        string     `json:"last_error,omitempty"`
+}
+
+type ClockValidity string
+
+const (
+	ClockUnknown ClockValidity = "unknown"
+	ClockValid   ClockValidity = "valid"
+	ClockInvalid ClockValidity = "invalid"
+)
+
+// ClockStatus reports whether time-dependent automation may calculate output.
+// Only ClockValid permits time-dependent output; unknown and invalid states
+// withhold new output. Neither state implies replacement or lamp-off output.
+type ClockStatus struct {
+	Validity      ClockValidity `json:"validity"`
+	Fault         string        `json:"fault,omitempty"`
+	LastValidated *time.Time    `json:"last_validated_at,omitempty"`
+}
+
+type ModelStatus struct {
+	Configured             domain.DeviceModel `json:"configured"`
+	Detected               domain.DeviceModel `json:"detected,omitempty"`
+	Mismatch               bool               `json:"mismatch"`
+	ReconciliationRequired bool               `json:"reconciliation_required"`
+}
+
+type SecurityMode string
+
+const (
+	SecurityStandalone          SecurityMode = "standalone"
+	SecurityTrustedProxy        SecurityMode = "trusted-proxy"
+	SecurityInsecureDevelopment SecurityMode = "insecure-development"
+)
+
+type SecurityStatus struct {
+	Mode                  SecurityMode `json:"mode"`
+	AuthenticationEnabled bool         `json:"authentication_enabled"`
+	TLSActive             bool         `json:"tls_active"`
+	Warning               string       `json:"warning,omitempty"`
+}
+
+// SecuritySnapshot contains only protected verifier/key material, never a
+// plaintext password. PasswordHash uses a self-describing salted hash format.
+type SecuritySnapshot struct {
+	SchemaVersion uint32    `json:"schema_version"`
+	PasswordHash  string    `json:"password_hash"`
+	SessionKey    []byte    `json:"session_key"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type TimedModeState string
+
+const (
+	TimedModeInactive  TimedModeState = "inactive"
+	TimedModeActive    TimedModeState = "active"
+	TimedModeSuspended TimedModeState = "suspended"
+)
+
+type TimedModeStatus struct {
+	State     TimedModeState       `json:"state"`
+	Kind      domain.TimedModeKind `json:"kind,omitempty"`
+	StartedAt *time.Time           `json:"started_at,omitempty"`
+	ExpiresAt *time.Time           `json:"expires_at,omitempty"`
+	Fault     string               `json:"fault,omitempty"`
+}
+
+// PreviewRequest and PreviewLease define the application-level preview
+// boundary. The lease is transient and must never overwrite persisted schedule.
+const (
+	DefaultPreviewDuration = 10 * time.Second
+	MaxPreviewDuration     = 30 * time.Second
+)
+
+type PreviewRequest struct {
+	Channels domain.Channels `json:"channels"`
+	// DurationMS is optional. Zero selects DefaultPreviewDuration; values above
+	// MaxPreviewDuration are rejected.
+	DurationMS uint32 `json:"duration_ms,omitempty"`
+}
+
+type PreviewLease struct {
+	Generation uint64    `json:"generation"`
+	ExpiresAt  time.Time `json:"expires_at"`
 }
 
 // Lamp is implemented by the serialized TCP transport. Write methods report
@@ -83,10 +167,25 @@ type Store interface {
 	Save(context.Context, domain.Snapshot) error
 }
 
+// AuthStateStore persists credential verifier and session-signing state using
+// the same atomicity, permissions, migration and integrity guarantees as the
+// controller snapshot. Implementations must never accept or persist passwords.
+type AuthStateStore interface {
+	LoadAuthState(context.Context) (SecuritySnapshot, error)
+	SaveAuthState(context.Context, SecuritySnapshot) error
+}
+
 // Clock is injected into runtime components and tests. Pure calculations take
 // an explicit instant rather than reading a clock themselves.
 type Clock interface {
 	Now() time.Time
+}
+
+// ClockStatusProvider supplements wall time with an explicit trust decision.
+// A timestamp alone cannot establish that time-dependent output is safe.
+type ClockStatusProvider interface {
+	Clock
+	Status() ClockStatus
 }
 
 type ControllerStatus struct {
@@ -95,6 +194,10 @@ type ControllerStatus struct {
 	Lamp       TransportStatus       `json:"lamp"`
 	Automation AutomationStatus      `json:"automation"`
 	Output     domain.OutputSnapshot `json:"output"`
+	Clock      *ClockStatus          `json:"clock,omitempty"`
+	Model      *ModelStatus          `json:"model,omitempty"`
+	Security   *SecurityStatus       `json:"security,omitempty"`
+	TimedMode  *TimedModeStatus      `json:"timed_mode,omitempty"`
 }
 
 // LivenessResponse describes whether the process can respond to health probes.
@@ -135,7 +238,8 @@ type Application interface {
 	UpdateConfig(context.Context, domain.ControllerConfig) error
 	GetSnapshot(context.Context) (domain.Snapshot, error)
 	ReadLamp(context.Context) (domain.LampSnapshot, error)
-	Preview(context.Context, domain.Channels) error
+	Preview(context.Context, PreviewRequest) (PreviewLease, error)
+	CancelPreview(context.Context, PreviewLease) error
 	SetManual(context.Context, domain.Channels) error
 	PushSchedule(context.Context) error
 	GetStatus(context.Context) (ControllerStatus, error)

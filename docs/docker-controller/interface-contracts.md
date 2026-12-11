@@ -2,17 +2,17 @@
 
 ## Purpose and approval status
 
-Phases 0, 0.5, 0.6 and the Stage 1/2 contract decisions are approved and integrated on `feature/docker-controller`. The Go definitions in `docker-controller/internal/domain/model.go`, `docker-controller/internal/contracts/contracts.go`, and `docker-controller/internal/config/config.go` remain the compile-time source of truth. The integrated baseline includes the 5s full state-read timeout, `HealthProvider`, `ErrIncompleteSchedule`, and `RuntimeState.LunarActive`. Workstream implementation and Task 06 application assembly have been integrated; cross-component acceptance evidence is recorded under `integration/`.
+Phases 0–9 architecture decisions are approved. Stage 9 decision records are under `decisions/audit-remediation/`; implementation remains pending. Go definitions in `docker-controller/internal/domain/model.go`, `internal/contracts/contracts.go`, and `internal/config/config.go` are the compile-time source for existing types. Stage 9 establishes additive shared DTOs for clock, model, security and timed-mode status, and a typed finite-preview lease. No workstream remediation is implemented by this contract baseline.
 
 ## Package dependency direction
 
 `domain` has no platform dependencies. `automation` depends on `domain`. `transport` depends on domain value types only where needed. `api` depends on application-facing interfaces and DTOs, not concrete transport or persistence. `app` composes persistence, automation, transport, reconciler and API. Avoid cycles; define interfaces where the consumer lives.
 
 ```text
-cmd -> app -> {api, automation, domain, persistence, reconcile, transport}
+cmd -> app -> {api, automation, domain, persistence, transport}
 api -> application-facing interfaces + domain DTOs
 automation -> domain
-reconcile -> automation output + transport output interface
+app -> serialized command owner + state reconciliation
 transport -> protocol + net
 persistence -> domain/config snapshots
 ```
@@ -63,9 +63,9 @@ The schedule on the wire is 24 hourly rows; UI may represent each row as hour/mi
 
 ### Configuration and automation input
 
-`ControllerConfig` contains device model, base schedule, schedule shift, master brightness, channel visibility/limits, active preset/profile identifiers, modifier settings (siesta, lunar, acclimation, seasonal), persisted Feed/Maintenance session settings, and timezone name. `RuntimeState` carries optional manual output, smooth-ramp consent/active state, active timed modes with absolute expiry, `LunarActive`, and the independent `LunarStopped` automatic-schedule suppression override. Legacy snapshots without `lunar_active` decode as false. The engine is pure: no filesystem, sockets, timers, environment reads or goroutines. The shared UI applies per-channel caps and hidden-channel choices when it constructs a schedule push; `Engine.Evaluate` must consume that submitted schedule as-is and must not apply those UI settings a second time. Visibility/cap controls remain UI preferences, not an additional firmware output modifier.
+`ControllerConfig` contains device model, base schedule, shift, master, active preset/profile identifiers, modifiers, Feed/Maintenance settings and timezone. `ChannelLimits` and `ChannelVisibility` remain legacy snapshot/profile compatibility fields only; active channel preferences are UI-local and are neither persisted as controller preferences nor applied by the engine/service. UI applies caps/visibility exactly once when constructing a pushed schedule. `RuntimeState` carries optional manual output, ramp state, wall-clock timed-mode expiry, `LunarActive` and independent `LunarStopped`. The application keeps a separate monotonic runtime deadline outside persisted snapshots. Legacy snapshots without `lunar_active` decode as false. The engine is pure: no filesystem, sockets, timers, environment reads or goroutines.
 
-`AutomationInput` is a validated immutable config/runtime snapshot, an explicit `time.Time` instant, and IANA location. `AutomationResult` contains effective schedule, desired channels, selected mode/source, warnings, and next evaluation instant. Do not encode unavailable lamp observations as zeros.
+`AutomationInput` is a validated immutable config/runtime snapshot, explicit `time.Time`, IANA location and `ClockStatus`; the evaluator may produce time-dependent output only when `Clock.Validity == ClockValid`. A timestamp alone cannot establish trust. The runtime clock adapter reports invalid when its host time-source validation is unavailable or uncertain; this must work without requiring Internet connectivity and its Linux source/limitations are documented. Under D-2, invalid time blocks a new time-dependent result and surfaces the fault; it never creates an off command or synthetic brightness. On validation, recompute current state without replaying missed ticks.
 
 ## Component contracts
 
@@ -87,23 +87,25 @@ Pure operation: `Evaluate(input AutomationInput) (AutomationResult, error)`. All
 
 The API workstream defines handler-facing interfaces in its package after tracing route methods, payload keys, response fields and capability checks in `arduino/src/ApiServer.cpp` and the canonical shared UI. The smaller `contracts.Application` is the current shared baseline for config/state, lamp, preview/manual/schedule and status use cases; it is not a substitute for endpoint-by-endpoint route review. Handlers must not depend on concrete transport or open files.
 
-The backend returns explicit desired, last-attempted, acknowledged-if-proven, unknown, connection and automation status. Lamp unavailability does not make `/api/state`, `/api/capabilities`, or static UI unavailable. Keep existing API compatibility while adding controller diagnostics. Validation errors are stable JSON `{ "error": "..." }` with appropriate 4xx status; unexpected failures return generic message and log detail.
+The backend returns explicit desired, attempted, acknowledged-if-proven, actual-known/unknown, connection, clock, model-mismatch, security and automation status. Lamp unavailability does not make state, capabilities, health or static UI unavailable. Only minimal `/health/live` and `/health/ready` probes may be unauthenticated; every `/api/*` route, including controller status, requires app authentication and authorization. Standalone uses built-in HTTPS, secure authenticated sessions and CSRF/Origin validation. Trusted-proxy still authenticates in the app and trusts forwarding only from configured peer CIDRs; never trust client identity headers. Insecure development requires explicit loopback-only configuration, is visibly reported and never a fallback. Mutation JSON validates content type and origin. Limit request bodies to 1 MiB, API concurrency to 32 active requests, body-read time to 15 seconds, header timeout to 5 seconds and idle time to 60 seconds. Limit profile names to 128 UTF-8 bytes, count to 100, each profile to 64 KiB and serialized snapshot to 16 MiB. Authentication is limited to 10 attempts per minute per source with burst 5 and no permanent lockout. Persist only password hashes/session secrets, never credentials; use constant-time secret checks, protected secret files and bounded login attempts. Validation errors are stable JSON with appropriate 4xx status; unexpected failures return generic text and safe logs.
 
 ### Persistence
 
-Integration-owned `Store` boundary loads a versioned state and atomically saves a complete snapshot. A failed save must be surfaced and must not report the state as durably committed. Migrations are explicit and tested; preserve upstream backup import/export fields. Store should be mockable in API/app tests. Never persist monotonic clock readings; timed modes persist absolute expiry and are recalculated after restart.
+Integration-owned `Store` boundary loads a versioned state and atomically saves a complete snapshot. A failed save must be surfaced, retain the previous in-memory/persisted state, and affect readiness/diagnostics according to the agreed failure contract. Migrations are explicit and tested; preserve upstream backup import/export fields. Validate DATA_DIR owner, permissions, path type, writability and required filesystem durability. Default expected owner is the effective process UID; reject group/other-writable paths. `DATA_DIR_ALLOW_FOREIGN_OWNER=true` may override expected-owner mismatch only, never symlink/path/mode/writability/atomicity/durability requirements; report its use. Never silently chmod/chown. New directories request 0750 and data files use 0600. Never persist monotonic readings; persist wall expiry for timed-mode restart recovery.
 
 ### Reconciler
 
-Single serialized worker consumes latest desired output and transport status. It sends at most one operation at a time. On startup, lamp reconnect, config mutation, clock step or mode transition, evaluate current desired output and reconcile; discard stale queued outputs. Suppress redundant transmissions only when last state is known. Unknown state after process restart/disconnect requires a safe read/reconcile decision; no success or ACK is inferred from a TCP write.
+One generation-aware application command owner serializes all lamp writes, previews and state transitions. On reconnect, configuration mutation, validated clock recovery or mode transition, compute the latest valid state and discard stale work; never replay missed ticks. Track desired, attempted, ACKed-if-proven and actual-known separately. A TCP write/drain never proves ACK or actual output. Retries/reassertion are bounded and event-driven; never routine persistent ALL_SET. Preview is a cancellable, non-persistent bounded lease (default 10 seconds, no request above 30 seconds). It is eligible only with a known schedule, valid/reconciled model, valid clock, connected transport, and no active Feed/Maintenance override; it rejects Mini unused-channel values. A newer schedule/manual/master/model/clock/Lunar/timed-mode generation invalidates it. It is never queued for reconnect; cancellation/expiry recomputes only the latest valid desired state. Shutdown cancels Preview without sending an assumed-safe command.
 
 ## HTTP contract reference
 
 Canonical source is `shared-ui/index.html` and `mobile.html`; firmware route definitions are in `arduino/src/ApiServer.cpp`. Phase 0 inventory includes `/api/version`, `/api/capabilities`, `/api/devices`, `/api/config`, `/api/state`, lamp read/preview/hand/push/master/time routes, presets/community presets/profiles, `/api/backup`, all ramp/feed/maintenance/siesta/lunar/acclimation/seasonal routes, warning status and output status. Task 03 must produce endpoint-by-endpoint contract tests from the actual route handlers before claiming compatibility. Route name alone is not sufficient; method, payload and response schemas must match.
 
+Preview preserves the existing `channels` request and accepts optional integer `duration_ms`; omitted duration defaults to 10000 ms, valid range is 1–30000 ms. Success returns the existing `ok` plus a `preview` object containing generation and RFC3339 expiry. `POST /api/preview/cancel` accepts that generation and returns whether the active lease was canceled. Existing clients that ignore added response fields remain compatible. A newer control/mode transition cancels the lease before applying; disconnect, clock fault, model mismatch and shutdown cancel without queueing or restoration over a dead connection. When connected again, only current persisted state is reconciled. Preview is rejected if its end cannot restore a known current state. This is the D-5 contract.
+
 ## Runtime configuration contract
 
-`docker-controller/internal/config.Config` and `config.Parse` are the source of truth for environment names, types, defaults and syntax/range validation. `HTTP_HOST` is intentionally required: set it to a specific LAN IP assigned to the host. This avoids silently binding the UI to every interface. Parsing rejects non-IP, unspecified and multicast addresses; the operating system bind confirms that the IP is locally available. The server binds exactly `net.JoinHostPort(HTTP_HOST, HTTP_PORT)`; a bind error is fatal and reported at startup. The container uses Linux host networking in the initial deployment, so no Docker port mapping is used. Do not configure routes or Wi-Fi credentials through the application.
+`docker-controller/internal/config.Config` and `config.Parse` are the source of truth for environment names, types, defaults and syntax/range validation. `HTTP_HOST` is required and must be a specific locally assigned address. In standalone mode it serves built-in HTTPS. In trusted-proxy mode, bind to a backend address reachable only from explicitly configured proxy CIDRs; firewall/documentation must prevent direct untrusted access. In insecure-development mode, require loopback only and emit an explicit warning. Never trust arbitrary forwarded or identity headers. Bind/config/security failures are fatal; no automatic insecure fallback is allowed. The container uses Linux host networking in the initial deployment, so no Docker port mapping is used. Do not configure routes or Wi-Fi credentials through the application.
 
 | Variable | Type and validation | Default |
 | --- | --- | --- |
@@ -117,10 +119,15 @@ Canonical source is `shared-ui/index.html` and `mobile.html`; firmware route def
 | `HTTP_PORT` | Base-10 integer, 1–65535 | `8080` |
 | `DATA_DIR` | Absolute filesystem path | `/data` |
 | `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` (case-insensitive) | `info` |
+| `SECURITY_MODE` | `standalone`, `trusted-proxy`, or explicit `insecure-development` | `standalone` |
+| `TLS_CERT_FILE` / `TLS_KEY_FILE` | Required readable certificate/key in standalone mode; key remains private | unset |
+| `ADMIN_PASSWORD_FILE` | Required only until an administrator credential is provisioned; password is hashed and never persisted in plaintext; auth stays enabled in all modes | unset |
+| `TRUSTED_PROXY_CIDRS` | Required nonempty peer CIDR list in trusted-proxy mode; only immediate-peer matches may trust forwarding metadata; ignored otherwise | unset |
+| `DATA_DIR_ALLOW_FOREIGN_OWNER` | Explicit boolean ownership-only override; never bypasses mode, path, write or durability checks | `false` |
 
 Transport maps `K7_CONNECT_TIMEOUT` to TCP dial and `K7_RESPONSE_TIMEOUT` to the complete state-read response (up to 5s). The current transport's bounded write deadline remains 2s and its best-effort control-response drain remains 150ms. These short control drains discard bytes and are not acknowledgement validation.
 
-Unknown variables are ignored. Invalid values fail startup with the variable name and safe validation detail. Startup creates `DATA_DIR` with mode `0750` when missing, never changes permissions on an existing directory, and fails clearly if the effective process user cannot write there. The container runs as UID/GID `10001`; its `/data` mount must be writable by that identity. Persistent files use atomic replacement within `DATA_DIR`.
+Unknown variables are ignored. Invalid or incomplete security settings fail startup with safe diagnostics. Standalone is the default and requires readable TLS certificate/key and initial administrator credential material. Trusted-proxy requires explicit proxy CIDRs and still requires app authentication; only forwarding metadata from a configured peer may be considered, and direct backend exposure must be firewalled and documented. Insecure development requires explicit loopback HTTP; it is visibly reported and cannot be selected as fallback. Credentials/passwords are not logged or stored in plaintext. Password hashes and session secrets are protected in the validated data directory. DATA_DIR policy follows ADR D-6: new directories request mode 0750; expected owner is the effective runtime UID; existing ownership/mode are checked; foreign-owner override does not bypass integrity conditions. Container UID/GID is 10001. Persistent files use mode 0600 and atomic replacement plus required directory durability checks.
 
 ## Process, health and lifecycle contract
 
@@ -128,8 +135,8 @@ Unknown variables are ignored. Invalid values fail startup with the variable nam
 - From repository root, build with `go -C docker-controller build -trimpath -buildvcs=false -o build/k7-controller ./cmd/k7-controller`. The host artifact is `docker-controller/build/k7-controller`; the image installs it as `/usr/local/bin/k7-controller`.
 - Normal invocation starts the foreground service. `k7-controller healthcheck` performs an HTTP GET to the configured `HTTP_HOST:HTTP_PORT` liveness endpoint, with a 2-second request timeout; it exits zero only for HTTP 200 and JSON `status: "live"`, otherwise nonzero. It does not open a lamp connection.
 - `GET /health/live` returns HTTP 200 while the process can serve and its runtime supervisor has no fatal condition, with `{"status":"live","version":"<version-or-dev>","uptime_seconds":<integer>}`. It may return HTTP 503 with `status: "not_live"` for a fatal local runtime condition or while shutting down. Lamp connectivity is never a liveness condition.
-- `GET /health/ready` returns HTTP 200 and `{"status":"ready","checks":{"configuration":"ready","persistence":"ready","automation":"ready"}}` after configuration/state load and automation startup. It returns HTTP 503 and `status: "not_ready"` when one or more local prerequisites have not completed or failed; each check value is `"starting"`, `"ready"`, or `"failed"`. During shutdown, readiness is immediately `not_ready`. Lamp status is excluded from readiness checks; a disconnected lamp does not make the application unready.
-- `GET /api/controller/status` returns HTTP 200 while the application is live, including when the lamp is offline. The response is the `contracts.ControllerStatus` shape and reports `lamp.connection` as `unknown` before the first attempt, `connected` after a successful transport operation, or `disconnected` after a failed/lost operation. A successful TCP connect/write is transport reachability only, not a lamp acknowledgement. It includes last operation/attempt, last error, automation status and desired/attempted/acknowledged-if-proven output. Current protocol evidence does not prove ACK semantics; `acknowledgements_verified` remains false and output remains unknown unless later evidence changes this contract.
+- `GET /health/ready` returns HTTP 200 and `{"status":"ready","checks":{"configuration":"ready","persistence":"ready","automation":"ready"}}` after configuration/state load and automation startup. It returns HTTP 503 and `status: "not_ready"` when one or more local prerequisites have not completed or failed; each check value is `"starting"`, `"ready"`, or `"failed"`. During shutdown, readiness is immediately `not_ready`. Lamp status is excluded from readiness checks; a disconnected lamp does not make the application unready. Clock/model faults are exposed in controller status and do not trigger process/container restart loops; readiness indicates local config, storage and automation-supervisor availability.
+- Authenticated `GET /api/controller/status` returns HTTP 200 while the application is live, including when the lamp is offline. The response is the `contracts.ControllerStatus` shape and reports `lamp.connection` as `unknown` before the first attempt, `connected` after a successful transport operation, or `disconnected` after a failed/lost operation. A successful TCP connect/write is transport reachability only, not a lamp acknowledgement. It includes last operation/attempt, last error, automation status and desired/attempted/acknowledged-if-proven output. Current protocol evidence does not prove ACK semantics; `acknowledgements_verified` remains false and output remains unknown unless later evidence changes this contract.
 - Startup fails for invalid configuration, inaccessible persistent storage, migration/state corruption that cannot be recovered, or failure to bind the configured HTTP address. It does not fail because the lamp cannot connect. The HTTP/API/UI starts while transport retries with bounded backoff.
 - On SIGTERM/SIGINT, mark readiness false first, stop accepting new application work, cancel and join automation/reconciliation/transport workers, then gracefully shut down HTTP within 15 seconds. Do not send an assumed-safe lamp command on shutdown. Compose `stop_grace_period` is at least 20 seconds.
 - Docker health checks call `k7-controller healthcheck` every 30 seconds, with a 3-second timeout, 20-second start period and 3 retries. They check liveness only; a lamp outage must not mark the container unhealthy. Readiness remains available for external/operator diagnostics and is not the Docker health test.
@@ -142,11 +149,35 @@ type HealthProvider interface {
     Readiness() ReadinessResponse
     ControllerStatus() ControllerStatus
 }
+
+type AuthStateStore interface {
+    LoadAuthState(context.Context) (SecuritySnapshot, error)
+    SaveAuthState(context.Context, SecuritySnapshot) error
+}
+
+type ClockStatusProvider interface {
+    Clock
+    Status() ClockStatus // unavailable or uncertain validation is invalid
+}
+
+type AutomationInput struct {
+    Config ControllerConfig
+    Runtime RuntimeState
+    At time.Time
+    Zone string
+    Clock ClockStatus
+}
 ```
 
-These methods are fast, in-memory snapshot reads. Health handlers do not call the lamp transport or perform persistence/network I/O. They must not wait on a lock held by a transport operation; health snapshots are maintained independently of command execution. `LivenessResponse.Status` is `live` or `not_live`; readiness status is `ready` or `not_ready`, and each readiness check is `starting`, `ready`, or `failed`. The API returns 200 for `live`/`ready` and 503 otherwise. `/api/controller/status` returns the controller snapshot while the HTTP application is live, regardless of lamp connectivity.
+These methods are fast, in-memory snapshot reads. Health handlers do not call lamp transport or persistence/network I/O and do not wait on locks held during transport. Only the minimal live/ready health endpoints are unauthenticated; `/api/controller/status` requires an authenticated session. Liveness/readiness status mappings remain 200 for live/ready and 503 otherwise; lamp connectivity does not affect either.
 
-`internal/config` implements parsing and validation of this environment contract and data-directory write access. `contracts.HealthProvider` supplies in-memory liveness, readiness and controller-status snapshots; handlers must not initiate lamp I/O. The executable, HTTP handlers, application assembly, lamp status wiring and shutdown orchestration remain task 03/06 implementation work and must not be inferred complete from these definitions.
+`internal/config` and `cmd/k7-controller` currently implement the original runtime contract; the Stage 9 security modes, owner policy and expanded status fields are contract additions awaiting task implementation. `contracts.HealthProvider` supplies fast in-memory liveness, readiness and controller-status snapshots; handlers must not initiate lamp I/O.
+
+### Stage 9 approved runtime status and behavior contract
+
+`contracts.ControllerStatus` may carry optional `ClockStatus`, `ModelStatus`, `SecurityStatus`, and `TimedModeStatus` snapshots. Clock invalidity blocks time-dependent output and is visible independently of lamp connectivity. A configured/detected model mismatch blocks model-dependent writes until explicit reconciliation. A timed mode can report inactive, active or suspended; invalid startup time preserves the persisted expiry and suspends the override until clock validation, then expires or resumes for remaining time. Security status explicitly reports the configured mode and any insecure-development warning.
+
+The `contracts.Application` preview call accepts `PreviewRequest` and returns a `PreviewLease`; `CancelPreview` identifies the lease. The app command owner is authoritative. Preview does not alter persisted schedule, is rejected when disconnected, is never queued for reconnect, is canceled on shutdown, and expiry/cancellation recomputes current desired state.
 
 ### Approved ESP32 Lunar state and precedence
 

@@ -66,7 +66,7 @@ These gates are separate decisions with explicit dependencies: Gate B requires G
 
 | Stage | Required work | Exit evidence |
 |---|---|---|
-| 0 — Decision baseline | Approve D-1 through D-7 and freeze API/security, clock, output and permission policy. | Signed decision record; no implementation begins against ambiguous behavior. |
+| 0 — Shared remediation baseline | Record approved D-1 through D-7 ADRs, additive DTO/storage contracts, task ownership, and regression criteria; commit before worktrees are created. | Signed decision records and baseline commit; no implementation begins against ambiguous behavior. |
 | 1 — Focused corrections | Run package tests for each task; retain permanent regression test per confirmed defect. | Exact targeted test output; all defect-specific criteria pass. |
 | 2 — Integrated software | gofmt check, vet, uncached full tests, full race tests, repeated transport race suite, production simulator, persistence fault injection, assembled app and browser UI tests. | Reproducible logs; no flaky/retry-only passes; all offline/unknown cases bounded. |
 | 3 — Security and packaging | Auth/CSRF negative tests, slow-body/concurrency stress, quota tests, exact image scan/SBOM, AMD64/ARM64 build and hardened runtime. | Reported image digests, test results and scan exceptions; no unauthenticated mutation. |

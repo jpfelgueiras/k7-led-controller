@@ -437,11 +437,21 @@ The runtime contract is defined in
     HTTP_PORT=8080                  # 1..65535
     DATA_DIR=/data                  # absolute writable path
     LOG_LEVEL=info                  # debug|info|warn|error
+    SECURITY_MODE=standalone       # standalone|trusted-proxy|insecure-development
+    TLS_CERT_FILE=                  # required for standalone HTTPS
+    TLS_KEY_FILE=                   # required for standalone HTTPS
+    ADMIN_PASSWORD_FILE=            # bootstrap credential source; never plaintext-persisted
+    TRUSTED_PROXY_CIDRS=            # required in trusted-proxy mode
+    DATA_DIR_ALLOW_FOREIGN_OWNER=false # ownership-only override
 
 `HTTP_HOST` is required and binds exactly the selected LAN IP; unspecified,
 multicast and IPv4 limited-broadcast addresses are rejected. There is no
-wildcard/default bind. The Go config package validates syntax and limits;
-the operating system bind confirms the configured address is available.
+wildcard/default bind. Standalone mode requires HTTPS and application authentication;
+trusted-proxy mode retains authentication and trusts forwarding only from configured
+proxy peers; insecure development requires explicit loopback-only configuration and
+is visibly reported. There is no unauthenticated fallback. D-6 requires validation
+of existing data-directory owner, mode and integrity; no silent chmod/chown. The Go
+config package validates syntax and limits; the OS bind confirms address availability.
 
 Provide an `.env.example` file.
 
@@ -463,6 +473,8 @@ Persist:
 - Relevant state required for safe restart recovery.
 
 Use a dedicated persistent data directory.
+
+Validate existing directory owner, permissions, path type, writability and required durability. Fail closed by default. Never silently change ownership or permissions. `DATA_DIR_ALLOW_FOREIGN_OWNER=true` may bypass expected-owner mismatch only; it cannot bypass mode, path, write, atomicity or durability requirements. New directories request mode 0750; persistent files use mode 0600. Document volume initialization for UID/GID 10001.
 
 Configuration writes must be atomic where practical.
 
@@ -913,7 +925,7 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 8 — independent audit consolidation and remediation planning.
+Current phase: Stage 9 — approved architecture decisions and remediation baseline preparation.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
@@ -933,7 +945,7 @@ valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
 transient ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The Stage 8 audit at `ee0e30a95f8031e2a7983aedbea152f9322695e7` is a formal gate failure: all three reviewers recommend NO-GO for physical testing. Gates A–E are NO-GO. The audit register, proposed remediation plan and criteria are in `docs/docker-controller/reports/audit/`; implementation has not started and awaits explicit approval. Native Linux host networking, lamp behavior and ACK semantics remain unverified.
+The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the nine-task strategy. This Stage 9 shared contract/decision baseline is committed on `feature/docker-controller`; individual remediation has not started. No hardware communication is authorized. Native Linux host networking, lamp behavior and ACK semantics remain unverified.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

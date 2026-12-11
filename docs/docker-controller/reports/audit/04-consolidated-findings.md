@@ -1,8 +1,12 @@
 # Stage 8 — Consolidated Independent Audit Findings
 
 **Reviewed baseline:** ee0e30a95f8031e2a7983aedbea152f9322695e7
-**Status:** Assessment only; no production source, tests, branches, images or lamp state were changed.
+**Status:** Audit evidence is scoped to the reviewed baseline; no production remediation is implemented by this Stage 9 decision baseline. The project owner approved D-1–D-7 and the nine-task strategy; implementation remains unstarted.
 **Current hardware decision:** **NO-GO for physical hardware testing**, consistent with all three reviewers.
+
+## Stage 9 decision status
+
+The project owner has approved the seven decisions recorded in `docs/docker-controller/decisions/audit-remediation/`. This approval resolves the architecture questions below but does not close any finding: each remains open until its acceptance tests pass and evidence is reviewed. D-2 explicitly permits withholding new time-dependent output as a documented Docker deviation; it does not permit switching the lamp off or inventing a substitute level. D-1 requires auth in standalone and trusted-proxy modes; only minimal health probes are unauthenticated. D-6 allows an owner-mismatch override only, without bypassing integrity checks. All Gates A–E remain NO-GO.
 
 ## Method and evidence
 
@@ -53,7 +57,7 @@ There are **33 consolidated entries: 10 High, 16 Medium and 7 Low**. One Low ent
 - **Feature-parity gaps:** C-14 through C-20 and C-32 where applicable; C-15 is a safety-relevant status presentation gap.
 - **Missing coverage:** C-11, C-13, C-20 and C-24. The exact no-consumer assertion in TEST-01 is rejected at C-33.
 - **Documentation/release deficiencies:** C-05 and C-25 through C-31, with C-05 a public-release blocker and no particular CVE asserted.
-- **Intentional documented limitation/qualified concern:** C-04 preserves existing directory modes by contract; validation policy still needs approval.
+- **Security concern with approved correction:** C-04 previously preserved existing directory modes without validating owner/mode. D-6 now requires fail-closed validation; the owner-only override cannot bypass integrity conditions.
 - **Hardware-dependent uncertainty:** C-22. **Environment-validation gap:** C-23. **False positive:** C-33.
 
 Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattended deployment; D public release; E full ESP32 parity. “Blocks” means the gate cannot pass while the finding remains.
@@ -67,8 +71,8 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** internal/api/server.go, cmd/k7-controller/main.go, shared-ui/*. API mutations have no authorization middleware; JSON decoding does not require application/json. Audit 02's probe demonstrates handler acceptance, not universal browser exploitability.
 - **Root cause / impact:** Network reachability is treated as authorization. Reachable clients can mutate lighting/configuration; an attacker page may induce requests in browsers that permit them.
 - **Aquarium impact:** Unauthorized brightness, schedule or timed-mode changes.
-- **Correction / regression tests / acceptance:** Approve and implement enforceable access control plus CSRF/origin handling. Test every mutation unauthenticated/authorized, hostile Origin, text/plain, same-origin UI and secret redaction. No mutation succeeds without the chosen authorization.
-- **Dependencies / complexity / environment / gates:** Requires explicit security architecture approval; medium/high complexity; API and browser tests. Blocks A–D. Physical hardware: no.
+- **Correction / regression tests / acceptance:** Implement approved D-1 standalone HTTPS/auth/session/CSRF/Origin, authenticated trusted-proxy mode with proxy-peer allowlist, and explicit loopback-only insecure development. Test every API route and mutation, hostile Origin, content type, session expiry/rotation, bootstrap, password redaction, proxy spoofing and insecure-mode warning. Only minimal live/ready probes may be unauthenticated.
+- **Dependencies / complexity / environment / gates:** D-1 is approved; Task 01 plus Task 05 AuthStateStore and Task 07 TLS wiring; high complexity; API/browser/security tests. Blocks A–D. Physical hardware: no.
 
 ### C-02 — Unbounded HTTP work, slow bodies and lamp-command waiters
 
@@ -77,7 +81,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** cmd/k7-controller/main.go has header/idle timeouts but no body-read deadline or active-handler bound. API caps each body at 1 MiB but not concurrent handlers. Transport serializes operations while concurrent callers may wait without a bounded waiter policy.
 - **Root cause / impact:** Per-request size limits do not bound aggregate duration, goroutines or queue waiters; slow clients/floods can delay reconciliation and local status.
 - **Aquarium impact:** Delayed commands or unavailable control UI; no lamp failure observed.
-- **Correction / tests / acceptance:** Bound body time, active requests and command waiters; return explicit overload errors. Test slow uploads, concurrent calls, cancellation, health responsiveness and finite waiters/memory.
+- **Correction / tests / acceptance:** Enforce 32 concurrent API handlers, 1 MiB request-body cap, 15-second body-read timeout, 5-second header timeout, 60-second idle timeout and bounded command waiters; return overload errors. Test slow uploads, floods, cancellation, health responsiveness and finite waiters/memory.
 - **Dependencies / complexity / environment / gates:** Coordinate API and app/transport queue policy; medium; local stress tests. Conditional for A only on an isolated single-client bench; blocks B–D. Physical hardware: no.
 
 ### C-03 — Unbounded profile count and persistent snapshot growth
@@ -87,18 +91,18 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** internal/app/services.go stores arbitrary profile JSON under caller-named keys. No count, per-profile or total snapshot quota exists; 1 MiB request cap does not bound accumulated storage.
 - **Root cause / impact:** Persistence has no aggregate resource budget; disk exhaustion can prevent schedule/config saves.
 - **Aquarium impact:** Prior lighting state may remain active after failed updates.
-- **Correction / tests / acceptance:** Bound name, count, profile bytes and serialized snapshot size before mutation. Test exact limits, rejection without mutation, largest supported startup file and disk-full.
+- **Correction / tests / acceptance:** Enforce 128-byte UTF-8 profile names, at most 100 profiles, 64 KiB per profile and 16 MiB serialized snapshot before mutation. Test exact boundaries, rejection without mutation, largest supported startup file and disk-full.
 - **Dependencies / complexity / environment / gates:** Coordinate persistence error policy C-13; medium; temporary filesystem tests. Blocks C–D. Physical hardware: no.
 
 ### C-04 — Existing DATA_DIR owner and write permissions are not validated
 
 - **Original ID / original severity:** SEC-04 / Medium.
-- **Classification / validity:** Intentional documented limitation and architectural/security concern; behavior confirmed, but preserving existing permissions is not itself a violation of the approved contract.
+- **Classification / validity:** Confirmed security/reliability concern. Stage 8’s policy intentionally avoided silent chmod, but did not check existing owner/mode; Stage 9 D-6 now requires fail-closed validation with an owner-only explicit override.
 - **Components / evidence:** config.Config.PrepareDataDir creates missing directories as 0750, preserves existing permissions and checks writability only. Snapshot files are 0600.
-- **Root cause / impact:** The approved contract forbids silently chmodding existing host data, but does not reject group/other-writable directories or unexpected owner. A host-local writer may replace controller state.
+- **Root cause / impact:** The approved contract forbids silent chmod/chown; absent owner/mode checks allow a host-local writer to replace controller state or a foreign owner to prevent safe writes.
 - **Aquarium impact:** Persistent schedule/runtime tampering can alter output on restart.
-- **Correction / tests / acceptance:** Preserve existing modes but inspect owner/permissions and fail or surface an explicit warning under an approved policy. Test owner, group/world write, symlink and read-only mounts; never silently chmod.
-- **Dependencies / complexity / environment / gates:** Requires ownership policy; low/medium; native Linux tests. Blocks D and C on multi-user hosts; not necessarily A with disposable isolated storage. Physical hardware: no.
+- **Correction / tests / acceptance:** Implement D-6: validate owner, mode, path type, symlink policy, writability and required durability; fail closed by default. A narrowly scoped explicit override may bypass expected-owner mismatch only. Test owner/mode matrix, symlink, read-only mount and override boundaries; never silently chmod/chown.
+- **Dependencies / complexity / environment / gates:** D-6 is approved; Task 05 and native Linux validation; medium; filesystem fault/permission tests. Blocks D and C; Gate A requires validated disposable storage. Physical hardware: no.
 
 ### C-05 — Stale mutable image bases and missing exact-image vulnerability evidence
 
@@ -117,8 +121,8 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** automation.Engine.Evaluate permits an old but nonzero instant; acclimationPercent returns 100% at Unix time <= 1700000000. The app can send that result for a known schedule. Lunar/Seasonal clock guards do not gate ordinary schedule output.
 - **Root cause / impact:** A fallback is treated as a valid schedule result without clock trust.
 - **Aquarium impact:** Full configured intensity may be sent before the intended acclimation start level.
-- **Correction / tests / acceptance:** Approve a fail-closed clock policy. While time is untrusted, do not send a new time-dependent result; keep output unknown, expose a clock error and reevaluate immediately when time is trusted. Test startup, restart, time-valid transition and forward/backward steps.
-- **Dependencies / complexity / environment / gates:** Explicit behavior decision because it departs from source fallback; automation + app; medium; fake clock. Blocks A–C and time-dependent claims in E. Physical hardware: no.
+- **Correction / tests / acceptance:** Implement D-2: preserve configuration, expose clock fault, withhold new time-dependent output without switching the lamp off or inventing output, then recompute current state when valid; never replay ticks. Test invalid/newly-valid time, acclimation boundaries and recovery.
+- **Dependencies / complexity / environment / gates:** D-2 is approved as a documented Docker safety deviation; Tasks 02/03 and fake-clock tests. Blocks A–C and time-dependent claims in E until implemented. Physical hardware: no.
 
 ### C-07 — K7 Mini unused channels can be persisted while API reports success
 
@@ -127,7 +131,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** API/domain accept six values 0–100; ControllerConfig.Validate lacks Mini zero-slot checks. Evaluate rejects nonzero unused channels later. Command push saves first; schedulePush records the error but does not return it, so the endpoint can report ok.
 - **Root cause / impact:** Model invariants are checked after durable mutation.
 - **Aquarium impact:** Old output can persist while the user is told the schedule was accepted; evaluation may retry/log every second.
-- **Correction / tests / acceptance:** Reject nonzero Mini unused schedule/manual slots at model, API, profile and backup boundaries before save. Return 4xx; leave snapshot unchanged; Pro retains six channels. Evaluation failures must be surfaced and bounded.
+- **Correction / tests / acceptance:** Reject model-invalid channels at every API/profile/backup/persistence ingress before state mutation or success; preserve all six Pro channels; never truncate/remap. Test every ingress and no-mutation error behavior.
 - **Dependencies / complexity / environment / gates:** Domain before app; low/medium; API/backup/app tests. Blocks A–C and model claims in E. Physical hardware: no.
 
 ### C-08 — Unknown output is suppressed using the last attempted write
@@ -137,7 +141,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** app.outputKnownMatches compares LastAttempted, empty output error and connected transport, not observed/acknowledged state. sendOutput keeps Output.Unknown true; transport discards response bytes. Incomplete reads mark transport connected and do not force reconciliation.
 - **Root cause / impact:** Attempted bytes are used as state evidence, contrary to contract that only known state can suppress sends.
 - **Aquarium impact:** Current output may be suppressed while lamp state is unknown/different.
-- **Correction / tests / acceptance:** Separate attempts from observed/ACK state; use a bounded current-state reassert policy while unknown, never stale replay or routine ALL_SET. Simulate write-success-without-application/incomplete reads; assert bounded HAND frequency and suppression only with valid evidence.
+- **Correction / tests / acceptance:** Under D-5, separate attempt from actual-known state. Reassert only via bounded event/recovery policy; writes stay serialized and never imply ACK. Test write-success-without-application/incomplete reads, bounded HAND frequency and suppression only with valid evidence.
 - **Dependencies / complexity / environment / gates:** App reconciler; medium/high; simulator needs no-apply mode. Blocks A–C and output claims in E. Physical hardware: no.
 
 ### C-09 — Lunar one-shot outputs can race newer persisted state
@@ -147,7 +151,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** App saves Lunar state, releases mutation lock, calculates from another snapshot, then queues. queue stamps current generation at enqueue, not evaluation generation.
 - **Root cause / impact:** Mutation, calculation and enqueue are not one version-checked transition.
 - **Aquarium impact:** Stale Lunar start/restore can briefly override newer mode.
-- **Correction / tests / acceptance:** Serialize transition through calculation/enqueue or carry immutable snapshot generation and discard stale results at dispatch. Barrier-test start/stop and other mode interleavings.
+- **Correction / tests / acceptance:** Under D-5, persist transition and generation before dispatch through the single command owner; discard a one-shot result if its evaluated snapshot generation is stale. Barrier-test start/stop and other mode interleavings.
 - **Dependencies / complexity / environment / gates:** App command owner; medium/high; deterministic app and race tests. Blocks A–C and Lunar parity in E. Physical hardware: no.
 
 ### C-10 — Preview bypasses state-aware command ownership
@@ -157,7 +161,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** Application.Command preview calls lamp.Preview in the HTTP path; it does not enter the app queue, update desired state, define expiry, or guarantee restore.
 - **Root cause / impact:** A transient command is outside the desired-state reconciler and can race current output or delay it.
 - **Aquarium impact:** Preview may override light without bounded restoration.
-- **Correction / tests / acceptance:** Route preview through app command owner with finite lifetime and latest-state restore; canceled/superseded preview must not apply later. Test preview vs schedule/mode/cancel/flood.
+- **Correction / tests / acceptance:** Implement D-5 bounded cancellable Preview (10-second default, 30-second maximum) through the command owner; reject unless schedule/model/clock/connection are valid and no Feed/Maintenance override is active; invalidate on newer state; never persist/queue it; recompute current state on expiry/cancellation. Test rejection, reconnect, disconnect, mode races and shutdown.
 - **Dependencies / complexity / environment / gates:** App actor; medium; fake clock and simulator. Blocks A for preview tests, B–C and preview parity in E. Physical hardware: no.
 
 ### C-11 — Wall-clock steps can change timed-mode duration and cached evaluation
@@ -167,7 +171,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** App persists wall-clock expiry and absolute nextEval without step detection. Pure DST tests do not exercise app timers across OS clock changes.
 - **Root cause / impact:** Reboot/clock-step semantics are unspecified; backward correction can extend a mode, forward correction can end early.
 - **Aquarium impact:** Feed/Maintenance profile lasts an unexpected interval.
-- **Correction / tests / acceptance:** Approve expiry semantics; detect discontinuity, invalidate cached deadlines and reevaluate current time. Test forward/backward steps, DST, restart and no stale replay.
+- **Correction / tests / acceptance:** Implement D-4 monotonic runtime expiry plus wall-deadline persistence; same-mode starts are idempotent. On invalid-time restart preserve and suspend mode until time validates, then expire or resume only remaining duration. Test forward/backward steps, NTP, DST, restart and invalid startup.
 - **Dependencies / complexity / environment / gates:** App timer policy; medium; injected clock and restart tests. Blocks C; blocks B when timed modes are exercised; E timed-mode parity. Physical hardware: no.
 
 ### C-12 — Snapshot rename durability ignores directory-sync failure
@@ -177,7 +181,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** FileStore.Save syncs the temp file and renames it but ignores parent directory open/sync errors and returns success.
 - **Root cause / impact:** Success is weaker than durable atomic-save contract on filesystems requiring directory fsync.
 - **Aquarium impact:** Power loss may restore an older schedule after API success.
-- **Correction / tests / acceptance:** Surface directory sync failure where supported; document filesystem guarantees. Fault-inject open/sync failures and prove no durable success is reported.
+- **Correction / tests / acceptance:** Surface directory open/sync errors where supported; preserve recoverable state and do not report durable success after rename if durability cannot be confirmed. Fault-inject open/sync/rename/disk-full.
 - **Dependencies / complexity / environment / gates:** Persistence package; low/medium; fault injection and native Linux check. Blocks C–D. Physical hardware: no.
 
 ### C-13 — API persistence failures do not consistently change readiness/diagnostics
@@ -187,7 +191,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** Application.saveSnapshot returns errors without marking readiness failed. Some service updates wrap save errors as invalid input; others return raw errors. No app-level failure test asserts consistent state/readiness.
 - **Root cause / impact:** Persistence failure policy is split across handlers and lifecycle.
 - **Aquarium impact:** A mutation may appear accepted while only the prior state will survive restart.
-- **Correction / tests / acceptance:** Centralize storage errors. Keep prior snapshot, return server-side error (not validation 4xx), update readiness/diagnostics per contract and recover only after successful storage. Fault-inject each API mutation path.
+- **Correction / tests / acceptance:** Centralize storage error mapping: retain prior state, return server-side failure (not validation 4xx), expose persistence fault/readiness per the agreed local-readiness contract, and clear fault only after durable recovery. Fault-inject every mutation path.
 - **Dependencies / complexity / environment / gates:** App + persistence; medium; fake failing store and HTTP tests. Blocks B–D. Physical hardware: no.
 
 ### C-14 — Automatic Lunar entry in Manual mode may wait nearly an hour
@@ -227,7 +231,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** Each app feed.start/maintenance.start replaces StartedAt/ExpiresAt. ESP32 startFeed/startMaintenance returns when the same mode is already active.
 - **Root cause / impact:** Repeated request is not idempotent.
 - **Aquarium impact:** Timed profile lasts longer than requested.
-- **Correction / tests / acceptance:** Same-kind repeated start is a no-op while active; keep settings separate. Test repeated start, different-kind policy, stop and expiry.
+- **Correction / tests / acceptance:** Implement D-4 same-mode idempotency; preserve StartedAt/ExpiresAt and do not queue another transition. Test both modes and opposite-mode exclusivity.
 - **Dependencies / complexity / environment / gates:** App timed mode; low; fake clock. Blocks B–C and timed-mode parity in E. Physical hardware: no.
 
 ### C-18 — Persisted model can disagree with detected lamp model
@@ -237,7 +241,7 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** internal/app/app.go adopts detected model only when ScheduleKnown is false. A later complete read with a different model does not alert or reconcile configuration.
 - **Root cause / impact:** Device identity is treated as initial setup, not a runtime invariant.
 - **Aquarium impact:** Model-specific channel/timed-mode profiles may target the wrong hardware layout.
-- **Correction / tests / acceptance:** On mismatch, preserve schedule and stop model-dependent writes; expose a persistent actionable fault until explicit user resolution. Test Mini↔Pro mismatch before and after restart; never silently relabel stored schedules.
+- **Correction / tests / acceptance:** Implement D-3 comparison on every complete read; mismatch blocks model-dependent writes and preserves configuration until explicit operator reconciliation. Test transition, restart and explicit reconciliation.
 - **Dependencies / complexity / environment / gates:** App status/API contract; medium; simulator. Blocks A–C and model parity in E. Physical hardware: no.
 
 ### C-19 — Seasonal status reports zero rather than effective shift
@@ -377,8 +381,8 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** Desktop/mobile have channel caps; desktop visibility is local and zeroes hidden channels during buildPushBase. Mobile lacks hide-channel controls; domain preference fields are not consistently persisted/applied by app.
 - **Root cause / impact:** UI preference behavior is not a shared backend contract.
 - **Aquarium impact:** A channel the user expects hidden may be included in pushed schedule on another client.
-- **Correction / tests / acceptance:** Specify whether channel caps/visibility are UI-local or persistent controller settings; preserve upstream behavior and make desktop/mobile consistent. Test Mini/Pro, profile export/restore and schedule push.
-- **Dependencies / complexity / environment / gates:** Requires product/contract decision; UI + app; medium; browser tests. Blocks E. Physical hardware: no.
+- **Correction / tests / acceptance:** Implement D-7: preferences remain UI-local and are applied exactly once before push; desktop/mobile behavior is consistent. Separate status/warnings from logs and render unknown output distinctly. Test Mini/Pro, profile export/restore and push.
+- **Dependencies / complexity / environment / gates:** D-7 is approved; Tasks 02/03/04 and browser tests; medium; desktop/mobile acceptance. Blocks E until behavior and source-derived status are verified. Physical hardware: no.
 
 ### C-33 — Audit 01 claim that no fixture-consumer test exists is false
 

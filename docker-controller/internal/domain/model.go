@@ -87,20 +87,23 @@ type TimedModeSettings struct {
 }
 
 type ControllerConfig struct {
-	Model                DeviceModel         `json:"device"`
-	BaseSchedule         Schedule            `json:"schedule"`
-	ScheduleShiftMinutes int                 `json:"schedule_shift_minutes"`
-	MasterBrightness     uint8               `json:"master_brightness"`
-	ChannelLimits        Channels            `json:"channel_limits"`
-	ChannelVisibility    [ChannelCount]bool  `json:"channel_visibility"`
-	ActivePreset         string              `json:"active_preset,omitempty"`
-	ActiveProfile        string              `json:"active_profile,omitempty"`
-	Timezone             string              `json:"timezone"`
-	Lunar                LunarSettings       `json:"lunar"`
-	Siesta               SiestaSettings      `json:"siesta"`
-	Acclimation          AcclimationSettings `json:"acclimation"`
-	Seasonal             SeasonalSettings    `json:"seasonal"`
-	TimedModes           TimedModeSettings   `json:"timed_modes"`
+	Model                DeviceModel `json:"device"`
+	BaseSchedule         Schedule    `json:"schedule"`
+	ScheduleShiftMinutes int         `json:"schedule_shift_minutes"`
+	MasterBrightness     uint8       `json:"master_brightness"`
+	// ChannelLimits and ChannelVisibility are legacy snapshot/profile fields.
+	// Active preferences remain UI-local and are applied once before schedule
+	// submission; the automation engine must not apply these fields again.
+	ChannelLimits     Channels            `json:"channel_limits"`
+	ChannelVisibility [ChannelCount]bool  `json:"channel_visibility"`
+	ActivePreset      string              `json:"active_preset,omitempty"`
+	ActiveProfile     string              `json:"active_profile,omitempty"`
+	Timezone          string              `json:"timezone"`
+	Lunar             LunarSettings       `json:"lunar"`
+	Siesta            SiestaSettings      `json:"siesta"`
+	Acclimation       AcclimationSettings `json:"acclimation"`
+	Seasonal          SeasonalSettings    `json:"seasonal"`
+	TimedModes        TimedModeSettings   `json:"timed_modes"`
 }
 
 type TimedModeKind string

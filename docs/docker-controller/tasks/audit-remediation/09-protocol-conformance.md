@@ -10,7 +10,7 @@ Resolve protocol drift risk C-21 without rewriting either production client.
 Do not edit production codecs, firmware, Android, existing tests or runtime contracts.
 
 ## Dependencies and decisions
-May run in parallel with Tasks 01, 02 and 05. Vectors must be source-backed and separate known framing from unverified physical semantics. Extracting a shared codec is a new architecture decision and must stop for approval.
+May run in parallel with Tasks 01, 02 and 05 from the new approved baseline. Vectors must be source-backed and separate known framing from unverified physical semantics. Do not extract a shared codec; that remains a separate future architecture decision.
 
 ## Requirements and tests
 - Define identical encode/decode vectors for framing, time fields, complete schedule, partial count and malformed inputs.
