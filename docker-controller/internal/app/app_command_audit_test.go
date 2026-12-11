@@ -159,3 +159,27 @@ func TestAuditExpiredTimedModeUsesMonotonicDeadlineAndInvalidStartupSuspends(t *
 		t.Fatal("wall clock step overrode expired monotonic deadline")
 	}
 }
+
+func TestAuditTimedModeSwitchResetsMonotonicDeadline(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	clock := &auditClock{now: now, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	snapshot := knownSnapshot()
+	snapshot.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeFeed, StartedAt: now, ExpiresAt: now.Add(time.Hour), Intensity: 20}
+	app := newAuditApp(t, snapshot, clock, &testLamp{}, nil)
+	mono := time.Unix(100, 0)
+	app.monotonicNow = func() time.Time { return mono }
+	if err := app.saveSnapshot(context.Background(), func(s *domain.Snapshot) error {
+		s.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeMaintenance, StartedAt: now.Add(time.Minute), ExpiresAt: now.Add(2 * time.Hour), Intensity: 30}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	app.mu.RLock()
+	got := app.timedDeadline
+	suspended := app.timedSuspended
+	app.mu.RUnlock()
+	want := mono.Add(2 * time.Hour)
+	if !got.Equal(want) || suspended {
+		t.Fatalf("new mode deadline=%s suspended=%v want=%s", got, suspended, want)
+	}
+}
