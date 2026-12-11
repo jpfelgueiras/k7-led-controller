@@ -3,18 +3,29 @@ package app
 import (
 	"context"
 	"log/slog"
+	"net"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/transport"
+	"github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator"
 )
 
 type auditClock struct {
 	mu     sync.RWMutex
 	now    time.Time
 	status contracts.ClockStatus
+}
+
+type liveAuditClock struct{ base, started time.Time }
+
+func (c liveAuditClock) Now() time.Time { return c.base.Add(time.Since(c.started)) }
+func (c liveAuditClock) Status() contracts.ClockStatus {
+	return contracts.ClockStatus{Validity: contracts.ClockValid}
 }
 
 func (c *auditClock) Now() time.Time { c.mu.RLock(); defer c.mu.RUnlock(); return c.now }
@@ -25,7 +36,7 @@ func (c *auditClock) Status() contracts.ClockStatus {
 }
 func (c *auditClock) setStatus(s contracts.ClockStatus) { c.mu.Lock(); c.status = s; c.mu.Unlock() }
 
-func newAuditApp(t *testing.T, snapshot domain.Snapshot, clock *auditClock, lamp *testLamp, store *testStore) *Application {
+func newAuditApp(t *testing.T, snapshot domain.Snapshot, clock *auditClock, lamp contracts.Lamp, store *testStore) *Application {
 	t.Helper()
 	if store == nil {
 		store = &testStore{snap: snapshot, exists: true}
@@ -201,4 +212,55 @@ func TestAuditIncompleteLampReadReconcilesSavedSchedule(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("connected incomplete response did not trigger reconciliation from the saved schedule")
+}
+
+func TestAuditProductionTransportReconcilesAfterReconnect(t *testing.T) {
+	sim, err := simulator.Start(simulator.Options{Script: []simulator.Mode{simulator.DisconnectMidBody}, Mode: simulator.Success, AutoMode: true, Name: "K7Pro", Schedule: simulatorSchedule()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	host, portText, err := net.SplitHostPort(sim.Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lamp, err := transport.New(transport.Config{Host: host, Port: port, ConnectTimeout: 250 * time.Millisecond, ReadTimeout: 500 * time.Millisecond, WriteTimeout: 250 * time.Millisecond, RetryAttempts: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Truncate(time.Second)
+	clock := liveAuditClock{base: now, started: time.Now()}
+	snapshot := knownSnapshot()
+	snapshot.Config.Model = domain.ModelPro
+	app, err := New(context.Background(), appConfig(t), Options{Lamp: lamp, Store: &testStore{snap: snapshot, exists: true}, Clock: clock, ClockStatus: clock, Logger: slog.New(slog.NewTextHandler(testWriter{t}, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := app.Stop(ctx); err != nil {
+			t.Error(err)
+		}
+	}()
+	deadline := time.Now().Add(8 * time.Second)
+	observedDisconnect := false
+	for time.Now().Before(deadline) {
+		status := app.ControllerStatus()
+		if status.Lamp.Connection == contracts.ConnectionDisconnected {
+			observedDisconnect = true
+		}
+		if observedDisconnect && status.Lamp.Connection == contracts.ConnectionConnected && status.Output.LastAttempted != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("current output was not reconciled after successful reconnect: %+v", app.ControllerStatus())
 }

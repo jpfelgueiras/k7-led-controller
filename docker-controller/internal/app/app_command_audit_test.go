@@ -183,3 +183,35 @@ func TestAuditTimedModeSwitchResetsMonotonicDeadline(t *testing.T) {
 		t.Fatalf("new mode deadline=%s suspended=%v want=%s", got, suspended, want)
 	}
 }
+
+func TestAuditSuccessfulReconnectResetsReassertLimiterOnce(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	clock := &auditClock{now: now, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	snapshot := knownSnapshot()
+	lamp := &testLamp{}
+	app := newAuditApp(t, snapshot, clock, lamp, nil)
+	for i := 0; i < 3; i++ {
+		if !app.shouldReassert(now.Add(time.Duration(i) * 6 * time.Second)) {
+			t.Fatal("initial bounded attempt was unexpectedly suppressed")
+		}
+	}
+	app.recordLampError(errors.New("simulated disconnect"))
+	state := domain.LampSnapshot{Name: "K7", Model: snapshot.Config.Model, Schedule: snapshot.Config.BaseSchedule, AutoMode: true, ObservedAt: now}
+	if err := app.onLampRead(state); err != nil {
+		t.Fatal(err)
+	}
+	if !app.shouldReassert(now.Add(20 * time.Second)) {
+		t.Fatal("successful reconnect did not get immediate reconciliation opportunity")
+	}
+	for i := 1; i < 3; i++ {
+		if !app.shouldReassert(now.Add(time.Duration(20+i*6) * time.Second)) {
+			t.Fatalf("post-reconnect attempt %d was suppressed", i+1)
+		}
+	}
+	if err := app.onLampRead(state); err != nil {
+		t.Fatal(err)
+	}
+	if app.shouldReassert(now.Add(40 * time.Second)) {
+		t.Fatal("ordinary successful read reset the limiter and allowed a storm")
+	}
+}
