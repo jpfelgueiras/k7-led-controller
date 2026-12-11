@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -92,12 +93,112 @@ func TestParseRejectsInvalidConfiguration(t *testing.T) {
 }
 
 func TestPrepareDataDirCreatesWritableDirectory(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "state")
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "state")
 	cfg := Config{DataDir: dir}
 	if err := cfg.PrepareDataDir(); err != nil {
 		t.Fatal(err)
 	}
 	if err := cfg.PrepareDataDir(); err != nil {
 		t.Fatalf("second PrepareDataDir() call failed: %v", err)
+	}
+}
+
+func TestPrepareDataDirRejectsUnsafeModeAndSymlink(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []os.FileMode{0o770, 0o757} {
+		unsafe := filepath.Join(base, mode.String())
+		if err := os.Mkdir(unsafe, mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(unsafe, mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := (Config{DataDir: unsafe}).PrepareDataDir(); err == nil {
+			t.Fatalf("DATA_DIR mode %04o was accepted", mode.Perm())
+		}
+	}
+	target := filepath.Join(base, "target")
+	if err := os.Mkdir(target, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Config{DataDir: link}).PrepareDataDir(); err == nil {
+		t.Fatal("symlink DATA_DIR was accepted")
+	}
+}
+
+func TestPrepareDataDirOwnerAndOverridePolicy(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "owned")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{DataDir: dir}
+	if err := cfg.PrepareDataDir(); err != nil {
+		t.Fatalf("correct owner rejected: %v", err)
+	}
+	if os.Geteuid() != 0 {
+		t.Skip("foreign-owner chown coverage requires root")
+	}
+	if err := os.Chown(dir, 65534, 65534); err != nil {
+		t.Skipf("cannot create foreign-owned test directory: %v", err)
+	}
+	if err := cfg.PrepareDataDir(); err == nil {
+		t.Fatal("foreign owner was accepted without override")
+	}
+	cfg.DataDirAllowForeignOwner = true
+	if err := cfg.PrepareDataDir(); err != nil {
+		t.Fatalf("owner override did not permit writable foreign owner: %v", err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.PrepareDataDir(); err == nil {
+		t.Fatal("owner override bypassed unsafe mode validation")
+	}
+}
+
+func TestPrepareDataDirRejectsUnwritableExistingDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write through mode bits; use an unprivileged Linux filesystem test")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "readonly")
+	if err := os.Mkdir(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Config{DataDir: dir}).PrepareDataDir(); err == nil {
+		t.Fatal("read-only directory was accepted")
+	}
+}
+
+func TestParseDataDirForeignOwnerOverrideIsStrictBoolean(t *testing.T) {
+	for _, value := range []string{"yes", "1", "1x"} {
+		if _, err := Parse(lookup(map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": value})); err == nil {
+			t.Fatalf("invalid override %q was accepted", value)
+		}
+	}
+	cfg, err := Parse(lookup(map[string]string{"HTTP_HOST": "192.168.1.10", "DATA_DIR_ALLOW_FOREIGN_OWNER": "true"}))
+	if err != nil || !cfg.DataDirAllowForeignOwner {
+		t.Fatalf("valid override parse = %+v, %v", cfg, err)
 	}
 }
