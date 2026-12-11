@@ -35,11 +35,11 @@ Fresh vet, uncached test, race-test and build commands passed on all five worktr
 
 The following coordinator commits preserve the workstream sequence and reports; short hashes are shown as Git identifies them in this repository:
 
-- **Transport:** `6dd7bc0` implementation, `d864b0d` report, `e5366bb` cancellation/framing remediation, `3bc454e` remediation report.
-- **Automation:** `a29deb2` implementation, `d91379b` report, `dc6366f` Lunar/intensity remediation, `18d7f75` remediation report.
-- **Web API:** `9d2cf18` implementation, `ddac179` report, `7b90b60` health endpoints, `a015523` report, `1adeb4a` snapshot validation, `7b53a1b` report, `b51d054` report correction.
-- **Packaging:** `6007f34` implementation, `5a59eaf` report, `e46a32a` offline assets, `2e0d46f` report, `1c4eb91` BuildKit filtering tests, `7464164` daemon validation report.
-- **Test harness:** `b1ef5ff` simulator/fixture harness, `1b2ec26` report, `fc165b1` consumer-harness remediation, `888da49` report, `5478a21` post-integration plan, `bc5fae2` report link.
+- **Transport:** `6dd7bc0e54738f0047ff40277cdde3c6998a5334` implementation, `d864b0d2056fcf8c13300c4ce2b31062c8642395` report, `e5366bb10dacdc0c47ebec6fc59fa49800d82e9d` cancellation/framing remediation, `3bc454ecfa89024aa50a04e8bf78a880733456aa` remediation report.
+- **Automation:** `a29deb2c07befa79be6b770cbf523248caab5600` implementation, `d91379bbd6310607e41b0cb41edae82601b3694a` report, `dc6366fdb8735dbbd2eb080b6f902c249990e419` Lunar/intensity remediation, `18d7f759fce2f01ad93fb33166851665c14e8d87` remediation report.
+- **Web API:** `9d2cf18b36aacda2d89b4ec2924a6844d7adff8a` implementation, `ddac1792e48fef935ddbe65ae6df59d65f9535c3` report, `7b90b604e2950704d27859344e688ab6aeb73f02` health endpoints, `a015523cbe3c5bdd8f8d6da9c93275401ef777fd` report, `1adeb4aed7cf95a8586b368c0363cc93b5848d94` snapshot validation, `7b53a1b535dcedb5a82c9ef53f6d07bd412ca2b8` report, `b51d05493489a9a49039a26b533856cda4a19434` report correction.
+- **Packaging:** `6007f34ac603557fdf2fdb7c619cea933f5e2aaf` implementation, `5a59eafea038cc2915ca2e074e031ddc51844009` report, `e46a32a4aeb8b0413cc7c5eba834ca9a0ba4fa30` offline assets, `2e0d46ffd4210893b9f635f76dd6205ac7b6e837` report, `1c4eb9158a427a51766ac3050ed9bb92bacf2b8d` BuildKit filtering tests, `7464164f667ac5c6e65900a681968ce701300e37` daemon validation report.
+- **Test harness:** `b1ef5ff8bc88919ada45cd2780139fae5be87f8c` simulator/fixture harness, `1b2ec26d5b8a55f3976562a52a0b4b0733efb9e2` report, `fc165b16e2521598776239d4500e5c2a0f3e45d5` consumer-harness remediation, `888da4954b2807fd594a0e93850f958e02d7945b` report, `5478a2117969a4cdbcf9a5121d6dca0582748552` post-integration plan, `bc5fae24a23fc41f8ff4a0774ab6735de6e2cf1b` report link.
 - **Stage A consumers:** `a6e97569f993ae4ff9d3d4d4485521cd7a5681f1` added production transport, automation-fixture, API and blocked-I/O consumers before Task 06.
 - **Task 06 assembly:** `729ead3aedfe0ad846bd0c2cc2baf177f1ffbab5` adds the executable, application/services/reconciler, persistence and runtime regression tests.
 
