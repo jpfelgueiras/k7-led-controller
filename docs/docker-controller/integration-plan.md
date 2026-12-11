@@ -37,7 +37,7 @@ Use fresh task worktrees from the committed Stage 9 baseline. Do not reuse the o
 | 5 | 03 application command ownership | `internal/app/app.go`, app-owned tests | Tasks 02 and 05 |
 | 6 | 04 UI/services and parity | `internal/app/services.go`, `service_helpers.go`, helper tests, `shared-ui/**` | Tasks 02, 03 and 05 |
 | 7 | 06 parity and assembled acceptance tests | New `tests/audit/**` and browser-harness paths only | Production corrections 01–05 and 09 |
-| 8 | 07 container/release hardening | Dockerfile, Compose, root `.dockerignore`/Makefile, packaging tests; `cmd/**` only after Task 01 | Tasks 01, 05 and 06 runtime config |
+| 8 | 07 container/release hardening | Dockerfile, Compose, root `.dockerignore`/Makefile, packaging tests, `cmd/**`, plus D-1-only additions to `internal/config/config.go` and a new security config test | Tasks 01, 03–05, 06 runtime config; Task 05 DATA_DIR policy remains unchanged |
 | 9 | 08 native Linux/operator evidence | Networking, troubleshooting, README/runbooks/reports only | Tasks 01–07 integrated |
 
 Tasks 01, 02, 05 and 09 can run independently after the common baseline. Task 06 may prepare fixture/browser cases early but cannot make acceptance claims until the production fixes land. Task 08 may prepare documents/protocols early but must not run lamp tests. Task 07 may prepare digest/SBOM/context/license changes independently; server/runtime configuration waits for Task 01 and the integrated executable.
