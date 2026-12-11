@@ -1,58 +1,45 @@
 # Docker Controller Risk Assessment
 
-## Current assessment
+## Stage 8 status
 
-The risk inventory below began as a Phase 0 source review. Stage A/B automated mitigations have since been integrated and tested; the remaining material limitations are (a) no physical lamp/protocol verification, so ACK and output application are unknown; (b) source-visible ESP32 Lunar task/API transition races whose transient winner is nondeterministic; (c) no native Linux host-network validation; and (d) an unauthenticated LAN control API requiring a trusted bind/firewall. Docker Desktop runtime checks do not close those gaps. See `integration/final-integration-report.md` for the tested mitigations and audit recommendation. No test establishes production readiness or complete ESP32 parity.
+At commit ee0e30a95f8031e2a7983aedbea152f9322695e7, three independent audits unanimously recommend **NO-GO for physical hardware testing**. Treat this as a formal gate failure. Current decisions are NO-GO for isolated bench, supervised stocked aquarium, unattended deployment, public release and full ESP32 parity. No hardware communication is authorized.
 
-## Source-derived risk inventory
+Stage 4–7 Go tests, race tests, simulator tests, image builds and Docker Desktop runtime checks are evidence for covered software behavior only. They do not prove lamp output, ACK meaning or native Linux routing.
 
-Risks are not evidence of observed hardware failure. Severity is High where incorrect behavior could cause unpredictable light output, loss of scheduled control or exposure of an unauthenticated control API.
+The authoritative register is reports/audit/04-consolidated-findings.md; prioritized correction and ownership are in reports/audit/05-remediation-plan.md; entry/exit criteria are in reports/audit/06-acceptance-gates.md.
 
-| Risk / unknown | Severity | Source evidence and why it matters | Mitigation / evidence needed |
-| --- | --- | --- | --- |
-| ACK does not prove command application | High | `K7Lamp::handLuminance`, `pushSchedule`, mode commands return true after write and discard 150 ms bytes; Go `drainAck` ignores result. `OutputStatus.lastWriteOk` tracks the connection/call. | Establish command response formats by captures and physical testing; report write attempted vs ACK-confirmed vs unknown. Never infer output from local enqueue. |
-| Runtime health conflates lamp and application state | High | A lamp outage could restart a healthy controller repeatedly or hide a locally failed engine. | Keep `/health/live` dependent only on process/runtime, readiness dependent on local initialization, and lamp state in `/api/controller/status`; exercise lamp-offline health tests. |
-| Partial lamp schedule cannot fit the fixed 24-row domain model | High | Firmware and PC Bridge accept a bounded row count below 24, but persisted `domain.Schedule` requires 24 rows. | Approved: parse count-driven framing, return `contracts.ErrIncompleteSchedule` for fewer than 24 rows, preserve current persisted data, and never synthesize, pad or silently discard schedule rows. Test both 0 and 23 rows and malformed counts. |
-| Lunar task transitions can race with manual/Ramp/Feed/Maintenance output | High | `Effects.cpp` establishes separate `gLunarActive` and `gLunarStopped` state and steady-state gates, but immediate API calls and independent FreeRTOS task restores can issue conflicting hand-luminance commands. | Add `RuntimeState.LunarActive`, preserve source-derived steady-state order, serialize Linux transitions, and retain unresolved source races as limitations. Verify physical output on each lamp model before claiming hardware parity. See `decisions/lunar-precedence.md`. |
-| Docker image omits canonical UI/local community assets | High | Build context excludes `shared-ui/` and local `community-presets/index.json`, breaking UI serving or offline preset browsing. | Build from a reviewed repository-root context, include local assets, and test the API without Internet. |
-| Lamp behavior after controller disconnect/power loss | High | Firmware deliberately uses hand luminance/manual mode because lamp's own clock/schedule can differ; source comments state auto mode may revert on lamp tick. | Physically characterize whether last output persists, internal schedule resumes, and after lamp reboot which schedule/mode/output is restored. Do not assume safe fallback. |
-| `CMD_ALL_SET` storage/write side effects uncertain | High | Protocol's `ALL_SET` carries full schedule, mode and time; firmware comments describe latency/reset and avoid it for recurring output. | Do not use for routine updates. Test only approved, controlled writes; identify flash persistence/wear and response. |
-| Command response parsing is incomplete and implementations diverge | High | C++, Go and Java each implement protocol independently; ACKs ignored; Go decoder assumes offsets and loose validation; Java has header scan/reconnect logic. | Mock malformed/partial stream tests; compare code; capture Mini/Pro responses and firmware variants; define framing and response limits. |
-| Channel mapping/model identification | High | Six data channels for both models; Mini uses first three, Pro six. Read-all returns name, but firmware device choice is configured separately. | Verify K7 Mini/Pro channel order and model naming on hardware; test that incorrect model configuration cannot emit unintended channels. |
-| Moon/tracked-window calculations rely on clock quality | High | `Moon.cpp` uses epoch; lunar tracking and schedule use `time()`, `localtime`; ESP32 `/api/time` accepts UI timestamp. | Define system time validity, timezone and UTC/local distinction. Validate output on known dates and around DST/clock steps; avoid moon mode until clock is sane. |
-| Different time semantics in lamp sync and schedule writes | High | ESP32 uses `gmtime()` in `K7Lamp::syncTime`/`pushSchedule`; Go uses local `time.Now()`; automation uses localtime. | Establish lamp clock interpretation and command use with capture/hardware; align to documented contract. Do not copy Go behavior blindly. |
-| Timed mode and reboot recovery not fully defined | High | Feed/maintenance end timestamps use `millis()` (monotonic, not reboot-stable); `saveEffectState()` records settings and some flags but not end timestamps. | Specify whether active modes expire during downtime or resume remaining time; persist absolute expiry; test restart/clock rollback. |
-| Modifier precedence can change intensity | High | Schedule uses shift/acclimation, siesta, master, then lunar overlay; overlay can raise channels after master. Feed/maintenance/ramp task interactions may supersede. | Freeze precedence from source with deterministic combination fixtures; discuss whether current post-master lunar behavior is intended before any change. |
-| Unbounded/overlapping outputs and re-connect behavior | High | ESP32 has lamp mutex, queues and latest-wins comments, but also effect tasks; PC Bridge handlers can issue direct commands, with no background scheduler. | Implement single serialized transport owner, coalescing, bounded exponential backoff and current-state reconciliation. Fault-inject connect/read/write failures. |
-| Schedule persistence and corruption | High | ESP32 writes JSON files directly to LittleFS; PC Bridge `Server.saveStore()` uses direct `os.WriteFile` to the final store path (no atomic replacement). Interrupted writes can corrupt state. | Version schema, validate on load, atomic file replacement/backup recovery; test power-loss simulation and upgrade migration. |
-| Full-day schedule data shape is error-prone | Medium/High | Protocol rows contain 8 bytes with hour/minutes metadata plus six channels; bridge normalizers and Java create fallback rows. | Validate slot count, ordered hours, reserved fields and 0–100 channels; preserve unknown metadata only when safe. Add cross-implementation fixtures. |
-| Shared UI has Internet fallback | Medium | `shared-ui` fetches community presets from a public URL if API fails; PC/Android endpoints also fetch URL at runtime. | Bundle/cache community index and ensure control UI works without external DNS/Internet. |
-| Unauthenticated HTTP API / permissive CORS | High | Current PC Bridge's `withCORS` and local endpoints are unauthenticated; direct control routes can change output. | Restrict bind to trusted LAN and firewall. Assess API authentication/CSRF implications; no public exposure. Review CORS for Docker LAN service. |
-| Host networking broadens host-network exposure | Medium/High | Proposed container shares host network namespace, reducing network isolation. | Bind HTTP to LAN address; host firewall only LAN source; no privileged mode or capabilities; inspect sockets. Document networking differences across Linux/VM/Desktop. |
-| Home/lamp subnet collision | Medium/High | Lamp default `192.168.4.1`; home networks may overlap. | Detect/report route/source selection; document host-specific route or home subnet change. Do not add forwarding/NAT automatically. |
-| Offline operation and community profile availability | Medium | UI and bridge fetch community catalog from `bitbarista.github.io`; internet is not guaranteed. | Bundle the repository's reviewed catalog or persist a last-known copy. Keep all primary features local. |
-| Shared UI source copies drift | Medium | Canonical `shared-ui` is copied into firmware, PC embed, Android assets via build/sync utilities. | Keep UI canonical and use existing sync/build tools; API contract tests across each supported backend. Avoid unsolicited shared UI edits. |
-| Configuration secrets and accidental logging | Medium | Wi-Fi password is hardcoded in ESP32 `Config.h`; Linux should use host-managed Wi-Fi, not copy it. | Never include lamp credentials in container; redact configuration; keep host Wi-Fi secrets out of app logs/env. |
-| No effect-engine test harness today | High | `pc-bridge/internal/bridge/server_test.go` covers a few operations; no firmware effect test target found. | Create deterministic clock tests and cross-implementation fixtures before claiming parity. Mock TCP integration tests cover stream failures. |
-| Firmware boot behavior on invalid clock | High | `timeIsSane` guards schedule restoration; acclimation returns 100% when clock is invalid, which may restore full configured schedule. | Decide safe clock-not-ready output/reconciliation policy explicitly, supported by source and lamp testing. Do not silently reinterpret behavior. |
-| Linux host itself is a single point of failure | High | ESP32 is embedded/always-on; Docker introduces host, OS, storage, Docker and Wi-Fi adapter dependencies. | Document UPS/host watchdog/backup and service restart policy; recovery should be deterministic. Hardware-independent tests cannot prove host hardware reliability. |
+## Highest-priority confirmed risks
 
-## Physical testing unknowns
+| Finding | Current risk | Required control |
+|---|---|---|
+| C-01 | LAN control API has no authorization or CSRF defense. | Approve secure trust boundary; do not expose LAN mutations until protected. |
+| C-06, C-07 | Invalid time can yield full acclimation output; Mini-invalid channels can be saved before evaluator failure. | Fail closed on untrusted time; validate model invariants before persistence. |
+| C-08 through C-10 | Attempted output is treated as a match while actual output remains unknown; stale Lunar/preview writes can race newer state. | One state-aware command owner, bounded reassertion and generation-checked transitions. |
+| C-14, C-17 | Manual automatic Lunar can be late; repeated Feed/Maintenance starts extend expiry. | Correct minute deadlines and source-derived idempotent mode behavior. |
+| C-02, C-03, C-12, C-13 | HTTP work, profile storage and persistence error handling can exhaust or misreport resources. | Bound work/storage; fault-test atomic durability and truthful readiness/errors. |
+| C-18, C-19 | Lamp model mismatch is ignored; Seasonal status is hard-coded zero. | Fail closed on model mismatch; expose calculations from the evaluator. |
+| C-22, C-23 | Lamp semantics/ACK and native Linux interface routing are unverified. | Simulator-only native Linux validation before any separately approved isolated bench. |
+| C-15, C-16, C-20, C-21, C-24, C-32 | UI may overstate unknown output; warnings, protocol conformance, parity and browser evidence are incomplete. | Truthful desktop/mobile status, source-derived warning/parity tests, shared protocol vectors and browser acceptance. |
+| C-05, C-25 through C-31 | Image supply-chain evidence, source identity, license, hardening and operator procedures are incomplete. | Pin and scan exact images; ship metadata/notices; test native Linux procedures and rollback. |
 
-These require an approved test plan and actual supported lamps/firmware. Phase 0 did not connect to a lamp, capture traffic or execute commands.
+## Hardware-dependent uncertainties
 
-1. **Supported identities:** exact K7 Mini and K7 Pro hardware revisions, firmware versions, channel order, model-name strings, and differences in read/write responses.
-2. **TCP lifecycle:** greeting bytes (C++ comment says confirmed none, but evidence is not present in this repository), connection limits, one-command-per-connection behavior, partial/delayed responses and disconnect semantics.
-3. **Read-all response:** whether initial model-ID echo always precedes the state frame; response command/length fields and valid frame lengths; behavior with partial TCP packets.
-4. **Command acknowledgments:** which commands respond, ACK bytes/meaning, whether ACK proves the lamp applied the value, and timing under Wi-Fi congestion.
-5. **Brightness commands:** whether Preview is transient and reverts, whether Hand is persistent across reconnect/reboot, whether mode affects it, and whether values outside 0–100 saturate or wrap.
-6. **Mode and lamp clock:** meaning of Auto/Manual, how internal schedule resumes, whether time sync is needed, whether lamp expects UTC/local time, and behavior after DST changes.
-7. **Schedule writes:** whether `ALL_SET` commits to nonvolatile memory, write endurance, write latency, intermediate output behavior, and whether it can reset current output.
-8. **Failure state:** output when controller stops, Wi-Fi drops, lamp power cycles, host powers off, automation crashes, or a timed mode expires while offline.
-9. **Manual mode recovery:** whether controller should always maintain manual mode and reassert current calculated output, or whether any lamp-side behavior is reliable enough for unattended operation.
-10. **Physical timing/effects:** ramp cadence, preview/hand latency, command rate limits, output smoothness, lunar channel interpretation and safe peak effects for both hardware variants.
-11. **Network behavior:** lamp AP subnet/address stability, Wi-Fi authentication, DHCP/static expectations, association recovery after AP restart and tolerance for source-IP binding.
+These are not implementation defects merely because evidence is absent. They require a separate approved physical test after Gate A prerequisites pass:
 
-## Stop conditions for hardware validation
+- Whether any control response is an ACK and whether it proves application.
+- Output retention after controller, host, Wi-Fi or lamp power loss.
+- Auto/Manual mode, Preview/Hand effects, lamp-clock interpretation, command rate limits and ALL_SET persistence/wear.
+- Actual Mini/Pro identities, firmware variants, channel mapping and measured output.
+- Reconnect behavior, AP addressing/association, response stream variations and Lunar output.
+- Safety of any output fallback when the controller is offline or time is invalid.
 
-Before a lamp test, obtain explicit user approval and define the specific command sequence, lamp model/firmware, safe low-intensity schedule, expected response, rollback and observer. No experimental or destructive command is authorized by this analysis.
+No stocked-aquarium test is permitted by this assessment. See the acceptance-gates document for staged prerequisites, observers, abort conditions and separate authorization requirements.
+
+## Non-negotiable controls retained
+
+- Never report a TCP write/drain as ACK or known output.
+- Preserve the last valid schedule on ErrIncompleteSchedule; never pad or invent data.
+- Keep health liveness independent of lamp connectivity.
+- Do not use persistent ALL_SET for routine updates.
+- Do not expose the service to the Internet; host firewall and a specific bind remain necessary but do not replace authentication.
+- No production-readiness or hardware-verified parity claim until evidence supports it.

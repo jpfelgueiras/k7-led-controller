@@ -1,4 +1,6 @@
-# Workstream Integration Record
+ # Workstream Integration Record
+
+> Historical Stage 4–7 integration record. Stage 8 audits at `ee0e30a95f8031e2a7983aedbea152f9322695e7` establish a formal NO-GO for Gates A–E; current remediation coordination is in `../reports/audit/05-remediation-plan.md`.
 
 Stages 4.2 and 4.3 were executed on `feature/docker-controller`. Original implementation branches were preserved; integration used cherry-picks of implementation, remediation, and report commits while skipping duplicate cherry-picked baseline commits. No workstream branch was rebased, force-pushed, deleted, or merged to a remote branch.
 
@@ -22,4 +24,4 @@ The `backup/stage4-preintegration` ref retains the coordinator pre-integration c
 
 ## Final boundary
 
-All changes remain local on `feature/docker-controller`. No push, upstream merge, release, or image publication occurred. The Stage 7 outcome is prepared for independent audit; it is not a production-readiness or hardware-parity claim.
+All changes remain local on `feature/docker-controller`. No push, upstream merge, release, or image publication occurred. The Stage 7 outcome was prepared for independent audit. Stage 8's unanimous NO-GO is recorded in `../reports/audit/04-consolidated-findings.md`; prior integration evidence is not a production-readiness or hardware-parity claim.

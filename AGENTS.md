@@ -913,7 +913,7 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 7 — Docker/runtime validation and independent-audit handoff.
+Current phase: Stage 8 — independent audit consolidation and remediation planning.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
@@ -933,11 +933,7 @@ valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
 transient ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The approved source-derived and test evidence is recorded in
-`docs/docker-controller/integration/`. Keep all parity statuses limited to
-integrated, reproducible evidence. No physical lamp tests, image publication,
-push, release or upstream merge has been authorized. Linux host networking on
-a native Linux host remains a deployment validation limitation.
+The Stage 8 audit at `ee0e30a95f8031e2a7983aedbea152f9322695e7` is a formal gate failure: all three reviewers recommend NO-GO for physical testing. Gates A–E are NO-GO. The audit register, proposed remediation plan and criteria are in `docs/docker-controller/reports/audit/`; implementation has not started and awaits explicit approval. Native Linux host networking, lamp behavior and ACK semantics remain unverified.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

@@ -1,6 +1,6 @@
 # Phase 0.5 — Parallel Development Preparation
 
-> Historical execution plan: workstreams 01–05 have been integrated and Task 06 has been assembled on `feature/docker-controller`. The original branch synchronization section below records the preparation strategy only. Current integration evidence and remaining limits are in `integration/final-integration-report.md`.
+> Historical execution plan: workstreams 01–05 were integrated and Task 06 assembled on `feature/docker-controller`. Stage 8 audits at `ee0e30a95f8031e2a7983aedbea152f9322695e7` now place Gates A–E at NO-GO; no remediation has started. This file records only the original parallel setup. Current plan: `reports/audit/05-remediation-plan.md`.
 
 ## Status and boundary
 
