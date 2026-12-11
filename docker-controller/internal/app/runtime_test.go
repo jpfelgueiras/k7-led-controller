@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -19,6 +18,7 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 	gate := make(chan struct{})
 	started := make(chan struct{}, 1)
 	lamp := &testLamp{readStarted: started, gate: gate, status: contracts.TransportStatus{Connection: contracts.ConnectionUnknown}}
+	lamp.state.Model = knownSnapshot().Config.Model
 	assets := Assets{
 		UI: fstest.MapFS{
 			"index.html":      &fstest.MapFile{Data: []byte("desktop html")},
@@ -42,10 +42,11 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := New(context.Background(), cfg, Options{Lamp: lamp, Store: &testStore{snap: knownSnapshot(), exists: true}, Assets: assets})
+	app, err := New(context.Background(), cfg, Options{Lamp: lamp, Store: &testStore{snap: knownSnapshot(), exists: true}, Assets: assets, ClockStatus: trustedTestClock{}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	app.assets = assets
 	if err := app.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("runtime did not start its lamp read")
 	}
-	handler := app.Handler()
+	handler := newAuthenticatedTestClient(t, app)
 	for _, test := range []struct {
 		path   string
 		status int
@@ -76,16 +77,14 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 		{path: "/static/vendor/site.css", status: http.StatusOK, body: "body{}"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+			response := handler.get(t, test.path)
 			if response.Code != test.status || !contains(response.Body.String(), test.body) {
 				t.Fatalf("GET %s = %d %s", test.path, response.Code, response.Body.String())
 			}
 		})
 	}
 	var status contracts.ControllerStatus
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/controller/status", nil))
+	response := handler.get(t, "/api/controller/status")
 	if err := json.Unmarshal(response.Body.Bytes(), &status); err != nil {
 		t.Fatal(err)
 	}

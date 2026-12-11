@@ -6,11 +6,16 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/bitbarista/k7-led-controller/docker-controller/internal/api"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/config"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts"
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
@@ -22,6 +27,88 @@ type testStore struct {
 	exists  bool
 	saves   int
 	lastErr error
+}
+
+type trustedTestClock struct{}
+
+func (trustedTestClock) Now() time.Time { return time.Now() }
+func (trustedTestClock) Status() contracts.ClockStatus {
+	return contracts.ClockStatus{Validity: contracts.ClockValid}
+}
+
+type testAuthStore struct {
+	mu     sync.Mutex
+	state  contracts.SecuritySnapshot
+	exists bool
+}
+
+func (s *testAuthStore) LoadAuthState(context.Context) (contracts.SecuritySnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.exists {
+		return contracts.SecuritySnapshot{}, api.AuthStateMissing
+	}
+	return s.state, nil
+}
+
+func (s *testAuthStore) SaveAuthState(_ context.Context, state contracts.SecuritySnapshot) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state, s.exists = state, true
+	return nil
+}
+
+type authenticatedTestClient struct {
+	handler http.Handler
+	cookie  *http.Cookie
+	csrf    string
+}
+
+func newAuthenticatedTestClient(t *testing.T, application *Application) *authenticatedTestClient {
+	t.Helper()
+	options := api.SecurityOptions{
+		Mode: apiSecurityDevelopmentMode(), ListenHost: net.ParseIP("127.0.0.1"),
+		BootstrapPassword: "test-only-password", AuthStateStore: &testAuthStore{},
+	}
+	handler, err := application.HandlerWithSecurity(options)
+	if err != nil {
+		t.Fatalf("construct authenticated test handler: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/auth/login", strings.NewReader(`{"password":"test-only-password"}`))
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("Origin", "http://127.0.0.1:8080")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("test login status=%d body=%s", response.Code, response.Body.String())
+	}
+	var login struct {
+		CSRF string `json:"csrf_token"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &login); err != nil || login.CSRF == "" {
+		t.Fatalf("decode test login: csrf=%q err=%v", login.CSRF, err)
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("test login did not issue a session cookie")
+	}
+	return &authenticatedTestClient{handler: handler, cookie: cookies[0], csrf: login.CSRF}
+}
+
+func (c *authenticatedTestClient) get(t *testing.T, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080"+path, nil)
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.AddCookie(c.cookie)
+	request.Header.Set("Origin", "http://127.0.0.1:8080")
+	response := httptest.NewRecorder()
+	c.handler.ServeHTTP(response, request)
+	return response
+}
+
+func apiSecurityDevelopmentMode() contracts.SecurityMode {
+	return contracts.SecurityInsecureDevelopment
 }
 
 func (s *testStore) Load(context.Context) (domain.Snapshot, error) {
@@ -135,7 +222,18 @@ func appConfig(t *testing.T) config.Config {
 
 func newTestApplication(t *testing.T, store *testStore, lamp contracts.Lamp) *Application {
 	t.Helper()
-	app, err := New(context.Background(), appConfig(t), Options{Lamp: lamp, Store: store, Logger: slog.New(slog.NewTextHandler(testWriter{t}, nil))})
+	model := domain.ModelMini
+	if store != nil && store.exists && store.snap.Config.Model != "" {
+		model = store.snap.Config.Model
+	}
+	if fake, ok := lamp.(*testLamp); ok {
+		fake.mu.Lock()
+		if fake.state.Model == "" {
+			fake.state.Model = model
+		}
+		fake.mu.Unlock()
+	}
+	app, err := New(context.Background(), appConfig(t), Options{Lamp: lamp, Store: store, ClockStatus: trustedTestClock{}, Logger: slog.New(slog.NewTextHandler(testWriter{t}, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

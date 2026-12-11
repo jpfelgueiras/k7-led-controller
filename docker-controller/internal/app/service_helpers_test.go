@@ -158,6 +158,7 @@ func TestStateAndBackupEncodeManualChannelsAsJSONNumbers(t *testing.T) {
 
 func TestBackupExportsFirmwareStateFields(t *testing.T) {
 	snapshot := knownSnapshot()
+	snapshot.Config.Model = domain.ModelPro
 	manual := domain.Channels{1, 2, 3, 4, 5, 6}
 	snapshot.ManualChannels = manual
 	snapshot.Runtime.ManualOutput = &manual
