@@ -926,6 +926,13 @@ func (a *Application) onLampRead(state domain.LampSnapshot) error {
 	a.lastReadAt = state.ObservedAt
 	a.mu.Unlock()
 	if !wasConnected {
+		// A successful transition from disconnected to connected is a new
+		// reconciliation opportunity; earlier offline attempts must not consume
+		// its bounded reassertion slot.
+		a.statusMu.Lock()
+		a.reassertCount = 0
+		a.lastReassertAt = time.Time{}
+		a.statusMu.Unlock()
 		a.log.Info("lamp connection restored", "name", state.Name)
 	}
 	return nil
