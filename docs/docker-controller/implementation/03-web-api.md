@@ -147,7 +147,7 @@ The approved shared `contracts.Application` was intentionally not expanded; the 
 Repository-wide Make targets and diff checks ran from repository root. Go module commands were run from `docker-controller/` (the repository root has no `go.mod`):
 
 ```sh
-gofmt -w docker-controller/internal/api/server.go docker-controller/internal/api/server_test.go
+cd docker-controller && gofmt -w internal/api
 cd docker-controller && go test -count=1 ./internal/api
 cd docker-controller && go vet ./...
 cd docker-controller && go test -count=1 ./...
