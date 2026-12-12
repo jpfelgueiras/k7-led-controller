@@ -1,0 +1,69 @@
+python3 docker-controller/packaging_test.py
+test_high_or_critical_findings_return_policy_exit_one (__main__.ImageScanWorkflowTests.test_high_or_critical_findings_return_policy_exit_one) ... ok
+test_make_failure_diagnostic_preserves_policy_vs_execution_classification (__main__.ImageScanWorkflowTests.test_make_failure_diagnostic_preserves_policy_vs_execution_classification) ... ok
+test_scan_pass_writes_two_machine_reports_and_version_metadata (__main__.ImageScanWorkflowTests.test_scan_pass_writes_two_machine_reports_and_version_metadata) ... ok
+test_scanner_execution_error_returns_two_and_is_not_policy_failure (__main__.ImageScanWorkflowTests.test_scanner_execution_error_returns_two_and_is_not_policy_failure) ... ok
+test_scanner_wrong_architecture_is_rejected (__main__.ImageScanWorkflowTests.test_scanner_wrong_architecture_is_rejected) ... ok
+test_build_context_contains_canonical_ui_and_local_presets (__main__.PackagingRegressionTests.test_build_context_contains_canonical_ui_and_local_presets) ... ok
+test_buildkit_applies_root_ignore_rules_to_context (__main__.PackagingRegressionTests.test_buildkit_applies_root_ignore_rules_to_context) ... skipped 'Docker daemon did not answer within 5 seconds'
+test_compose_fails_closed_without_http_host (__main__.PackagingRegressionTests.test_compose_fails_closed_without_http_host) ... ok
+test_env_example_matches_runtime_defaults_without_plaintext_credentials (__main__.PackagingRegressionTests.test_env_example_matches_runtime_defaults_without_plaintext_credentials) ... ok
+test_runtime_contract_timeout_health_storage_and_host_network (__main__.PackagingRegressionTests.test_runtime_contract_timeout_health_storage_and_host_network) ... ok
+test_build_context_filters_tests_fixtures_and_secrets (__main__.ReleasePackagingTests.test_build_context_filters_tests_fixtures_and_secrets) ... ok
+test_compose_keeps_host_network_and_hardened_runtime (__main__.ReleasePackagingTests.test_compose_keeps_host_network_and_hardened_runtime) ... ok
+test_digest_pinned_multiarch_base_images (__main__.ReleasePackagingTests.test_digest_pinned_multiarch_base_images) ... FAIL
+test_dockerfile_metadata_notices_and_asset_inputs (__main__.ReleasePackagingTests.test_dockerfile_metadata_notices_and_asset_inputs) ... FAIL
+test_env_example_has_modes_without_embedded_credentials (__main__.ReleasePackagingTests.test_env_example_has_modes_without_embedded_credentials) ... ok
+test_server_read_bounds_and_security_wiring_are_explicit (__main__.ReleasePackagingTests.test_server_read_bounds_and_security_wiring_are_explicit) ... ok
+test_bootstrap_secret_permissions_and_size_limits_fail_closed (__main__.SafeProcessTests.test_bootstrap_secret_permissions_and_size_limits_fail_closed) ... ok
+test_insecure_development_is_loopback_warned_and_authenticated (__main__.SafeProcessTests.test_insecure_development_is_loopback_warned_and_authenticated) ... ok
+test_standalone_bootstrap_login_health_body_deadline_and_persistence (__main__.SafeProcessTests.test_standalone_bootstrap_login_health_body_deadline_and_persistence) ... ok
+test_standalone_rejects_a_mismatched_tls_pair_before_auth_bootstrap (__main__.SafeProcessTests.test_standalone_rejects_a_mismatched_tls_pair_before_auth_bootstrap) ... ok
+test_trusted_proxy_keeps_login_and_only_local_proxy_metadata (__main__.SafeProcessTests.test_trusted_proxy_keeps_login_and_only_local_proxy_metadata) ... ok
+
+======================================================================
+FAIL: test_digest_pinned_multiarch_base_images (__main__.ReleasePackagingTests.test_digest_pinned_multiarch_base_images)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/josepedrofelgueiras/noopsyche/k7-led-controller-validation-image-scan/docker-controller/packaging_test.py", line 217, in test_digest_pinned_multiarch_base_images
+    self.assertIn(
+    ~~~~~~~~~~~~~^
+        "golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        pinned,
+        ^^^^^^^
+    )
+    ^
+AssertionError: 'golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f' not found in ['golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66', 'debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0']
+
+======================================================================
+FAIL: test_dockerfile_metadata_notices_and_asset_inputs (__main__.ReleasePackagingTests.test_dockerfile_metadata_notices_and_asset_inputs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/josepedrofelgueiras/noopsyche/k7-led-controller-validation-image-scan/docker-controller/packaging_test.py", line 282, in test_dockerfile_metadata_notices_and_asset_inputs
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        runtime_commands,
+        ^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        "runtime security upgrade must remain limited to the approved package versions and cleanup",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: Lists differ: [] != ['apt-get update && apt-get install -y --n[226 chars]s/*']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'apt-get update && apt-get install -y --no-install-recommends --only-upgrade libc-bin=2.41-12+deb13u6 libc6=2.41-12+deb13u6 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 libzstd1=1.5.7+dfsg-1+deb13u1 && apt-get clean && rm -rf /var/lib/apt/lists/*'
+
+- []
++ ['apt-get update && apt-get install -y --no-install-recommends --only-upgrade '
++  'libc-bin=2.41-12+deb13u6 libc6=2.41-12+deb13u6 libssl3t64=3.5.10-1~deb13u1 '
++  'openssl-provider-legacy=3.5.10-1~deb13u1 libzstd1=1.5.7+dfsg-1+deb13u1 && '
++  'apt-get clean && rm -rf /var/lib/apt/lists/*'] : runtime security upgrade must remain limited to the approved package versions and cleanup
+
+----------------------------------------------------------------------
+Ran 21 tests in 32.910s
+
+FAILED (failures=2, skipped=1)
+make: *** [packaging-test] Error 1

@@ -7,6 +7,8 @@ SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 SOURCE_DATE ?= $(shell git log -1 --format=%cI 2>/dev/null || echo 1970-01-01T00:00:00Z)
 IMAGE_ARCHES ?= linux/amd64,linux/arm64
 IMAGE_ARCHIVE ?= $(CONTROLLER_DIR)/build/k7-controller.oci
+IMAGE_SCAN_DIR ?= $(CONTROLLER_DIR)/build/image-scan
+TRIVY ?= trivy
 
 export VERSION SOURCE_REVISION SOURCE_DATE SOURCE_DATE_EPOCH
 
@@ -45,9 +47,10 @@ compose-build: require-clean
 	docker compose --project-directory $(CONTROLLER_DIR) -f $(CONTROLLER_DIR)/docker-compose.yml build
 
 image-scan:
-	@if ! command -v trivy >/dev/null 2>&1; then echo "trivy is required to scan the exact OCI image archive" >&2; exit 2; fi
-	trivy image --input $(IMAGE_ARCHIVE) --platform linux/amd64 --severity HIGH,CRITICAL --exit-code 1
-	trivy image --input $(IMAGE_ARCHIVE) --platform linux/arm64 --severity HIGH,CRITICAL --exit-code 1
+	python3 $(CONTROLLER_DIR)/scripts/image_scan.py \
+		--archive "$(IMAGE_ARCHIVE)" \
+		--output-dir "$(IMAGE_SCAN_DIR)" \
+		--trivy "$(TRIVY)"
 
 check: fmt-check vet test packaging-test build
 
