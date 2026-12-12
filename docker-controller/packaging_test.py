@@ -218,13 +218,12 @@ class ReleasePackagingTests(unittest.TestCase):
             "golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f",
             pinned,
         )
-        self.assertTrue(any(image.startswith("debian:13.8-slim@sha256:") for image in pinned), pinned)
-        for image in pinned:
-            self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
         self.assertIn(
-            "debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+            "gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5",
             pinned,
         )
+        for image in pinned:
+            self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
 
     def test_dockerfile_metadata_notices_and_asset_inputs(self) -> None:
         text = DOCKERFILE.read_text()
@@ -246,23 +245,10 @@ class ReleasePackagingTests(unittest.TestCase):
             "shared-ui/",
             "community-presets/index.json",
             "presets.json",
-            "MMDEBSTRAP_VERSION=1.5.7-1+deb13u1",
-            "ARCH_TEST_VERSION=0.22-1",
-            "FROM --platform=$BUILDPLATFORM debian:",
-            "DEBIAN_SNAPSHOT=20261212T000000Z",
-            "archive/debian-security/${DEBIAN_SNAPSHOT}",
-            "--setup-hook=",
-            "--variant=essential",
-            "--include=\"${root_packages}\"",
-            "--architectures=\"${TARGETARCH}\"",
-            "go run ./tools/runtime-sbom/main.go",
-            '-architecture "${TARGETARCH}"',
-            "runtime-inputs.spdx.json",
-            "debian-runtime-packages.txt",
-            "dpkg-query --admindir=/rootfs/var/lib/dpkg",
-            "FROM scratch AS runtime",
-            "COPY --from=debian-rootfs /rootfs/ /",
+            "FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime",
             "USER 10001:10001",
+            'VOLUME ["/data"]',
+            'ENTRYPOINT ["/usr/local/bin/k7-controller"]',
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
@@ -277,17 +263,13 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertTrue(IMAGE_SCAN_SCRIPT.is_file())
         self.assertIn('--archive "$(IMAGE_ARCHIVE)"', make)
         self.assertIn('--output-dir "$(IMAGE_SCAN_DIR)"', make)
-        roots = (CONTROLLER / "runtime-package-roots.txt").read_text().splitlines()
-        self.assertEqual(roots, ["ca-certificates=20250419+deb13u1", "dpkg=1.22.22", "tzdata=2026f-0+deb13u1"])
-        runtime = text.split("FROM scratch AS runtime", 1)[1]
+        runtime = text.split(" AS runtime\n", 1)[1]
         self.assertNotIn("apt-get", runtime)
         self.assertNotIn("dpkg-query", runtime)
         self.assertNotIn("mmdebstrap", runtime)
-        self.assertIn("/rootfs/", runtime)
-        self.assertIn("COPY --from=build /out/runtime-inputs.spdx.json", runtime)
-        sbom_tool = (CONTROLLER / "tools/runtime-sbom/main.go").read_text()
-        self.assertIn('"SPDX-2.3"', sbom_tool)
-        self.assertIn("runtimeData", sbom_tool)
+        self.assertIn("COPY --from=build /out/k7-controller", runtime)
+        self.assertIn("USER 10001:10001", runtime)
+        self.assertIn('VOLUME ["/data"]', runtime)
 
     def test_build_context_filters_tests_fixtures_and_secrets(self) -> None:
         text = IGNORE.read_text()

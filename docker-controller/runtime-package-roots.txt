@@ -1,3 +1,0 @@
-ca-certificates=20250419+deb13u1
-dpkg=1.22.22
-tzdata=2026f-0+deb13u1
