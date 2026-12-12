@@ -1,154 +1,100 @@
-# K7 Linux Controller (Docker)
+# Linux controller operator guide
 
-This package runs the Go controller as a foreground Linux service. It uses
-host networking to reach the lamp through the host-managed Wi-Fi route and
-serves the UI on one explicitly configured host LAN address. The UI and
-application liveness do not depend on the lamp being online.
+The controller serves the shared desktop and mobile UI, stores configuration locally and runs independently of the browser. At the Stage 10 baseline, use it with an isolated simulator. All acceptance gates remain NO-GO. The Linux executable uses the host’s clock discipline to gate automated lighting. The [clock checks](../docs/docker-controller/troubleshooting.md#clock-trust-and-recovery-on-native-linux) are mandatory before evaluating automation. Native behavior still requires measurement. A connected socket or successful write gives no assurance of physical output. [Acceptance gates](../docs/docker-controller/reports/audit/06-acceptance-gates.md)
 
-The runtime entry point is `cmd/k7-controller/main.go`; the image builds it
-as `/usr/local/bin/k7-controller`. The Docker image targets Linux AMD64 and
-Linux ARM64 using Go's corresponding static build targets. Other OS and CPU
-targets are not declared or validated.
+## Prepare a Linux host
 
-Compose builds from the repository root so the image can include the canonical
-`shared-ui/` tree and local community preset index alongside the Go module. The
-root `.dockerignore` limits that context to those required inputs; there is no
-module-local ignore file because Docker uses the ignore file at the context
-root.
+Use Debian or Ubuntu with Docker Engine, Compose v2.23 or newer, Buildx, Git and Make. The image targets linux/amd64 and linux/arm64. Use a reserved Ethernet IP for the UI, a dedicated simulator-facing Wi-Fi link and a host firewall. Configure the link and verify the source route before starting. Docker Desktop evidence covers its VM only. [Network setup and native validation](../docs/docker-controller/networking.md)
 
-## Requirements
-
-- Docker Engine and the Docker Compose plugin on Linux.
-- Host Ethernet for the home LAN and host-managed Wi-Fi associated with the
-  lamp access point. The controller does not configure Wi-Fi or routes.
-- A specific LAN IP assigned to the host for `HTTP_HOST`.
-- A host data directory writable by UID/GID `10001`.
-
-Docker host networking is Linux-specific. Docker Desktop on macOS/Windows uses
-a VM network namespace and does not provide the Linux host-network behavior
-described here; it is not a supported deployment target in this configuration.
-
-## Configure and start
-
-From this directory, copy `.env.example` to `.env` and set `HTTP_HOST` to the
-host's intended LAN address. Set `K7_BIND_IP` when the lamp TCP connection must
-use a particular host source address; it must already be assigned to the host.
-The kernel route still determines the egress interface, so source binding does
-not replace host route configuration.
-
-Create the persistent directory with the runtime user's ownership, then
-validate and start the service:
+Work from the repository root in a clean checkout. Use a separate, private deployment directory and a fresh Bash session. Stop on any failed command. These Linux commands assume a rootful daemon without UID remapping and new paths. For existing data or rootless/user-namespace mounts, see the storage runbook first.
 
 ```sh
-cp .env.example .env
-# Edit .env and set HTTP_HOST to a specific LAN IP on this host.
-mkdir -p data
-sudo chown 10001:10001 data
-docker compose config
-docker compose up -d --build
-docker compose ps
-docker compose logs -f k7-controller
+umask 077
+DEPLOY=$(mktemp -d "$HOME/k7-deploy.XXXXXX") || exit 1
+export DEPLOY
+install -m 0600 docker-controller/.env.example "$DEPLOY/controller.env"
+sudo install -d -o 10001 -g 10001 -m 0750 "$DEPLOY/data" "$DEPLOY/secrets"
 ```
 
-The Compose service binds HTTP to exactly `HTTP_HOST:HTTP_PORT`. It has no
-published port mapping because host networking exposes that socket directly
-on the host. `HTTP_HOST` is required; an unset value causes Compose validation
-to fail. Do not select `0.0.0.0` or an address not assigned to the host.
+Set absolute host paths for `DATA_PATH` and `SECRETS_PATH` in the env file. Replace `HTTP_HOST` with the assigned Ethernet IP. Set `K7_HOST`, `K7_BIND_IP` and `K7_PORT` to the isolated simulator peer, local Wi-Fi IP and simulator port. For an offline-only rehearsal use `K7_HOST=127.0.0.1`, an unused port and an empty `K7_BIND_IP`. Check the rendered destination before launch. The controller initiates reads automatically. Keep real lamp networks disconnected. The example's default lamp address is reserved for a separately authorized deployment.
 
-`DATA_PATH` selects the host directory mounted at `/data`; it defaults to
-`./data` beside this Compose file. Keep this directory when replacing or
-upgrading the container. `DATA_DIR` inside the application is always `/data`.
-Back it up while the service is stopped or using an application-consistent
-backup procedure.
+### Standalone HTTPS and first sign-in
 
-The service restarts after failures and host reboot unless explicitly stopped.
-Compose gives the process 20 seconds to handle SIGTERM and shut down. Logs go
-to stdout/stderr and can be inspected with `docker compose logs`.
+Use `SECURITY_MODE=standalone`. Have the local CA issue a server certificate containing the exact `HTTP_HOST` IP in its subject alternative names, plus the LAN DNS name if clients use one. Use the PEM server certificate followed by its issuing chain, and the matching PEM private key. The liveness probe verifies the configured IP against the mounted certificate bundle. Install the CA in administrator clients' trust stores. Keep the CA signing key offline. From the repository root, set `CERT` and `KEY` to protected source paths, and install the files.
 
-## Configuration
+```sh
+sudo install -m 0444 "$CERT" "$DEPLOY/secrets/tls.crt"
+sudo install -m 0400 -o 10001 -g 10001 "$KEY" "$DEPLOY/secrets/tls.key"
+```
 
-The application validates these values at startup. Invalid values, missing
-`HTTP_HOST`, unavailable persistent storage or failure to bind the configured
-HTTP address prevent startup. Lamp unavailability does not.
+Generate a unique administrator password in a password manager. Disable shell tracing and session recording. From **Bash**, enter it without echo. The following provisions a new bootstrap file. Use the recovery procedure before replacing existing credentials.
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `TZ` | `Europe/Lisbon` | IANA timezone used for schedule interpretation. |
-| `K7_HOST` | `192.168.4.1` | Lamp unicast IP address. |
-| `K7_PORT` | `8266` | Lamp TCP port, 1–65535. |
-| `K7_BIND_IP` | unset | Optional host source IP for lamp connections. |
-| `K7_CONNECT_TIMEOUT` | `500ms` | TCP connect timeout; positive Go duration up to one minute. |
-| `K7_RESPONSE_TIMEOUT` | `5s` | Full lamp state response timeout; positive Go duration up to one minute. |
-| `HTTP_HOST` | required | Specific unicast host LAN address to bind. |
-| `HTTP_PORT` | `8080` | HTTP port, 1–65535. |
-| `DATA_DIR` | `/data` | Persistent application data directory in container. |
-| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
+```bash
+sudo -v
+read -r -s -p 'New administrator password: ' admin_secret
+echo
+printf '%s\n' "$admin_secret" | sudo install -m 0400 -o 10001 -g 10001 /dev/stdin "$DEPLOY/secrets/admin-password"
+unset admin_secret
+```
 
-Compose-only `DATA_PATH` controls the host side of the persistent bind mount.
-Do not put Wi-Fi passwords or lamp credentials in this environment file; the
-host owns Wi-Fi authentication.
+Keep the container paths from the example (`/run/secrets/tls.crt`, `/run/secrets/tls.key`, `/run/secrets/admin-password`). The bootstrap file accepts 1–1024 bytes with one optional final newline. The service persists a salted password verifier and session key in `/data/auth.json`. After signing in successfully and taking a protected backup, remove the disposable bootstrap file from the mount. Retain the password in the password manager. An existing valid auth store takes precedence on restart. [Credential and certificate recovery](../docs/docker-controller/troubleshooting.md)
 
-## Network setup and security
+### Trusted reverse proxy
 
-Configure the Linux host's network manager (NetworkManager, systemd-networkd,
-netplan or another supported host tool) to:
+Use `SECURITY_MODE=trusted-proxy`, empty `TLS_CERT_FILE=` and `TLS_KEY_FILE=`, the same bootstrap procedure, and narrowly scoped `TRUSTED_PROXY_CIDRS`. Prefer a local proxy with `HTTP_HOST=127.0.0.1` and `TRUSTED_PROXY_CIDRS=127.0.0.1/32`. The external listener terminates trusted HTTPS on the Ethernet address. For a remote proxy, allow only its backend source and local health probe on the host firewall, include the backend bind IP as a host prefix for the probe, and protect the private proxy-to-backend hop. Anyone with access to that plaintext hop can observe session credentials.
 
-- Keep Ethernet as the default route for home LAN/Internet traffic.
-- Associate Wi-Fi with the lamp AP and provide only a connected lamp subnet
-  route; do not install a competing default gateway or DNS on that interface.
-- Reconnect Wi-Fi after lamp/AP or host network restarts.
-- Assign the chosen `HTTP_HOST` address locally and, if used, assign
-  `K7_BIND_IP` locally.
+Configure the proxy's exact external virtual host. Overwrite client forwarding headers, set one `X-Forwarded-Proto: https`, one `X-Forwarded-Host` equal to the allowed external host (including its non-default port), and one `X-Forwarded-For` derived from the connection peer. Discard client-supplied identity headers. Preserve the browser's Origin and cookies. Application login and CSRF validation still apply. Verify a login from the external HTTPS URL and a denied direct backend connection from a non-proxy client. [Host firewall checks](../docs/docker-controller/networking.md)
 
-Check route selection before deployment with `ip route get <lamp-ip>` and
-confirm the selected source address and output device. A source bind does not
-create a route. Do not add IP forwarding, NAT, a bridge between Wi-Fi and
-Ethernet, or container-managed Wi-Fi configuration.
+### Loopback-only development
 
-If the home network and lamp AP use overlapping subnets (for example both use
-`192.168.4.0/24`), routing to the lamp is ambiguous. Change the home LAN subnet
-or configure an explicit host-specific route through the lamp-facing Wi-Fi
-connection. Do not add a broad route or automatic NAT workaround.
+For disposable local tests, explicitly set `SECURITY_MODE=insecure-development`, `HTTP_HOST=127.0.0.1`, empty TLS paths and a bootstrap file. Use a separate private data directory, an unused loopback simulator port and no proxy, tunnel or external port mapping. Log in over loopback HTTP. Check for the startup warning and security mode in authenticated status. Standalone and proxy configuration failures require correction before restart.
 
-Host networking removes Docker's port-mapping and network-namespace isolation.
-The controller's HTTP API is an unauthenticated control interface, so restrict
-inbound TCP on `HTTP_PORT` to trusted home LAN clients with the host firewall
-(for example, nftables, ufw or firewalld). Do not forward the port from the
-Internet. Review existing host firewall policy because Docker host networking
-does not provide an isolated published-port rule. Restrict outbound access to
-the lamp address and port where practical. The container requests no
-privileged mode, extra Linux capabilities, Docker socket or routing changes.
+## Build and start
 
-The API/UI remains available during lamp outages. Docker health runs
-`k7-controller healthcheck`, which checks only `GET /health/live`; it does not
-check readiness or lamp reachability. Readiness is available separately at
-`/health/ready` and application/connection diagnostics at
-`/api/controller/status`.
+Run from the root of the clean candidate checkout. Shell settings override the env file, so clear conflicting overrides first. Compose interpolates build identity even for commands that use an existing local image. Keep the same shell (or re-export the values from the same checkout) for the commands in these runbooks.
 
-## Offline operation and upgrades
+```sh
+export SOURCE_REVISION="$(git rev-parse --verify HEAD)"
+export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+export SOURCE_DATE="$(git log -1 --format=%cI)"
+export COMPOSE_ENV_FILES="$DEPLOY/controller.env"
+dc() { docker compose --env-file "$DEPLOY/controller.env" -f docker-controller/docker-compose.yml "$@"; }
+dc config --quiet
+dc config | grep -E 'source:|HTTP_HOST:|HTTP_PORT:|K7_HOST:|K7_BIND_IP:|K7_PORT:|SECURITY_MODE:|DATA_DIR_ALLOW_FOREIGN_OWNER:'
+```
 
-The image includes the canonical `shared-ui/` assets and the repository's
-reviewed `community-presets/index.json` at
-`/usr/share/k7-controller/shared-ui/` and
-`/usr/share/k7-controller/community-presets/index.json`. The executable must
-inject these local directories/files into the API and community-preset service;
-the UI and local preset API must not depend on the UI's public Internet
-fallback. The controller and its UI then run without Internet access at
-runtime. Download/build the image while connected, then retain host access to
-the controller LAN address. Host clock and timezone configuration remain
-important to time-based lighting behavior.
+Confirm that the paths, simulated destination and listener are correct. Stop on an unexpected value. The Make target uses `COMPOSE_ENV_FILES` and requires a clean Git tree.
 
-To upgrade, preserve `.env` and `DATA_PATH`, obtain the new source/image, then
-run `docker compose up -d --build`. To stop, use `docker compose down`; this
-leaves the bind-mounted data directory intact. Removing that host directory
-deletes controller state.
+```sh
+make compose-build
+dc up -d --no-build --pull never --wait --wait-timeout 90
+dc ps
+dc exec -T k7-controller /usr/local/bin/k7-controller --version
+dc exec -T k7-controller /usr/local/bin/k7-controller healthcheck
+```
 
-## Validation notes
+The service runs as UID/GID 10001 with a read-only root filesystem, a writable external `/data`, read-only secret mount and host networking. It logs to stdout/stderr. Docker restarts it after an unexpected exit or host reboot when the daemon is enabled and the service has not been explicitly stopped. `dc stop` allows 20 seconds for graceful shutdown. UI assets and presets are bundled for offline use. Prepare and retain the image before disconnecting Internet access.
 
-The executable implementation is integrated sequentially after the parallel
-workstreams. Until `cmd/k7-controller` and its HTTP handlers are present, the
-Docker image cannot be built and runtime health, SIGTERM, persistence and lamp
-offline behavior cannot be exercised end-to-end. The image build also checks
-that the packaged UI entry points, vendor CSS and local preset index are
-present. Validate Compose with a configured `.env`; host networking behavior
-must be validated on the target Linux host, not inferred from Docker Desktop.
+Browse to the configured HTTPS origin (loopback HTTP for development). Sign in, open `/api/controller/status` in another tab on that origin and verify the model, clock, lamp connection, desired and last attempted output. Health checks are independent of lamp availability. `/health/live` reports process liveness, `/health/ready` reports local initialization and persistence, and authenticated `/api/controller/status` gives diagnostics. For standalone HTTPS, set `CA` to the trusted public CA file and `ORIGIN` to the exact HTTPS origin without a trailing slash. Check for ready and HTTP 401 respectively.
+
+```sh
+curl --noproxy '*' --cacert "$CA" --max-time 5 --fail "$ORIGIN/health/ready"
+curl --noproxy '*' --cacert "$CA" --max-time 5 -sS -o /dev/null -w '%{http_code}\n' "$ORIGIN/api/controller/status"
+```
+
+A healthy container alone cannot establish that lighting automation is delivering output.
+
+## Configuration reference
+
+| Variable | Operator setting |
+|---|---|
+| HTTP_HOST, HTTP_PORT | Required assigned unicast IP and port (default 8080). Bind errors stop startup. |
+| K7_HOST, K7_PORT, K7_BIND_IP | Peer unicast IP literal (default 192.168.4.1, override for rehearsal), port (default 8266), optional assigned source. DNS names are unsupported. |
+| K7_CONNECT_TIMEOUT, K7_RESPONSE_TIMEOUT | Default 500ms for dial and 5s for the entire state response. Positive Go durations up to 1m. |
+| TZ, LOG_LEVEL | IANA schedule timezone (default Europe/Lisbon). Log level debug, info, warn or error. |
+| SECURITY_MODE, TRUSTED_PROXY_CIDRS | Standalone by default. Configure trusted peers only for proxy mode. |
+| TLS_CERT_FILE, TLS_KEY_FILE, ADMIN_PASSWORD_FILE | Paths in the container. Store only paths in configuration. |
+| DATA_DIR, DATA_PATH, SECRETS_PATH | Container data mount /data, host data directory, host secret directory. |
+| DATA_DIR_ALLOW_FOREIGN_OWNER | Compose passes this option through with default false. It applies only to directory ownership. |
+
+[Backup, upgrade and rollback](../docs/docker-controller/backup-and-recovery.md) · [Troubleshooting](../docs/docker-controller/troubleshooting.md) · [Task 08 evidence](../docs/docker-controller/reports/08-native-linux-and-operator-evidence.md) · [Runtime contracts](../docs/docker-controller/interface-contracts.md)
