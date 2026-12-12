@@ -1,0 +1,6 @@
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:416: Post "http://127.0.0.1:34507/auth/login": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+--- FAIL: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (9.83s)
+FAIL
+FAIL	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	9.838s
+FAIL

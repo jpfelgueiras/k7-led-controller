@@ -925,17 +925,21 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 10 — approved audit remediation implementation and integration.
+Current phase: Stage 11 — native Linux and container acceptance validation.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
-ESP32-derived automation. Workstreams 01–05 have been integrated into
-`feature/docker-controller`; Stage A production consumer tests passed. Task 06
-application assembly is implemented with the executable, configuration,
-atomic persistence, offline startup, API services, health snapshots and
-serialized current-state reconciliation. Stages A and B passed, and Stage C
-AMD64/ARM64 Docker Desktop validation passed. The application is not hardware
-verified and full ESP32 feature parity is not established.
+ESP32-derived automation. Tasks 01–09 and supplemental 01B are integrated into
+`feature/docker-controller`; Stage 10 remediation is recorded in
+`docs/docker-controller/reports/audit/09-remediation-results.md`. Stage 11
+validated the exact runtime candidate on a Debian 13.8 AMD64 VM, built and ran
+AMD64 and emulated ARM64 OCI images, exercised all three security modes, and
+passed `make check` and 12 Linux Playwright cases. The full race suite failed
+two tests, Trivy reported 57 HIGH findings per architecture, and the repository
+image-scan target did not accept its OCI archive. Native Wi-Fi/source/firewall
+and unsynchronized/error/recovery clock evidence remain incomplete. The
+application is not hardware verified and full ESP32 feature parity is not
+established.
 
 Current runtime decisions remain the 500ms connect timeout, 5s full-response
 timeout, bounded write/drain (drain is not ACK evidence), required specific
@@ -945,7 +949,7 @@ valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
 transient ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the remediation strategy. Tasks 01, 01B, 02, 03, 04, 05, 06 Go consumers, 07, and 09 are integrated. Playwright browser acceptance and Task 08 operator/native-Linux evidence are in progress in isolated worktrees. A Stage 10 review found and corrected the missing production clock trust provider with a Linux read-only `adjtimex` adapter; the packaged non-root container and native Linux clock status still require verification. The Docker daemon is currently unresponsive, so current image/runtime and scanning checks are blocked. No hardware communication is authorized. Native Linux routing, lamp behavior and ACK semantics remain unverified.
+The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the remediation strategy. Stage 11 evidence is in `docs/docker-controller/reports/audit/10-stage11-native-linux.md`; it is based on runtime candidate `71bffdc4400a2fd7060f97be1631d573218cc884` and documents the exact OCI identifiers, test results, scan findings and limitations. The synchronized Linux `adjtimex` query works in the non-root image, but live invalid/error/recovery states remain unverified. Only the management Ethernet route was available; C-23's simulator Wi-Fi/source/firewall procedure remains open. No hardware communication is authorized. Lamp behavior and ACK semantics remain unverified.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

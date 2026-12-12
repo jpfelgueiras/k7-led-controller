@@ -1,0 +1,11 @@
+trivy image --input docker-controller/build/k7-controller.oci --platform linux/amd64 --severity HIGH,CRITICAL --exit-code 1
+2026-12-12T16:18:16Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-12T16:18:16Z	INFO	[secret] Secret scanning is enabled
+2026-12-12T16:18:16Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-12T16:18:16Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2026-12-12T16:18:16Z	FATAL	Fatal error	run error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize archive image: 2 errors occurred:
+	* unable to open docker-controller/build/k7-controller.oci as a Docker image: file manifest.json not found in tar
+	* unable to open docker-controller/build/k7-controller.oci as an OCI Image: stat docker-controller/build/k7-controller.oci/index.json: not a directory
+
+
+make: *** [Makefile:49: image-scan] Error 1

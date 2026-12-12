@@ -1,0 +1,293 @@
+mkdir -p docker-controller/build
+docker buildx build --platform linux/amd64,linux/arm64 \
+	--tag k7-controller:stage11-71bffdc4 \
+	--build-arg VERSION=stage11-71bffdc4 \
+	--build-arg SOURCE_REVISION=71bffdc4400a2fd7060f97be1631d573218cc884 \
+	--build-arg SOURCE_DATE=2026-12-12T09:42:50Z \
+	--build-arg SOURCE_DATE_EPOCH=1797068570 \
+	--sbom=true --provenance=mode=max \
+	--output=type=oci,dest=docker-controller/build/k7-controller.oci \
+	--file docker-controller/Dockerfile .
+#0 building with "k7-validation" instance using docker-container driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.34kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1.7.1@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#2 DONE 1.5s
+
+#3 docker-image://docker.io/docker/dockerfile:1.7.1@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+#3 resolve docker.io/docker/dockerfile:1.7.1@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 0.0s done
+#3 sha256:96918c57e42509b97f10c074d80672ecdbd3bb7dcd38c1bd95960cf291207416 0B / 11.98MB 0.2s
+#3 sha256:96918c57e42509b97f10c074d80672ecdbd3bb7dcd38c1bd95960cf291207416 11.98MB / 11.98MB 0.3s done
+#3 extracting sha256:96918c57e42509b97f10c074d80672ecdbd3bb7dcd38c1bd95960cf291207416 0.1s done
+#3 DONE 0.5s
+
+#4 resolve image config for docker-image://docker.io/docker/buildkit-syft-scanner:stable-1
+#4 DONE 1.0s
+
+#5 [linux/amd64 internal] load metadata for docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#5 ...
+
+#6 [linux/arm64 internal] load metadata for docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#6 DONE 1.0s
+
+#5 [linux/amd64 internal] load metadata for docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#5 DONE 1.0s
+
+#7 [linux/amd64 internal] load metadata for docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#7 DONE 1.1s
+
+#8 [internal] load .dockerignore
+#8 transferring context: 972B done
+#8 DONE 0.1s
+
+#9 [internal] load build context
+#9 transferring context: 1.17MB 0.0s done
+#9 DONE 0.2s
+
+#10 docker-image://docker.io/docker/buildkit-syft-scanner:stable-1
+#10 resolve docker.io/docker/buildkit-syft-scanner:stable-1 0.3s done
+#10 DONE 0.3s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 resolve docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66 0.1s done
+#11 ...
+
+#12 [linux/amd64 assets 1/3] COPY shared-ui/ /usr/share/k7-controller/shared-ui/
+#12 DONE 0.4s
+
+#13 [linux/amd64 runtime  1/10] FROM docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#13 resolve docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 0.1s done
+#13 sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 18.87MB / 29.84MB 0.3s
+#13 sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 29.84MB / 29.84MB 0.5s
+#13 sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 29.84MB / 29.84MB 0.9s done
+#13 DONE 1.4s
+
+#14 [linux/amd64 assets 2/3] COPY community-presets/index.json /usr/share/k7-controller/community-presets/index.json
+#14 DONE 0.8s
+
+#15 [linux/arm64 runtime  1/10] FROM docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#15 resolve docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 0.1s done
+#15 sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 17.83MB / 30.20MB 0.8s
+#15 sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 23.07MB / 30.20MB 0.9s
+#15 sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 27.26MB / 30.20MB 1.1s
+#15 sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 30.20MB / 30.20MB 1.2s
+#15 ...
+
+#16 [linux/amd64 assets 3/3] COPY pc-bridge/internal/bridge/presets.json /usr/share/k7-controller/presets.json
+#16 DONE 1.7s
+
+#13 [linux/amd64 runtime  1/10] FROM docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#13 extracting sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 1.7s done
+#13 DONE 3.1s
+
+#10 docker-image://docker.io/docker/buildkit-syft-scanner:stable-1
+#10 sha256:4c75f487f59df4c8ccc481467511872a45bb182df47aa4f82fa7737631cbb673 51.75MB / 51.75MB 2.5s done
+#10 DONE 3.1s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 DONE 3.2s
+
+#15 [linux/arm64 runtime  1/10] FROM docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+#15 sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 30.20MB / 30.20MB 2.6s done
+#15 extracting sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6
+#15 extracting sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6 1.8s done
+#15 DONE 5.0s
+
+#10 docker-image://docker.io/docker/buildkit-syft-scanner:stable-1
+#10 extracting sha256:4c75f487f59df4c8ccc481467511872a45bb182df47aa4f82fa7737631cbb673 1.8s done
+#10 DONE 4.9s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 sha256:d2adcb2707c57c0dd7d2d1df88011a99a1b05dd74f65e5c6b04f592e0f600485 126B / 126B 0.3s done
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 46.14MB / 71.08MB 2.0s
+#11 sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 48.23MB / 66.72MB 1.8s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 11.53MB / 92.58MB 1.8s
+#11 sha256:a4edf9c328e814bd91b20c8e2211065489ebf15a16c7663d68a880660dfc897d 23.87MB / 23.87MB 1.5s done
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 0B / 48.52MB 0.2s
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 50.33MB / 71.08MB 2.1s
+#11 sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 54.53MB / 66.72MB 2.1s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 16.78MB / 92.58MB 2.1s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 5.24MB / 48.52MB 0.5s
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 55.57MB / 71.08MB 2.4s
+#11 sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 60.82MB / 66.72MB 2.4s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 10.49MB / 48.52MB 0.8s
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 60.82MB / 71.08MB 2.7s
+#11 sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 66.72MB / 66.72MB 2.7s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 23.07MB / 92.58MB 2.7s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 14.68MB / 48.52MB 0.9s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 19.92MB / 48.52MB 1.1s
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 66.06MB / 71.08MB 3.0s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 29.36MB / 92.58MB 3.0s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 24.12MB / 48.52MB 1.2s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 28.31MB / 48.52MB 1.4s
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 71.08MB / 71.08MB 3.3s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 35.65MB / 92.58MB 3.3s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 35.65MB / 48.52MB 1.5s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 42.99MB / 48.52MB 1.7s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 42.99MB / 92.58MB 3.6s
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 48.52MB / 48.52MB 1.8s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 50.33MB / 92.58MB 3.9s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 66.06MB / 92.58MB 4.2s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 74.45MB / 92.58MB 4.4s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 87.03MB / 92.58MB 4.5s
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 92.58MB / 92.58MB 4.7s
+#11 sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 66.72MB / 66.72MB 6.8s done
+#11 sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 92.58MB / 92.58MB 6.8s done
+#11 sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 71.08MB / 71.08MB 6.9s done
+#11 sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 48.52MB / 48.52MB 5.0s done
+#11 extracting sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6
+#11 extracting sha256:8cb71386cfcfc55b27b559f73c6d5c0cdcb93b83be8281314116e271cc42cea6 1.6s done
+#11 DONE 11.8s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 extracting sha256:a4edf9c328e814bd91b20c8e2211065489ebf15a16c7663d68a880660dfc897d
+#11 extracting sha256:a4edf9c328e814bd91b20c8e2211065489ebf15a16c7663d68a880660dfc897d 0.5s done
+#11 DONE 12.3s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 extracting sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff
+#11 extracting sha256:c6c71fff0869aa9bd48cf80d66e30b83adc9a3fe5e77dd9aaf266282c6ec64ff 1.9s done
+#11 DONE 14.2s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 extracting sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b
+#11 extracting sha256:e965c67be351c8a2a7fda80acf059ce130393d3560d250f8852002359651993b 4.0s done
+#11 DONE 18.2s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 extracting sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095
+#11 extracting sha256:ef1dbfdbb5d59bdeac07b1398a9f0808b453513bf6a76eb3ffd509a284483095 5.0s done
+#11 DONE 23.2s
+
+#11 [linux/amd64 build  1/10] FROM docker.io/library/golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+#11 extracting sha256:d2adcb2707c57c0dd7d2d1df88011a99a1b05dd74f65e5c6b04f592e0f600485 0.0s done
+#11 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0.0s done
+#11 DONE 23.2s
+
+#17 [linux/amd64 build  2/10] WORKDIR /src/docker-controller
+#17 DONE 0.8s
+
+#18 [linux/amd64 build  3/10] COPY docker-controller/go.mod ./
+#18 DONE 0.1s
+
+#19 [linux/amd64 build  4/10] RUN go mod download
+#19 0.155 go: no module dependencies to download
+#19 DONE 0.2s
+
+#20 [linux/amd64->arm64 build  4/10] RUN go mod download
+#20 0.161 go: no module dependencies to download
+#20 DONE 0.2s
+
+#21 [linux/amd64 build  5/10] COPY docker-controller/cmd/ ./cmd/
+#21 DONE 0.1s
+
+#22 [linux/amd64->arm64 build  5/10] COPY docker-controller/cmd/ ./cmd/
+#22 DONE 0.1s
+
+#23 [linux/amd64 build  6/10] COPY docker-controller/internal/ ./internal/
+#23 DONE 0.1s
+
+#24 [linux/amd64->arm64 build  6/10] COPY docker-controller/internal/ ./internal/
+#24 DONE 0.1s
+
+#25 [linux/amd64 build  7/10] COPY shared-ui/ /asset-check/shared-ui/
+#25 DONE 0.1s
+
+#26 [linux/amd64->arm64 build  7/10] COPY shared-ui/ /asset-check/shared-ui/
+#26 DONE 0.1s
+
+#27 [linux/amd64 build  8/10] COPY community-presets/index.json /asset-check/community-presets/index.json
+#27 DONE 0.1s
+
+#28 [linux/amd64->arm64 build  8/10] COPY community-presets/index.json /asset-check/community-presets/index.json
+#28 DONE 0.1s
+
+#29 [linux/amd64 build  9/10] COPY pc-bridge/internal/bridge/presets.json /asset-check/presets.json
+#29 DONE 0.1s
+
+#30 [linux/amd64->arm64 build  9/10] COPY pc-bridge/internal/bridge/presets.json /asset-check/presets.json
+#30 DONE 0.1s
+
+#31 [linux/amd64->arm64 build 10/10] RUN test -n "1797068570" && test -n "stage11-71bffdc4" && test -n "71bffdc4400a2fd7060f97be1631d573218cc884" && test -n "2026-12-12T09:42:50Z"     && test -s /asset-check/shared-ui/index.html     && test -s /asset-check/shared-ui/mobile.html     && test -s /asset-check/shared-ui/vendor/bootstrap.min.css     && test -s /asset-check/community-presets/index.json     && test -s /asset-check/presets.json     && mkdir -m 0750 -p /out/data     && CGO_ENABLED=0 GOOS=linux GOARCH=arm64     go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=stage11-71bffdc4 -X main.revision=71bffdc4400a2fd7060f97be1631d573218cc884"     -o /out/k7-controller ./cmd/k7-controller
+#31 ...
+
+#32 [linux/amd64 build 10/10] RUN test -n "1797068570" && test -n "stage11-71bffdc4" && test -n "71bffdc4400a2fd7060f97be1631d573218cc884" && test -n "2026-12-12T09:42:50Z"     && test -s /asset-check/shared-ui/index.html     && test -s /asset-check/shared-ui/mobile.html     && test -s /asset-check/shared-ui/vendor/bootstrap.min.css     && test -s /asset-check/community-presets/index.json     && test -s /asset-check/presets.json     && mkdir -m 0750 -p /out/data     && CGO_ENABLED=0 GOOS=linux GOARCH=amd64     go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=stage11-71bffdc4 -X main.revision=71bffdc4400a2fd7060f97be1631d573218cc884"     -o /out/k7-controller ./cmd/k7-controller
+#32 DONE 21.6s
+
+#31 [linux/amd64->arm64 build 10/10] RUN test -n "1797068570" && test -n "stage11-71bffdc4" && test -n "71bffdc4400a2fd7060f97be1631d573218cc884" && test -n "2026-12-12T09:42:50Z"     && test -s /asset-check/shared-ui/index.html     && test -s /asset-check/shared-ui/mobile.html     && test -s /asset-check/shared-ui/vendor/bootstrap.min.css     && test -s /asset-check/community-presets/index.json     && test -s /asset-check/presets.json     && mkdir -m 0750 -p /out/data     && CGO_ENABLED=0 GOOS=linux GOARCH=arm64     go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=stage11-71bffdc4 -X main.revision=71bffdc4400a2fd7060f97be1631d573218cc884"     -o /out/k7-controller ./cmd/k7-controller
+#31 DONE 21.6s
+
+#33 [linux/amd64 runtime  2/10] COPY --from=build /out/k7-controller /usr/local/bin/k7-controller
+#33 DONE 0.1s
+
+#34 [linux/arm64 runtime  2/10] COPY --from=build /out/k7-controller /usr/local/bin/k7-controller
+#34 DONE 0.1s
+
+#35 [linux/amd64 runtime  3/10] COPY --from=assets /usr/share/k7-controller/shared-ui/ /usr/share/k7-controller/shared-ui/
+#35 DONE 0.1s
+
+#36 [linux/arm64 runtime  3/10] COPY --from=assets /usr/share/k7-controller/shared-ui/ /usr/share/k7-controller/shared-ui/
+#36 DONE 0.1s
+
+#37 [linux/amd64 runtime  4/10] COPY --from=assets /usr/share/k7-controller/community-presets/index.json /usr/share/k7-controller/community-presets/index.json
+#37 DONE 0.1s
+
+#38 [linux/arm64 runtime  4/10] COPY --from=assets /usr/share/k7-controller/community-presets/index.json /usr/share/k7-controller/community-presets/index.json
+#38 DONE 0.1s
+
+#39 [linux/arm64 runtime  5/10] COPY --from=assets /usr/share/k7-controller/presets.json /usr/share/k7-controller/presets.json
+#39 DONE 0.1s
+
+#40 [linux/amd64 runtime  5/10] COPY --from=assets /usr/share/k7-controller/presets.json /usr/share/k7-controller/presets.json
+#40 DONE 0.1s
+
+#41 [linux/arm64 runtime  6/10] COPY LICENSE /usr/share/licenses/k7-controller/LICENSE
+#41 DONE 0.1s
+
+#42 [linux/amd64 runtime  6/10] COPY LICENSE /usr/share/licenses/k7-controller/LICENSE
+#42 DONE 0.1s
+
+#43 [linux/arm64 runtime  7/10] COPY --from=build /usr/local/go/LICENSE /usr/share/licenses/k7-controller/Go-LICENSE
+#43 DONE 0.1s
+
+#44 [linux/amd64 runtime  7/10] COPY --from=build /usr/local/go/LICENSE /usr/share/licenses/k7-controller/Go-LICENSE
+#44 DONE 0.1s
+
+#45 [linux/arm64 runtime  8/10] COPY --from=build /usr/local/go/PATENTS /usr/share/licenses/k7-controller/Go-PATENTS
+#45 DONE 0.1s
+
+#46 [linux/amd64 runtime  8/10] COPY --from=build /usr/local/go/PATENTS /usr/share/licenses/k7-controller/Go-PATENTS
+#46 DONE 0.1s
+
+#47 [linux/arm64 runtime  9/10] COPY --from=build --chown=10001:10001 /out/data/ /data/
+#47 DONE 0.1s
+
+#48 [linux/amd64 runtime  9/10] COPY --from=build --chown=10001:10001 /out/data/ /data/
+#48 DONE 0.1s
+
+#49 [linux/amd64] generating sbom using docker.io/docker/buildkit-syft-scanner:stable-1
+#49 0.223 time="2026-12-12T16:17:46Z" level=info msg="starting syft scanner for buildkit v1.13.0"
+#49 DONE 2.1s
+
+#50 [linux/arm64] generating sbom using docker.io/docker/buildkit-syft-scanner:stable-1
+#50 0.206 time="2026-12-12T16:17:46Z" level=info msg="starting syft scanner for buildkit v1.13.0"
+#50 DONE 2.1s
+
+#51 exporting to oci image format
+#51 exporting layers
+#51 exporting layers 3.0s done
+#51 exporting manifest sha256:6f2b5bd79ea8f7896d849aca0230fb6d3ec6bdc0fdba0fdde72e96de7a15be6a 0.1s done
+#51 exporting config sha256:dad6bec57e6fbd1a532d109d120a5d496203d8f6a73e7e19c00f3f1c33551fbf 0.0s done
+#51 exporting attestation manifest sha256:0610b21fd7a4ff6957ddfc07635b93bb00a180d981da47060c20ec7e596d45b8
+#51 exporting attestation manifest sha256:0610b21fd7a4ff6957ddfc07635b93bb00a180d981da47060c20ec7e596d45b8 0.1s done
+#51 exporting manifest sha256:7c40beab98f97013388c52f0d54ea449831c22904c8b335b0d6690b485df83ad 0.0s done
+#51 exporting config sha256:ca9dbd611ac155521b9da785bcca293878ddb5cc27023ba582434293aa06887c 0.1s done
+#51 exporting attestation manifest sha256:b08c28c277b24d5563206f2714fe5bdfd4000e5638d7a24da768621e7567eb90
+#51 exporting attestation manifest sha256:b08c28c277b24d5563206f2714fe5bdfd4000e5638d7a24da768621e7567eb90 0.0s done
+#51 exporting manifest list sha256:ca6148c42774e5f5e574a42e2893fdaab20f28f7ebeafd8156e93b3d677ce6d3 0.0s done
+#51 sending tarball
+#51 sending tarball 0.7s done
+#51 DONE 5.8s

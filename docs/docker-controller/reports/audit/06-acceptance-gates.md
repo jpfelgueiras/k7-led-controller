@@ -3,19 +3,21 @@
 **Baseline:** ee0e30a95f8031e2a7983aedbea152f9322695e7
 **Current status:** **NO-GO at every gate.** All three independent reviewers recommend NO-GO for physical hardware testing. This is a formal gate failure, not a request for hardware access.
 
+**Stage 11 update:** Exact AMD64 and QEMU-emulated ARM64 images were built and exercised on Debian 13.8. Hardened runtime, security modes, storage/restore, offline assets, browser tests and synchronized non-root clock query produced native evidence. The full race suite failed two tests; Trivy found 57 HIGH findings per architecture; the configured OCI scan target failed; C-23 Wi-Fi/two-host testing and C-35 live clock-state transitions remain open. These results do not change any gate disposition: A–E remain NO-GO.
+
 These gates are separate decisions with explicit dependencies: Gate B requires Gate A; Gate C requires Gate B; Gate D requires release criteria and Gate A safety evidence for each supported target, but does not require the 30-day Gate C qualification; Gate E requires parity evidence and hardware evidence wherever semantics require it. Passing one gate never implies another. A reviewer recommendation, test pass, Docker image build or simulator result is not a waiver. Hardware work requires separate explicit user authorization after prerequisites pass.
 
 ## Gate A — Safe isolated bench testing
 
 **Purpose:** Exercise a physical K7 lamp disconnected from any stocked aquarium, with a human observer and independent output observation.
 
-**Current decision: NO-GO.** C-36's clock-sync correction has passed regression and independent source review. C-35 still lacks native non-root Linux/container clock-provider evidence. The Docker daemon is unavailable, so exact-image validation cannot be performed. Native Linux routing/firewall evidence and the final independent gate review remain outstanding; the written bench protocol and separate specific authorization are still required.
+**Current decision: NO-GO.** Stage 11 built and exercised exact AMD64 and QEMU-emulated ARM64 images, and verified a synchronized read-only clock query in the non-root image. The full race suite failed two tests; Trivy found 57 HIGH findings per architecture; the OCI scan target failed. Live invalid/error/recovery clock states, simulator Wi-Fi/source/firewall evidence, the final independent gate review, written bench protocol and separate specific authorization remain outstanding.
 
 **Entry criteria:**
 
 1. C-01, C-06, C-07, C-08, C-09, C-14, C-15 and C-36 are corrected or explicitly treated under an approved deviation, and independently reviewed. C-35 requires native Linux confirmation that the packaged unprivileged process can query host clock synchronization state and transitions from fail-closed to valid only under the documented conditions.
 2. No unresolved high-severity software safety finding remains; medium items that can alter command ordering/output are closed.
-3. Full unit, race, simulator, assembled app and UI tests pass on the final candidate.
+3. Full unit, race, simulator, assembled app and UI tests pass on the final candidate. Stage 11's race suite failed in internal/app and tests/consumers, so this criterion is not met.
 4. Native Linux host networking/source binding/firewall checks pass with simulator only.
 5. A written bench protocol names lamp model/firmware, command scope, safe low-intensity schedule, independent measurement, observer, abort criteria, rollback and power/network recovery steps.
 6. User separately authorizes the specific isolated lamp test. No stocked aquarium is involved.

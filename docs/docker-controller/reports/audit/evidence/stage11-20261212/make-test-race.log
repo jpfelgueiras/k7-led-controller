@@ -1,0 +1,29 @@
+cd docker-controller && go test -race ./...
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	3.910s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	43.778s
+2026/12/12 16:14:30 INFO controller application started version=dev lamp_host=192.168.4.1
+2026/12/12 16:14:43 WARN lamp connection unavailable error="context deadline exceeded"
+2026/12/12 16:14:43 INFO lamp connection restored name=""
+--- FAIL: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (13.30s)
+    --- FAIL: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.01s)
+        runtime_test.go:84: GET /api/controller/status = 200 {"version":"dev","uptime":13286365576,"lamp":{"connection":"disconnected","last_error":"context deadline exceeded","acknowledgements_verified":false},"automation":{"running":true,"current_mode":"auto","next_evaluation_at":"2026-12-12T17:00:00Z","last_evaluated_at":"2026-12-12T16:14:31.435427757Z"},"output":{"desired":[10,20,30,0,0,0],"desired_at":"2026-12-12T16:14:31.435427757Z","unknown":true},"clock":{"validity":"valid"},"model":{"configured":"k7mini","mismatch":false,"reconciliation_required":false},"security":{"mode":"insecure-development","authentication_enabled":true,"tls_active":false,"warning":"INSECURE DEVELOPMENT MODE: loopback-only HTTP; application authentication remains enabled."},"timed_mode":{"state":"inactive"}}
+2026/12/12 16:14:46 INFO controller application started version=dev lamp_host=192.168.4.1
+2026/12/12 16:14:47 INFO lamp connection restored name=""
+FAIL
+FAIL	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	27.098s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	1.058s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	1.033s
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	1.016s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	1.027s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	1.180s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	18.485s
+--- FAIL: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (11.95s)
+    consumers_test.go:416: Post "http://127.0.0.1:46605/auth/login": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+FAIL
+FAIL	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	11.976s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	1.019s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	1.119s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	1.016s
+FAIL
+make: *** [Makefile:17: test-race] Error 1

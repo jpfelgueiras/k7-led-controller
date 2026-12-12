@@ -1,0 +1,40 @@
+cd docker-controller && go vet ./...
+cd docker-controller && go test ./...
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	2.554s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	18.249s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	(cached)
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	(cached)
+python3 docker-controller/packaging_test.py
+test_build_context_contains_canonical_ui_and_local_presets (__main__.PackagingRegressionTests.test_build_context_contains_canonical_ui_and_local_presets) ... ok
+test_buildkit_applies_root_ignore_rules_to_context (__main__.PackagingRegressionTests.test_buildkit_applies_root_ignore_rules_to_context) ... ok
+test_compose_fails_closed_without_http_host (__main__.PackagingRegressionTests.test_compose_fails_closed_without_http_host) ... ok
+test_env_example_matches_runtime_defaults_without_plaintext_credentials (__main__.PackagingRegressionTests.test_env_example_matches_runtime_defaults_without_plaintext_credentials) ... ok
+test_runtime_contract_timeout_health_storage_and_host_network (__main__.PackagingRegressionTests.test_runtime_contract_timeout_health_storage_and_host_network) ... ok
+test_build_context_filters_tests_fixtures_and_secrets (__main__.ReleasePackagingTests.test_build_context_filters_tests_fixtures_and_secrets) ... ok
+test_compose_keeps_host_network_and_hardened_runtime (__main__.ReleasePackagingTests.test_compose_keeps_host_network_and_hardened_runtime) ... ok
+test_digest_pinned_multiarch_base_images (__main__.ReleasePackagingTests.test_digest_pinned_multiarch_base_images) ... ok
+test_dockerfile_metadata_notices_and_asset_inputs (__main__.ReleasePackagingTests.test_dockerfile_metadata_notices_and_asset_inputs) ... ok
+test_env_example_has_modes_without_embedded_credentials (__main__.ReleasePackagingTests.test_env_example_has_modes_without_embedded_credentials) ... ok
+test_server_read_bounds_and_security_wiring_are_explicit (__main__.ReleasePackagingTests.test_server_read_bounds_and_security_wiring_are_explicit) ... ok
+test_bootstrap_secret_permissions_and_size_limits_fail_closed (__main__.SafeProcessTests.test_bootstrap_secret_permissions_and_size_limits_fail_closed) ... ok
+test_insecure_development_is_loopback_warned_and_authenticated (__main__.SafeProcessTests.test_insecure_development_is_loopback_warned_and_authenticated) ... ok
+test_standalone_bootstrap_login_health_body_deadline_and_persistence (__main__.SafeProcessTests.test_standalone_bootstrap_login_health_body_deadline_and_persistence) ... ok
+test_standalone_rejects_a_mismatched_tls_pair_before_auth_bootstrap (__main__.SafeProcessTests.test_standalone_rejects_a_mismatched_tls_pair_before_auth_bootstrap) ... ok
+test_trusted_proxy_keeps_login_and_only_local_proxy_metadata (__main__.SafeProcessTests.test_trusted_proxy_keeps_login_and_only_local_proxy_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 34.742s
+
+OK
+mkdir -p docker-controller/build
+go -C docker-controller build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=dev -X main.revision=71bffdc4400a2fd7060f97be1631d573218cc884" -o build/k7-controller ./cmd/k7-controller
