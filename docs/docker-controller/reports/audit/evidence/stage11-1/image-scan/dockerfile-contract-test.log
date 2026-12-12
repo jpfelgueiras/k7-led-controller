@@ -1,0 +1,8 @@
+test_digest_pinned_multiarch_base_images (packaging_test.ReleasePackagingTests.test_digest_pinned_multiarch_base_images) ... ok
+test_dockerfile_metadata_notices_and_asset_inputs (packaging_test.ReleasePackagingTests.test_dockerfile_metadata_notices_and_asset_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+Dockerfile contract target: /Users/josepedrofelgueiras/noopsyche/k7-led-controller-validation-image-security/docker-controller/Dockerfile

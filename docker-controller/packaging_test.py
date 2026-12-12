@@ -26,6 +26,7 @@ COMPOSE = CONTROLLER / "docker-compose.yml"
 IGNORE = ROOT / ".dockerignore"
 MAIN = CONTROLLER / "cmd" / "k7-controller" / "main.go"
 MAKEFILE = ROOT / "Makefile"
+IMAGE_SCAN_SCRIPT = CONTROLLER / "scripts" / "image_scan.py"
 
 
 def compose_config(*, http_host: str | None) -> subprocess.CompletedProcess[str]:
@@ -213,10 +214,17 @@ class ReleasePackagingTests(unittest.TestCase):
         images = re.findall(r"^FROM\s+(?:--platform=[^ ]+\s+)?([^\s]+)", text, re.MULTILINE)
         pinned = [image for image in images if "@sha256:" in image]
         self.assertGreaterEqual(len(pinned), 2, images)
-        self.assertTrue(any(image.startswith("golang:1.27.1-bookworm@sha256:") for image in pinned), pinned)
+        self.assertIn(
+            "golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f",
+            pinned,
+        )
         self.assertTrue(any(image.startswith("debian:13.8-slim@sha256:") for image in pinned), pinned)
         for image in pinned:
             self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
+        self.assertIn(
+            "debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+            pinned,
+        )
 
     def test_dockerfile_metadata_notices_and_asset_inputs(self) -> None:
         text = DOCKERFILE.read_text()
@@ -248,10 +256,39 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("--provenance=mode=max", make)
         self.assertIn("--platform $(IMAGE_ARCHES)", make)
         self.assertIn("linux/amd64,linux/arm64", make)
-        self.assertIn("trivy image --input $(IMAGE_ARCHIVE) --platform linux/amd64", make)
-        self.assertIn("trivy image --input $(IMAGE_ARCHIVE) --platform linux/arm64", make)
+        self.assertIn("IMAGE_SCAN_DIR ?= $(CONTROLLER_DIR)/build/image-scan", make)
+        self.assertIn("TRIVY ?= trivy", make)
+        self.assertIn("scripts/image_scan.py", make)
+        self.assertTrue(IMAGE_SCAN_SCRIPT.is_file())
+        self.assertIn('--archive "$(IMAGE_ARCHIVE)"', make)
+        self.assertIn('--output-dir "$(IMAGE_SCAN_DIR)"', make)
         runtime = text.split("FROM debian:13.8-slim", 1)[1]
-        self.assertNotRegex(runtime, r"(?m)^RUN ", "multiarch runtime stage must not execute target-arch commands")
+        runtime_commands = []
+        lines = runtime.splitlines()
+        index = 0
+        while index < len(lines):
+            line = lines[index].strip()
+            if not line.startswith("RUN "):
+                index += 1
+                continue
+            command = line[4:]
+            while command.rstrip().endswith("\\"):
+                command = command.rstrip()[:-1].rstrip()
+                index += 1
+                self.assertLess(index, len(lines), "runtime RUN continuation is incomplete")
+                command += " " + lines[index].strip()
+            runtime_commands.append(" ".join(command.split()))
+            index += 1
+        self.assertEqual(
+            runtime_commands,
+            [
+                "apt-get update && apt-get install -y --no-install-recommends --only-upgrade "
+                "libc-bin=2.41-12+deb13u6 libc6=2.41-12+deb13u6 "
+                "libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 "
+                "libzstd1=1.5.7+dfsg-1+deb13u1 && apt-get clean && rm -rf /var/lib/apt/lists/*"
+            ],
+            "runtime security upgrade must remain limited to the approved package versions and cleanup",
+        )
 
     def test_build_context_filters_tests_fixtures_and_secrets(self) -> None:
         text = IGNORE.read_text()
@@ -621,6 +658,266 @@ class SafeProcessTests(unittest.TestCase):
                 self.assertNotEqual(failed.returncode, 0)
                 self.assertIn(expected, failed.stdout + failed.stderr)
                 self.assertFalse((data_dir / "auth.json").exists())
+
+
+class ImageScanWorkflowTests(unittest.TestCase):
+    FAKE_TRIVY = r'''#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import sys
+
+args = sys.argv[1:]
+log_path = pathlib.Path(os.environ["FAKE_TRIVY_LOG"])
+with log_path.open("a", encoding="utf-8") as log:
+    log.write(json.dumps(args) + "\n")
+
+if args == ["--version"]:
+    print("Version: 0.77.0")
+    print("Vulnerability DB:")
+    print("  Version: 2")
+    print("  UpdatedAt: 2026-12-11 12:00:00 +0000 UTC")
+    print("  NextUpdate: 2026-12-12 12:00:00 +0000 UTC")
+    print("  DownloadedAt: 2026-12-12 11:00:00 +0000 UTC")
+    raise SystemExit(0)
+
+if args[:2] == ["image", "--download-db-only"]:
+    raise SystemExit(0)
+
+if args[:1] != ["image"] or "--platform" not in args or "--input" not in args:
+    print("unexpected fake Trivy command", file=sys.stderr)
+    raise SystemExit(64)
+
+layout = pathlib.Path(args[args.index("--input") + 1])
+if not (layout / "index.json").is_file():
+    print("missing extracted OCI layout", file=sys.stderr)
+    raise SystemExit(65)
+
+platform = args[args.index("--platform") + 1]
+if os.environ.get("FAKE_TRIVY_MODE") == "scanner-error" and platform == "linux/arm64":
+    print("fixture scanner execution error", file=sys.stderr)
+    raise SystemExit(17)
+
+actual_architecture = platform.split("/", 1)[1]
+if os.environ.get("FAKE_TRIVY_MODE") == "wrong-platform" and platform == "linux/arm64":
+    actual_architecture = "amd64"
+index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
+descriptor = next(
+    item for item in index["manifests"]
+    if item["platform"]["os"] == "linux" and item["platform"]["architecture"] == actual_architecture
+)
+manifest_hex = descriptor["digest"].split(":", 1)[1]
+manifest = json.loads((layout / "blobs" / "sha256" / manifest_hex).read_text(encoding="utf-8"))
+config_descriptor = manifest["config"]
+config_hex = config_descriptor["digest"].split(":", 1)[1]
+image_config = json.loads((layout / "blobs" / "sha256" / config_hex).read_text(encoding="utf-8"))
+image_id = config_descriptor["digest"]
+vulnerabilities = []
+mode = os.environ.get("FAKE_TRIVY_MODE")
+if mode == "policy-failure":
+    severity = "HIGH" if platform == "linux/amd64" else "CRITICAL"
+    vulnerabilities.append({"VulnerabilityID": "CVE-2099-0001", "Severity": severity})
+
+print(json.dumps({
+    "SchemaVersion": 2,
+    "ArtifactName": "k7-controller",
+    "ArtifactType": "container_image",
+    "Metadata": {
+        "ImageID": image_id,
+        "ImageConfig": {"os": image_config["os"], "architecture": image_config["architecture"]},
+    },
+    "Results": [{"Target": "debian", "Vulnerabilities": vulnerabilities}],
+}))
+'''
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="k7-image-scan-test-")
+        self.root = pathlib.Path(self.temp.name)
+        self.archive = self.root / "test.oci"
+        self.output = self.root / "reports"
+        self.fake_trivy = self.root / "fake-trivy"
+        self.fake_trivy.write_text(self.FAKE_TRIVY, encoding="utf-8")
+        self.fake_trivy.chmod(0o755)
+        self.trivy_log = self.root / "trivy-commands.jsonl"
+        self._write_oci_archive()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _write_oci_archive(self) -> None:
+        import io
+        import tarfile
+        import hashlib
+
+        layout = b'{"imageLayoutVersion":"1.0.0"}\n'
+        blobs: dict[str, bytes] = {}
+        manifests = []
+        for architecture in ("amd64", "arm64"):
+            config_contents = json.dumps(
+                {"architecture": architecture, "os": "linux", "config": {}},
+                separators=(",", ":"),
+            ).encode("utf-8")
+            config_digest = "sha256:" + hashlib.sha256(config_contents).hexdigest()
+            manifest = {
+                "schemaVersion": 2,
+                "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                "config": {
+                    "mediaType": "application/vnd.oci.image.config.v1+json",
+                    "digest": config_digest,
+                    "size": len(config_contents),
+                },
+                "layers": [],
+            }
+            manifest_contents = json.dumps(manifest, separators=(",", ":")).encode("utf-8")
+            manifest_digest = "sha256:" + hashlib.sha256(manifest_contents).hexdigest()
+            blobs[f"blobs/sha256/{config_digest.split(':', 1)[1]}"] = config_contents
+            blobs[f"blobs/sha256/{manifest_digest.split(':', 1)[1]}"] = manifest_contents
+            manifests.append(
+                {
+                    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                    "digest": manifest_digest,
+                    "size": len(manifest_contents),
+                    "platform": {"os": "linux", "architecture": architecture},
+                }
+            )
+        index = {"schemaVersion": 2, "manifests": manifests}
+        members = [
+            ("oci-layout", layout),
+            ("index.json", json.dumps(index).encode("utf-8")),
+            *blobs.items(),
+        ]
+        with tarfile.open(self.archive, "w") as bundle:
+            for name, contents in members:
+                item = tarfile.TarInfo(name)
+                item.size = len(contents)
+                bundle.addfile(item, io.BytesIO(contents))
+
+    def _run_scan(self, mode: str = "success", *, via_make: bool = False) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env.update(
+            {
+                "FAKE_TRIVY_MODE": mode,
+                "FAKE_TRIVY_LOG": str(self.trivy_log),
+            }
+        )
+        if via_make:
+            command = [
+                "make",
+                "image-scan",
+                f"IMAGE_ARCHIVE={self.archive}",
+                f"IMAGE_SCAN_DIR={self.output}",
+                f"TRIVY={self.fake_trivy}",
+            ]
+        else:
+            command = [
+                "python3",
+                str(IMAGE_SCAN_SCRIPT),
+                "--archive",
+                str(self.archive),
+                "--output-dir",
+                str(self.output),
+                "--trivy",
+                str(self.fake_trivy),
+            ]
+        return subprocess.run(
+            command,
+            cwd=ROOT,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+
+    def test_scan_pass_writes_two_machine_reports_and_version_metadata(self) -> None:
+        result = self._run_scan(via_make=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        amd64 = json.loads((self.output / "amd64.json").read_text())
+        arm64 = json.loads((self.output / "arm64.json").read_text())
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(amd64["SchemaVersion"], 2)
+        self.assertEqual(arm64["SchemaVersion"], 2)
+        self.assertEqual(metadata["status"], "passed")
+        self.assertEqual(metadata["scanner"]["version"], "0.77.0")
+        self.assertEqual(metadata["vulnerabilityDatabase"]["version"], "2")
+        self.assertEqual(metadata["vulnerabilityDatabase"]["updatedAt"], "2026-12-11 12:00:00 +0000 UTC")
+        self.assertEqual(metadata["platforms"]["linux/amd64"]["status"], "passed")
+        self.assertEqual(metadata["platforms"]["linux/arm64"]["status"], "passed")
+        amd64_identity = amd64["ControllerScan"]
+        arm64_identity = arm64["ControllerScan"]
+        self.assertEqual(amd64_identity["requestedPlatform"], "linux/amd64")
+        self.assertEqual(arm64_identity["requestedPlatform"], "linux/arm64")
+        self.assertEqual(amd64_identity["resolvedPlatform"]["os"], "linux")
+        self.assertEqual(arm64_identity["resolvedPlatform"]["os"], "linux")
+        self.assertEqual(amd64_identity["resolvedPlatform"]["architecture"], "amd64")
+        self.assertEqual(arm64_identity["resolvedPlatform"]["architecture"], "arm64")
+        self.assertNotEqual(amd64_identity["imageID"], arm64_identity["imageID"])
+        self.assertNotEqual(amd64_identity["manifestDigest"], arm64_identity["manifestDigest"])
+        self.assertEqual(amd64_identity["imageID"], amd64_identity["configDigest"])
+        self.assertEqual(arm64_identity["imageID"], arm64_identity["configDigest"])
+        for platform, identity in (("linux/amd64", amd64_identity), ("linux/arm64", arm64_identity)):
+            recorded = metadata["platforms"][platform]
+            self.assertEqual(identity["manifestDigest"], recorded["manifestDigest"])
+            self.assertEqual(identity["configDigest"], recorded["configDigest"])
+        self.assertNotEqual(amd64_identity, arm64_identity, "the two platform scan identities must differ")
+        self.assertEqual(metadata["platforms"]["linux/amd64"]["resolvedImage"]["architecture"], "amd64")
+        self.assertEqual(metadata["platforms"]["linux/arm64"]["resolvedImage"]["architecture"], "arm64")
+        self.assertTrue(metadata["archive"]["sha256"])
+        self.assertTrue(metadata["archive"]["indexSha256"])
+
+        commands = [json.loads(line) for line in self.trivy_log.read_text().splitlines()]
+        self.assertIn(["image", "--download-db-only"], commands)
+        scans = [command for command in commands if "--platform" in command]
+        self.assertEqual([scan[scan.index("--platform") + 1] for scan in scans], ["linux/amd64", "linux/arm64"])
+        for scan in scans:
+            self.assertIn("--skip-db-update", scan)
+            self.assertEqual(scan[scan.index("--exit-code") + 1], "0")
+
+    def test_high_or_critical_findings_return_policy_exit_one(self) -> None:
+        result = self._run_scan("policy-failure")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "policy_failed")
+        self.assertEqual(metadata["platforms"]["linux/amd64"]["policyFindings"], {"HIGH": 1})
+        self.assertEqual(metadata["platforms"]["linux/arm64"]["policyFindings"], {"CRITICAL": 1})
+        self.assertIn("threshold exceeded", result.stderr)
+        for report_name in ("amd64.json", "arm64.json"):
+            self.assertTrue((self.output / report_name).is_file())
+
+    def test_scanner_execution_error_returns_two_and_is_not_policy_failure(self) -> None:
+        result = self._run_scan("scanner-error")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "scanner_error")
+        self.assertEqual(metadata["error"]["stage"], "scan:linux/arm64")
+        self.assertEqual(metadata["platforms"]["linux/amd64"]["status"], "passed")
+        self.assertEqual(metadata["platforms"]["linux/arm64"]["status"], "scanner_error")
+        self.assertEqual(metadata["error"]["stderr"], "fixture scanner execution error\n")
+        self.assertTrue((self.output / "amd64.json").is_file())
+        self.assertFalse((self.output / "arm64.json").exists())
+
+    def test_make_failure_diagnostic_preserves_policy_vs_execution_classification(self) -> None:
+        policy = self._run_scan("policy-failure", via_make=True)
+        self.assertNotEqual(policy.returncode, 0)
+        self.assertIn("Error 1", policy.stderr)
+        self.assertEqual(json.loads((self.output / "metadata.json").read_text())["status"], "policy_failed")
+
+        scanner = self._run_scan("scanner-error", via_make=True)
+        self.assertNotEqual(scanner.returncode, 0)
+        self.assertIn("Error 2", scanner.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "scanner_error")
+
+    def test_scanner_wrong_architecture_is_rejected(self) -> None:
+        result = self._run_scan("wrong-platform")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "scanner_error")
+        self.assertEqual(metadata["error"]["stage"], "verify:linux/arm64")
+        self.assertIn("resolved linux/amd64 for requested linux/arm64", metadata["error"]["message"])
+        self.assertTrue((self.output / "amd64.json").is_file())
+        self.assertFalse((self.output / "arm64.json").exists())
 
 
 if __name__ == "__main__":
