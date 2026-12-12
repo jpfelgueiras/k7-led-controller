@@ -1,0 +1,44 @@
+{
+  "finding_rows_by_type": {
+    "debian": 53,
+    "gobinary": 4
+  },
+  "metadata_identical": true,
+  "reports": {
+    "amd64": {
+      "critical": 0,
+      "high": 57,
+      "image_id": "sha256:dad6bec57e6fbd1a532d109d120a5d496203d8f6a73e7e19c00f3f1c33551fbf",
+      "metadata_architecture": "amd64",
+      "os": {
+        "Family": "debian",
+        "Name": "13.8"
+      },
+      "path": "docs/docker-controller/reports/audit/evidence/stage11-20261212/trivy-amd64.json.gz",
+      "results": {
+        "debian": 53,
+        "gobinary": 4
+      }
+    },
+    "arm64": {
+      "critical": 0,
+      "high": 57,
+      "image_id": "sha256:dad6bec57e6fbd1a532d109d120a5d496203d8f6a73e7e19c00f3f1c33551fbf",
+      "metadata_architecture": "amd64",
+      "os": {
+        "Family": "debian",
+        "Name": "13.8"
+      },
+      "path": "docs/docker-controller/reports/audit/evidence/stage11-20261212/trivy-arm64.json.gz",
+      "results": {
+        "debian": 53,
+        "gobinary": 4
+      }
+    }
+  },
+  "results_identical": true,
+  "unique_cves": 19,
+  "unique_findings_across_both_reports": 57,
+  "unique_go_cves": 4,
+  "unique_os_cves": 15
+}

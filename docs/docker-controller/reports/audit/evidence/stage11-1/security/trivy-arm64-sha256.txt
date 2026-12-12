@@ -1,0 +1,3 @@
+file=docs/docker-controller/reports/audit/evidence/stage11-20261212/trivy-arm64.json.gz
+sha256_gzip=44e33a0f76bc86771ecae4c183e90c10237f2e60510f34ee396fa00de7b44980
+sha256_json=cf52cab5eb8338b73d964b0ace3f40642ac1d49e19dc2738466c641c0986a9e8
