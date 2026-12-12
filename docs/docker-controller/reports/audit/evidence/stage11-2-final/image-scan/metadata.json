@@ -1,0 +1,122 @@
+{
+  "archive": {
+    "indexSha256": "3ce4c247fe88295823a6ab0fefbf14d2ba6f97827b883aa2f1e39491ae5120b2",
+    "path": "/tmp/k7-stage11-2-final/k7-controller.oci",
+    "sha256": "63e970cb3b76a77045e1cb205911c5c934dad68073eb898e6cbc93e0c76da6eb"
+  },
+  "databaseUpdate": {
+    "command": [
+      "trivy",
+      "image",
+      "--download-db-only"
+    ],
+    "exitCode": 0
+  },
+  "finishedAtUTC": "2026-12-12T22:51:03+00:00",
+  "platforms": {
+    "linux/amd64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/amd64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+      "findingCounts": {},
+      "manifestDigest": "sha256:6a8d9e18969f839cf3e8c68d21232e35a085f9689e690418a21b6329cca18bd0",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {},
+      "report": "amd64.json",
+      "reportSha256": "a488c4414903b29f08e7a6fd7825556ab10e705db2f4c314901c3975a0034ed6",
+      "requestedPlatform": {
+        "architecture": "amd64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "amd64",
+        "artifactName": "/tmp/k7-stage11-2-final/image-scan-layout-nbm0oyso/platform-linux-amd64",
+        "artifactType": "container_image",
+        "imageID": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "passed",
+      "stderr": "2026-12-12T22:49:22Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-12T22:49:22Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-12T22:49:22Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-12T22:49:22Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-12T22:50:52Z\tINFO\tDetected OS\tfamily=\"none\" version=\"\"\n2026-12-12T22:50:52Z\tWARN\tUnsupported os\tfamily=\"none\"\n2026-12-12T22:50:52Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-12T22:50:52Z\tINFO\t[gobinary] Detecting vulnerabilities...\n"
+    },
+    "linux/arm64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/arm64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:ebbaa1d050179c9d447ac69eb178085670200110a8563ed40f84efbeae5d3cf3",
+      "findingCounts": {},
+      "manifestDigest": "sha256:c91d3a36b554d1d0922c72261438ff6ff89e1852a48c3490d54621c9c5637d3f",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {},
+      "report": "arm64.json",
+      "reportSha256": "5b97c4643bc18dd0341b2f0aeda6a81e81cc4a1c3e307da41310c474ae121fb0",
+      "requestedPlatform": {
+        "architecture": "arm64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "arm64",
+        "artifactName": "/tmp/k7-stage11-2-final/image-scan-layout-nbm0oyso/platform-linux-arm64",
+        "artifactType": "container_image",
+        "imageID": "sha256:ebbaa1d050179c9d447ac69eb178085670200110a8563ed40f84efbeae5d3cf3",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "passed",
+      "stderr": "2026-12-12T22:50:53Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-12T22:50:53Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-12T22:50:53Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-12T22:50:53Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-12T22:51:03Z\tINFO\tDetected OS\tfamily=\"none\" version=\"\"\n2026-12-12T22:51:03Z\tWARN\tUnsupported os\tfamily=\"none\"\n2026-12-12T22:51:03Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-12T22:51:03Z\tINFO\t[gobinary] Detecting vulnerabilities...\n"
+    }
+  },
+  "policy": {
+    "rule": "any HIGH or CRITICAL vulnerability fails",
+    "severityThreshold": [
+      "HIGH",
+      "CRITICAL"
+    ]
+  },
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.77.0",
+    "versionOutput": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  },
+  "schemaVersion": 1,
+  "startedAtUTC": "2026-12-12T22:49:12+00:00",
+  "status": "passed",
+  "versionProbe": {
+    "command": [
+      "trivy",
+      "--version"
+    ],
+    "exitCode": 0,
+    "output": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  },
+  "vulnerabilityDatabase": {
+    "downloadedAt": "2026-12-12 15:52:21.136780777 +0000 UTC",
+    "nextUpdate": "2026-12-13 13:08:19.956909531 +0000 UTC",
+    "updatedAt": "2026-12-12 13:08:19.956909782 +0000 UTC",
+    "version": "2",
+    "versionOutput": "Vulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  }
+}

@@ -256,15 +256,13 @@ class ReleasePackagingTests(unittest.TestCase):
             "--include=\"${root_packages}\"",
             "--architectures=\"${TARGETARCH}\"",
             "go run ./tools/runtime-sbom/main.go",
+            '-architecture "${TARGETARCH}"',
             "runtime-inputs.spdx.json",
-            "ca-certificates.crt",
-            "/usr/share/zoneinfo",
             "debian-runtime-packages.txt",
             "dpkg-query --admindir=/rootfs/var/lib/dpkg",
             "FROM scratch AS runtime",
-            "COPY --from=debian-rootfs /runtime-data/ /",
+            "COPY --from=debian-rootfs /rootfs/ /",
             "USER 10001:10001",
-            "COPY --from=build --chown=10001:10001 /out/data/ /data/",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
@@ -280,13 +278,12 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn('--archive "$(IMAGE_ARCHIVE)"', make)
         self.assertIn('--output-dir "$(IMAGE_SCAN_DIR)"', make)
         roots = (CONTROLLER / "runtime-package-roots.txt").read_text().splitlines()
-        self.assertEqual(roots, ["ca-certificates=20250419+deb13u1", "tzdata=2026f-0+deb13u1"])
+        self.assertEqual(roots, ["ca-certificates=20250419+deb13u1", "dpkg=1.22.22", "tzdata=2026f-0+deb13u1"])
         runtime = text.split("FROM scratch AS runtime", 1)[1]
         self.assertNotIn("apt-get", runtime)
         self.assertNotIn("dpkg-query", runtime)
-        self.assertNotIn("/var/lib/dpkg", runtime)
         self.assertNotIn("mmdebstrap", runtime)
-        self.assertNotIn("/rootfs/", runtime)
+        self.assertIn("/rootfs/", runtime)
         self.assertIn("COPY --from=build /out/runtime-inputs.spdx.json", runtime)
         sbom_tool = (CONTROLLER / "tools/runtime-sbom/main.go").read_text()
         self.assertIn('"SPDX-2.3"', sbom_tool)

@@ -1,0 +1,297 @@
+{
+  "ArtifactID": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+  "ArtifactName": "/tmp/k7-stage11-2-final/image-scan-layout-nbm0oyso/platform-linux-amd64",
+  "ArtifactType": "container_image",
+  "ControllerScan": {
+    "configDigest": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+    "imageID": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+    "manifestDigest": "sha256:6a8d9e18969f839cf3e8c68d21232e35a085f9689e690418a21b6329cca18bd0",
+    "requestedPlatform": "linux/amd64",
+    "resolvedPlatform": {
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  },
+  "CreatedAt": "2026-12-12T22:50:52.759879029Z",
+  "Metadata": {
+    "DiffIDs": [
+      "sha256:e39568e91288698211eed1271433267840223a352563e0cba70ee4352b28b98b",
+      "sha256:afe0c2a9e178ecae7962e1c7a2755e3713118f7d94844523801a2bbc75b0f64e",
+      "sha256:3e99e5696f170489599c54545cea4c60d51c93c0f678003f43adffe642cc9f91",
+      "sha256:b2c561cadc2f769d4add4d5675f8464251649b24ba3c66a4cd5904cfeb4b5c18",
+      "sha256:429aaf3fdc7fd33bfe5a5de308fa2ac837f4924ca21c0204efcf5130335faa41",
+      "sha256:ad23fb57001ddba271a83c164540643f9ed6a18d423bf1f4cb9202ad5da4e947",
+      "sha256:9729ff2db26384be50b291328ceed5f4417d85bc4af01170b4f211cb0411cd3e",
+      "sha256:b31fe050f8b1da210d8b13be120f705d13a6d93d8af8a4759f18413e41f878ee",
+      "sha256:5daf91e21740ce197ee9359002a4ef50ff4a6b53327c4cbbc752fc03161da508",
+      "sha256:22fad3d6039f05478e3044b3c2f6909925b87dc6c9901331208b2e2399a4e8cb"
+    ],
+    "ImageConfig": {
+      "architecture": "amd64",
+      "config": {
+        "Entrypoint": [
+          "/usr/local/bin/k7-controller"
+        ],
+        "Env": [
+          "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        ],
+        "ExposedPorts": {
+          "8080/tcp": {}
+        },
+        "Labels": {
+          "org.opencontainers.image.created": "2026-12-12T22:47:35Z",
+          "org.opencontainers.image.description": "Standalone Linux controller for Noo-Psyche K7 aquarium lamps",
+          "org.opencontainers.image.licenses": "MIT",
+          "org.opencontainers.image.revision": "b036d68a44b82cc9b8ef64493f23b9ae013677f3",
+          "org.opencontainers.image.source": "https://github.com/bitbarista/k7-led-controller",
+          "org.opencontainers.image.title": "K7 LED Controller",
+          "org.opencontainers.image.version": "11.2.0-rc1"
+        },
+        "User": "10001:10001",
+        "Volumes": {
+          "/data": {}
+        },
+        "WorkingDir": "/"
+      },
+      "created": "2026-12-12T22:47:35Z",
+      "history": [
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /runtime-data/ / # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ARG SOURCE_DATE_EPOCH",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ARG VERSION",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ARG SOURCE_REVISION",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ARG SOURCE_DATE",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "LABEL org.opencontainers.image.title=K7 LED Controller org.opencontainers.image.description=Standalone Linux controller for Noo-Psyche K7 aquarium lamps org.opencontainers.image.source=https://github.com/bitbarista/k7-led-controller org.opencontainers.image.licenses=MIT org.opencontainers.image.version=11.2.0-rc1 org.opencontainers.image.revision=b036d68a44b82cc9b8ef64493f23b9ae013677f3 org.opencontainers.image.created=2026-12-12T22:47:35Z",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /out/k7-controller /usr/local/bin/k7-controller # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /out/runtime-inputs.spdx.json /usr/share/k7-controller/runtime-inputs.spdx.json # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /usr/share/k7-controller/shared-ui/ /usr/share/k7-controller/shared-ui/ # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /usr/share/k7-controller/community-presets/index.json /usr/share/k7-controller/community-presets/index.json # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /usr/share/k7-controller/presets.json /usr/share/k7-controller/presets.json # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY LICENSE /usr/share/licenses/k7-controller/LICENSE # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /usr/local/go/LICENSE /usr/share/licenses/k7-controller/Go-LICENSE # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY /usr/local/go/PATENTS /usr/share/licenses/k7-controller/Go-PATENTS # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "COPY --chown=10001:10001 /out/data/ /data/ # buildkit"
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "USER 10001:10001",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "WORKDIR /",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "VOLUME [/data]",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "EXPOSE map[8080/tcp:{}]",
+          "empty_layer": true
+        },
+        {
+          "comment": "buildkit.dockerfile.v0",
+          "created": "2026-12-12T22:47:35Z",
+          "created_by": "ENTRYPOINT [\"/usr/local/bin/k7-controller\"]",
+          "empty_layer": true
+        }
+      ],
+      "os": "linux",
+      "rootfs": {
+        "diff_ids": [
+          "sha256:e39568e91288698211eed1271433267840223a352563e0cba70ee4352b28b98b",
+          "sha256:afe0c2a9e178ecae7962e1c7a2755e3713118f7d94844523801a2bbc75b0f64e",
+          "sha256:3e99e5696f170489599c54545cea4c60d51c93c0f678003f43adffe642cc9f91",
+          "sha256:b2c561cadc2f769d4add4d5675f8464251649b24ba3c66a4cd5904cfeb4b5c18",
+          "sha256:429aaf3fdc7fd33bfe5a5de308fa2ac837f4924ca21c0204efcf5130335faa41",
+          "sha256:ad23fb57001ddba271a83c164540643f9ed6a18d423bf1f4cb9202ad5da4e947",
+          "sha256:9729ff2db26384be50b291328ceed5f4417d85bc4af01170b4f211cb0411cd3e",
+          "sha256:b31fe050f8b1da210d8b13be120f705d13a6d93d8af8a4759f18413e41f878ee",
+          "sha256:5daf91e21740ce197ee9359002a4ef50ff4a6b53327c4cbbc752fc03161da508",
+          "sha256:22fad3d6039f05478e3044b3c2f6909925b87dc6c9901331208b2e2399a4e8cb"
+        ],
+        "type": "layers"
+      }
+    },
+    "ImageID": "sha256:8113c81c5e014b1019f2205b62ab1d6bf06d0b6744029925cd62033bb7b35962",
+    "Layers": [
+      {
+        "DiffID": "sha256:e39568e91288698211eed1271433267840223a352563e0cba70ee4352b28b98b",
+        "Digest": "sha256:2e6f9d0d2e1a89abd3a1d894485efb322b2fb7ff9556bd4ecef98d3ddd27e8ab",
+        "Size": 1263616
+      },
+      {
+        "DiffID": "sha256:afe0c2a9e178ecae7962e1c7a2755e3713118f7d94844523801a2bbc75b0f64e",
+        "Digest": "sha256:f855157477a781329bd4c3deb0c370e1f879fae87c8954cbaf7d803b04e6f807",
+        "Size": 8748544
+      },
+      {
+        "DiffID": "sha256:3e99e5696f170489599c54545cea4c60d51c93c0f678003f43adffe642cc9f91",
+        "Digest": "sha256:66858eb00a2d3003c707cb9f45ea1bb50f83e4f551c2aff51254ded8180b70d3",
+        "Size": 6144
+      },
+      {
+        "DiffID": "sha256:b2c561cadc2f769d4add4d5675f8464251649b24ba3c66a4cd5904cfeb4b5c18",
+        "Digest": "sha256:1bd28a2474db0adfa9d9cef357ad6263b80bfffd113081dc1201fb9b636ec21e",
+        "Size": 786944
+      },
+      {
+        "DiffID": "sha256:429aaf3fdc7fd33bfe5a5de308fa2ac837f4924ca21c0204efcf5130335faa41",
+        "Digest": "sha256:ffdeebcad5f289ad26b74d5db6c1c9a81f21570e40d55c56e86c180e40e653a8",
+        "Size": 108544
+      },
+      {
+        "DiffID": "sha256:ad23fb57001ddba271a83c164540643f9ed6a18d423bf1f4cb9202ad5da4e947",
+        "Digest": "sha256:53bb64d25ed511dc7e84ea1e6b7e4a390273a57739993f689c99c026565adb18",
+        "Size": 60416
+      },
+      {
+        "DiffID": "sha256:9729ff2db26384be50b291328ceed5f4417d85bc4af01170b4f211cb0411cd3e",
+        "Digest": "sha256:d358ac5f14e1176babbca467887560e1af8f6cb556ff9ae84beb46853f3defbc",
+        "Size": 5120
+      },
+      {
+        "DiffID": "sha256:b31fe050f8b1da210d8b13be120f705d13a6d93d8af8a4759f18413e41f878ee",
+        "Digest": "sha256:6f3a6a32d47c27bd2a258fbe5b529065a7316c473cc8514beedf348bc4e586cc",
+        "Size": 5120
+      },
+      {
+        "DiffID": "sha256:5daf91e21740ce197ee9359002a4ef50ff4a6b53327c4cbbc752fc03161da508",
+        "Digest": "sha256:f476828b03f0b0058022955878550bf704abe93a770f7aed7e2bfd1c136f8c3c",
+        "Size": 5120
+      },
+      {
+        "DiffID": "sha256:22fad3d6039f05478e3044b3c2f6909925b87dc6c9901331208b2e2399a4e8cb",
+        "Digest": "sha256:a1f5acbbc022b4a2f1f19c8a50822fd6f0af812c6ca422fde183e80c22a5e79b",
+        "Size": 1536
+      }
+    ],
+    "OS": {
+      "Family": "none",
+      "Name": ""
+    },
+    "Size": 10991104
+  },
+  "ReportID": "01a26c73-b7d7-7d61-9f94-f10ceb985774",
+  "Results": [
+    {
+      "Class": "lang-pkgs",
+      "Packages": [
+        {
+          "AnalyzedBy": "gobinary",
+          "DependsOn": [
+            "stdlib@v1.27.5"
+          ],
+          "ID": "github.com/bitbarista/k7-led-controller/docker-controller",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/bitbarista/k7-led-controller/docker-controller",
+            "UID": "d33fc09b4aac2b1e"
+          },
+          "Layer": {
+            "DiffID": "sha256:afe0c2a9e178ecae7962e1c7a2755e3713118f7d94844523801a2bbc75b0f64e",
+            "Digest": "sha256:f855157477a781329bd4c3deb0c370e1f879fae87c8954cbaf7d803b04e6f807"
+          },
+          "Name": "github.com/bitbarista/k7-led-controller/docker-controller",
+          "Relationship": "root"
+        },
+        {
+          "AnalyzedBy": "gobinary",
+          "ID": "stdlib@v1.27.5",
+          "Identifier": {
+            "PURL": "pkg:golang/stdlib@v1.27.5",
+            "UID": "e1a5bbc5d6ea26ec"
+          },
+          "Layer": {
+            "DiffID": "sha256:afe0c2a9e178ecae7962e1c7a2755e3713118f7d94844523801a2bbc75b0f64e",
+            "Digest": "sha256:f855157477a781329bd4c3deb0c370e1f879fae87c8954cbaf7d803b04e6f807"
+          },
+          "Name": "stdlib",
+          "Relationship": "direct",
+          "Version": "v1.27.5"
+        }
+      ],
+      "Target": "usr/local/bin/k7-controller",
+      "Type": "gobinary"
+    }
+  ],
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  }
+}

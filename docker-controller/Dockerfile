@@ -34,6 +34,7 @@ RUN test -n "${SOURCE_DATE_EPOCH}" && test -n "${VERSION}" && test -n "${SOURCE_
     && go run ./tools/runtime-sbom/main.go \
         -packages /src/runtime-package-roots.txt \
         -snapshot "${DEBIAN_SNAPSHOT}" \
+        -architecture "${TARGETARCH}" \
         -created "${SOURCE_DATE}" \
         -output /out/runtime-inputs.spdx.json
 
@@ -52,8 +53,8 @@ ARG ARCH_TEST_VERSION=0.22-1
 COPY docker-controller/runtime-package-roots.txt /tmp/runtime-package-roots.txt
 
 # Run the package bootstrap natively while resolving the target architecture.
-# This avoids running apt's status-fd hook under QEMU. Build tooling and the
-# unrelated essential rootfs remain outside the final runtime.
+# This avoids running apt's status-fd hook under QEMU. The complete package
+# closure and dpkg database remain in the final runtime; build tooling does not.
 RUN sed -i \
         -e "s|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|g" \
         -e "s|http://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|g" \
@@ -71,21 +72,14 @@ RUN sed -i \
         --aptopt='APT::Install-Recommends "false"' \
         --setup-hook="rm -f \$1/etc/apt/sources.list.d/debian.sources; printf '%s\n' 'deb http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} trixie main' 'deb http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} trixie-updates main' 'deb http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT} trixie-security main' > \$1/etc/apt/sources.list" \
         trixie /rootfs "http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}/" \
-    && mkdir -p /runtime-data/etc/ssl/certs /runtime-data/usr/share/zoneinfo \
-        /runtime-data/usr/share/doc/ca-certificates /runtime-data/usr/share/doc/tzdata \
-        /runtime-data/usr/share/licenses/k7-controller \
-    && cp /rootfs/etc/ssl/certs/ca-certificates.crt /runtime-data/etc/ssl/certs/ca-certificates.crt \
-    && ln -s certs/ca-certificates.crt /runtime-data/etc/ssl/cert.pem \
-    && cp -a /rootfs/usr/share/zoneinfo/. /runtime-data/usr/share/zoneinfo/ \
-    && cp -a /rootfs/etc/localtime /runtime-data/etc/localtime \
-    && cp /rootfs/usr/share/doc/ca-certificates/copyright /runtime-data/usr/share/doc/ca-certificates/copyright \
-    && cp /rootfs/usr/share/doc/tzdata/copyright /runtime-data/usr/share/doc/tzdata/copyright \
+    && install -d -o 10001 -g 10001 -m 0750 /rootfs/data \
+        /rootfs/usr/share/licenses/k7-controller \
     && { printf 'Debian snapshot: %s\n' "${DEBIAN_SNAPSHOT}"; \
-         dpkg-query --admindir=/rootfs/var/lib/dpkg -W -f='${binary:Package}=${Version}\n' ca-certificates tzdata | sort; } \
-         > /runtime-data/usr/share/licenses/k7-controller/debian-runtime-packages.txt
+         dpkg-query --admindir=/rootfs/var/lib/dpkg -W -f='${binary:Package}=${Version}\n' | sort; } \
+         > /rootfs/usr/share/licenses/k7-controller/debian-runtime-packages.txt
 
 FROM scratch AS runtime
-COPY --from=debian-rootfs /runtime-data/ /
+COPY --from=debian-rootfs /rootfs/ /
 
 ARG SOURCE_DATE_EPOCH
 ARG VERSION
@@ -108,10 +102,6 @@ COPY --from=assets /usr/share/k7-controller/presets.json /usr/share/k7-controlle
 COPY LICENSE /usr/share/licenses/k7-controller/LICENSE
 COPY --from=build /usr/local/go/LICENSE /usr/share/licenses/k7-controller/Go-LICENSE
 COPY --from=build /usr/local/go/PATENTS /usr/share/licenses/k7-controller/Go-PATENTS
-
-# DATA_DIR is an external persistent mount; the image's fallback directory is
-# owned by the runtime user but existing mounted ownership is never changed.
-COPY --from=build --chown=10001:10001 /out/data/ /data/
 
 USER 10001:10001
 WORKDIR /

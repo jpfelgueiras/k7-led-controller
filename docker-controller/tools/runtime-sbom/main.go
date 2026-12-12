@@ -65,6 +65,11 @@ var runtimeData = map[string][]string{
 		"/etc/ssl/cert.pem",
 		"/usr/share/doc/ca-certificates/copyright",
 	},
+	"dpkg": {
+		"/usr/bin/dpkg",
+		"/usr/bin/dpkg-query",
+		"/var/lib/dpkg/status",
+	},
 	"tzdata": {
 		"/etc/localtime",
 		"/usr/share/zoneinfo/**",
@@ -75,18 +80,22 @@ var runtimeData = map[string][]string{
 func main() {
 	packagesPath := flag.String("packages", "", "file with pinned package=name=version inputs")
 	snapshot := flag.String("snapshot", "", "Debian snapshot timestamp")
+	architecture := flag.String("architecture", "", "target architecture (amd64 or arm64)")
 	created := flag.String("created", "", "reproducible SPDX creation time")
 	output := flag.String("output", "", "output SPDX JSON path")
 	flag.Parse()
-	if err := write(*packagesPath, *snapshot, *created, *output); err != nil {
+	if err := write(*packagesPath, *snapshot, *architecture, *created, *output); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func write(packagesPath, snapshot, created, output string) error {
-	if packagesPath == "" || snapshot == "" || created == "" || output == "" {
-		return errors.New("packages, snapshot, created and output are required")
+func write(packagesPath, snapshot, architecture, created, output string) error {
+	if packagesPath == "" || snapshot == "" || architecture == "" || created == "" || output == "" {
+		return errors.New("packages, snapshot, architecture, created and output are required")
+	}
+	if architecture != "amd64" && architecture != "arm64" {
+		return fmt.Errorf("unsupported target architecture %q", architecture)
 	}
 	content, err := os.ReadFile(packagesPath)
 	if err != nil {
@@ -110,18 +119,18 @@ func write(packagesPath, snapshot, created, output string) error {
 			Name:             name,
 			SPDXID:           spdxID,
 			VersionInfo:      version,
-			DownloadLocation: packageURL(snapshot, name, version),
+			DownloadLocation: packageURL(snapshot, name, version, architecture),
 			FilesAnalyzed:    false,
 			LicenseConcluded: "NOASSERTION",
 			LicenseDeclared:  "NOASSERTION",
 			LicenseComments:  "See the included Debian copyright notice; the package's multiple license expressions are not normalized here.",
 			CopyrightText:    "NOASSERTION",
-			SourceInfo:       "Debian binary package used only as the source of listed data files; its executables, package database and dependency packages are not present in the runtime image.",
+			SourceInfo:       "Direct Debian package root. The complete dependency closure, package payloads and dpkg status database are included in the runtime image.",
 			Comment:          "Runtime data files: " + strings.Join(runtimeData[name], ", "),
 			ExternalReferences: []externalRef{{
 				Category: "PACKAGE-MANAGER",
 				Type:     "purl",
-				Locator:  packagePURL(name, version),
+				Locator:  packagePURL(name, version, architecture),
 			}},
 		})
 		relationships = append(relationships, relationship{
@@ -178,11 +187,19 @@ func parsePackageRoots(contents string) (map[string]string, error) {
 	return versions, nil
 }
 
-func packageURL(snapshot, name, version string) string {
+func packageURL(snapshot, name, version, architecture string) string {
 	section := "main/" + name[:1] + "/" + name
-	return "https://snapshot.debian.org/archive/debian/" + snapshot + "/pool/" + section + "/" + name + "_" + version + "_all.deb"
+	packageArchitecture := architecture
+	if name == "ca-certificates" || name == "tzdata" {
+		packageArchitecture = "all"
+	}
+	return "https://snapshot.debian.org/archive/debian/" + snapshot + "/pool/" + section + "/" + name + "_" + version + "_" + packageArchitecture + ".deb"
 }
 
-func packagePURL(name, version string) string {
-	return "pkg:deb/debian/" + path.Clean(name) + "@" + strings.ReplaceAll(version, "+", "%2B") + "?arch=all"
+func packagePURL(name, version, architecture string) string {
+	packageArchitecture := architecture
+	if name == "ca-certificates" || name == "tzdata" {
+		packageArchitecture = "all"
+	}
+	return "pkg:deb/debian/" + path.Clean(name) + "@" + strings.ReplaceAll(version, "+", "%2B") + "?arch=" + packageArchitecture
 }
