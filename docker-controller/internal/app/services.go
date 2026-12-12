@@ -343,16 +343,17 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 			}
 			return nil, apiInvalid(err)
 		}
-		return lease, nil
+		return map[string]any{"ok": true, "preview": lease}, nil
 	case "preview.cancel":
 		var generation uint64
 		if err := decodeObject(body, "generation", &generation); err != nil || generation == 0 {
 			return nil, apiInvalid(fmt.Errorf("preview lease generation required"))
 		}
-		if err := a.CancelPreview(ctx, contracts.PreviewLease{Generation: generation}); err != nil {
+		cancelled, err := a.CancelPreview(ctx, contracts.PreviewLease{Generation: generation})
+		if err != nil {
 			return nil, apiInvalid(err)
 		}
-		return map[string]bool{"ok": true}, nil
+		return map[string]bool{"ok": true, "cancelled": cancelled}, nil
 	case "hand":
 		channels, err := channelArray(body, "channels")
 		if err != nil {
@@ -417,11 +418,9 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 		a.schedulePush()
 		return map[string]bool{"ok": true}, nil
 	case "time":
-		if err := a.lamp.SyncClock(ctx, a.clock.Now()); err != nil {
-			a.recordLampError(err)
+		if err := a.SyncClock(ctx); err != nil {
 			return nil, apiUnavailable(err)
 		}
-		a.refreshTransportStatus()
 		return map[string]bool{"ok": true}, nil
 	case "profiles.save":
 		var name string

@@ -1,6 +1,6 @@
 # D-6 — Persistent Data Directory Security
 
-**Status:** Approved by project owner, 2026-12-11. **Scope:** no behavior is implemented here.
+**Status:** Approved by project owner, 2026-12-11. **Scope:** owner/mode/path/durability checks, the explicit owner-only override, and its startup warning are implemented and tested; native filesystem/container evidence remains open.
 
 ## Decision
 

@@ -925,7 +925,7 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 9 — approved architecture decisions and remediation baseline preparation.
+Current phase: Stage 10 — approved audit remediation implementation and integration.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
@@ -945,7 +945,7 @@ valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
 transient ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the nine-task strategy. This Stage 9 shared contract/decision baseline is committed on `feature/docker-controller`; individual remediation has not started. No hardware communication is authorized. Native Linux host networking, lamp behavior and ACK semantics remain unverified.
+The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the remediation strategy. Tasks 01, 01B, 02, 03, 04, 05, 06 Go consumers, 07, and 09 are integrated. Playwright browser acceptance and Task 08 operator/native-Linux evidence are in progress in isolated worktrees. A Stage 10 review found and corrected the missing production clock trust provider with a Linux read-only `adjtimex` adapter; the packaged non-root container and native Linux clock status still require verification. The Docker daemon is currently unresponsive, so current image/runtime and scanning checks are blocked. No hardware communication is authorized. Native Linux routing, lamp behavior and ACK semantics remain unverified.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

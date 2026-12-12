@@ -42,17 +42,17 @@ The 345-test result and successful static/race checks are real but do not cover 
 
 ## Unique finding summary
 
-There are **34 consolidated entries: 10 High, 17 Medium and 7 Low**. C-34 was added after the Stage 10 independent API-security review; the original three-audit Stage 8 register remains traceable. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
+There are **36 consolidated entries: 12 High, 17 Medium and 7 Low**. C-34 was added after the Stage 10 independent API-security review; C-35 and C-36 record coordinator/operator integration defects found during Stage 10. The original three-audit Stage 8 register remains traceable. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
 
 | Consolidated severity | Count | Interpretation |
 |---|---:|---|
-| High | 10 | Gate A, C, D or E blockers; includes confirmed defects, release blockers and hardware uncertainty. |
+| High | 12 | Gate A, C, D or E blockers; includes confirmed defects, release blockers and hardware uncertainty. |
 | Medium | 17 | Correctness, security hardening, parity, validation or operational gaps; gate-specific impact is listed per finding. |
 | Low | 7 | Traceability, documentation, build hygiene, license/hardening items, plus the single rejected false positive. |
 
 ### Classification and confirmed-defect summary
 
-- **Confirmed implementation/output defects:** C-06, C-07, C-08, C-09, C-12, C-13, C-14, C-17, C-18 and C-19.
+- **Confirmed implementation/output defects:** C-06, C-07, C-08, C-09, C-12, C-13, C-14, C-17, C-18, C-19, C-35 and C-36.
 - **Confirmed security vulnerability:** C-01. **Resource/security reliability concerns:** C-02, C-03 and C-34.
 - **Feature-parity gaps:** C-14 through C-20 and C-32 where applicable; C-15 is a safety-relevant status presentation gap.
 - **Missing coverage:** C-11, C-13, C-20 and C-24. The exact no-consumer assertion in TEST-01 is rejected at C-33.
@@ -404,11 +404,31 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Correction / tests / acceptance:** Add a global login-work rate budget and a non-queueing bound on concurrent password derivations, preserving the per-source limiter and uniform authentication failures. Over-budget requests must be rejected promptly; they must not wait in an unbounded KDF queue. Add deterministic tests using many distinct client identities that prove the global concurrency ceiling, prompt overload rejection, limiter recovery, and successful login after recovery.
 - **Dependencies / complexity / environment / gates:** Supplemental Task 01B, after Task 01 API security integration; medium complexity; deterministic API unit/race and stress tests. Adds a C-02 resource-bound gate item: blocks B, C and D until closed; Gate A remains independently subject to C-02’s existing security criteria. Physical hardware: no.
 
+### C-35 — Production executable does not provide trusted clock status
+
+- **Original ID / severity:** Stage 10 coordinator integration review (2026-12-12) / High.
+- **Classification / validity:** Confirmed implementation defect in the integrated runtime composition.
+- **Components / evidence:** `internal/app.New` deliberately defaults a missing `ClockStatusProvider` to `ClockUnknown`, which blocks time-dependent output under D-2. At the audited Stage 10 integration baseline, `cmd/k7-controller/main.go` constructed `app.Options` without `Clock` or `ClockStatus`, so the executable could never leave that fail-closed state.
+- **Root cause / impact:** The runtime safety contract was implemented in the app and evaluator, but the executable composition omitted the required host trust provider. Automated app tests injected trusted clocks and did not exercise the production executable’s clock wiring.
+- **Aquarium impact:** The controller would withhold all scheduled output indefinitely and leave the lamp at its previous physical level; it does not send an off or synthetic brightness command. That can fail the controller’s core purpose and must be resolved before physical testing.
+- **Correction / tests / acceptance:** Coordinator added a Linux read-only `adjtimex` adapter and injects it as both `Clock` and `ClockStatusProvider`. Unit tests cover sane/invalid wall time, `STA_UNSYNC`, `STA_CLOCKERR`, and unavailable query; a Linux-only test verifies the query is callable. Accept only after native Linux validation proves the packaged non-root container can query kernel status without added capabilities, reports ClockValid on a synchronized host, reports invalid/unknown on unsynchronized/error conditions, withholds output while invalid, and recomputes current output after time validates. No Internet dependency or lamp command is allowed in these tests.
+- **Dependencies / complexity / environment / gates:** Coordinator runtime composition; medium; native Debian/Ubuntu and packaged container required. Blocks A, B, C, D and E until validated. Physical hardware: no.
+
+### C-36 — Time synchronization bypassed clock trust and command ownership
+
+- **Original ID / severity:** Stage 10 operator drill observation (Task 08 report) / High.
+- **Classification / validity:** Confirmed implementation defect against approved D-2 and D-5 contracts; corrected and independently source-reviewed. No remaining code defect was found in the serialized, trust-gated path. Physical lamp clock effects remain hardware-dependent under C-22.
+- **Components / evidence:** In the tested Stage 10 snapshot, API service command `time` called `Lamp.SyncClock` directly, without checking `ClockStatus` or entering the application command queue. Task 08 reproduced this against the loopback simulator on a host reporting `clock.validity=unknown`: authenticated POST `/api/time` returned 200 and the simulator captured command `AA A5 10 03`. The current implementation routes the request through `Application.SyncClock`, which rejects untrusted time and enqueues valid requests as `commandClockSync`; the worker rechecks request cancellation, generation, shutdown, clock trust, and connection before dispatch. `TestClockSyncRequiresTrustedTimeAndUsesCommandOwner` covers untrusted rejection, serialization behind a blocked write, and trust revocation before dispatch.
+- **Root cause / impact:** The shared UI's clock-sync action was treated as a harmless exception to the single command owner, and D-2 had been applied to lighting evaluations but not the explicit lamp clock command. It could write an invalid host timestamp to the lamp and race other transport operations.
+- **Aquarium impact:** If lamp firmware uses its internal clock for any schedule or mode behavior, an incorrect time could lead to lighting at an unintended time. This consequence is hardware-dependent; no lamp was contacted. The separate command-ownership violation is confirmed by source.
+- **Correction / tests / acceptance:** Clock sync now uses the generation-aware application command owner. Unknown/invalid time, disconnected transport, stale generation, pre-start, shutdown, or a request canceled before dispatch do not send a frame. Trust is revalidated immediately before dispatch. A valid connected request serializes behind existing commands and propagates transport errors without claiming ACK. `TestClockSyncRequiresTrustedTimeAndUsesCommandOwner` passes normally and under race for 50 repetitions; the independent source review found no remaining defect.
+- **Dependencies / complexity / environment / gates:** D-2/D-5 were approved; coordinator correction, focused/full Go tests and independent source review are complete. Medium complexity; actual lamp clock effects remain in C-22. C-36 no longer blocks Gate A on its own. Hardware: no for code closure; physical lamp-clock effects remain hardware-dependent.
+
 ## Gate impact at this baseline
 
 | Gate | Decision | Current blockers |
 |---|---|---|
-| A — Safe isolated bench | **NO-GO** | C-01, C-06 through C-09, C-14, C-15, C-22 and C-23. Before any lamp write, resolve unauthorized control, clock/full-output behavior, Mini mutation, unknown-output suppression, stale Lunar actions and UI ambiguity; validate networking on native Linux. This does not authorize contact. |
+| A — Safe isolated bench | **NO-GO** | C-01, C-06 through C-09, C-14, C-15, C-22, C-23 and C-35. C-35 still needs native non-root clock-provider evidence. Before any lamp write, resolve unauthorized control, clock/full-output behavior, Mini mutation, unknown-output suppression, stale Lunar actions and UI ambiguity; validate networking on native Linux. This does not authorize contact. |
 | B — Supervised stocked aquarium | **NO-GO** | A plus C-02/C-34, C-10, C-11, C-17, C-18, C-24. Supervision does not replace safe command-state behavior or security controls. |
 | C — Unattended production | **NO-GO** | B plus C-03, C-04 policy, C-12, C-13, C-19, C-26, C-27 and endurance validation. |
 | D — Public release | **NO-GO** | C plus C-05, C-25, C-28, C-30, C-31, C-34 and access-control decision. |

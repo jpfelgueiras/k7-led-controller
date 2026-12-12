@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,84 @@ type fixedClockStatus struct{ status contracts.ClockStatus }
 func (c fixedClockStatus) Now() time.Time { return time.Now() }
 
 func (c fixedClockStatus) Status() contracts.ClockStatus { return c.status }
+
+type mutableClockStatus struct {
+	mu       sync.RWMutex
+	validity contracts.ClockValidity
+}
+
+func (c *mutableClockStatus) Now() time.Time { return time.Now() }
+func (c *mutableClockStatus) Status() contracts.ClockStatus {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return contracts.ClockStatus{Validity: c.validity}
+}
+func (c *mutableClockStatus) Set(validity contracts.ClockValidity) {
+	c.mu.Lock()
+	c.validity = validity
+	c.mu.Unlock()
+}
+
+func TestClockSyncRequiresTrustedTimeAndUsesCommandOwner(t *testing.T) {
+	store := &testStore{snap: knownSnapshot(), exists: true}
+	clock := &mutableClockStatus{validity: contracts.ClockUnknown}
+	setGate := make(chan struct{})
+	lamp := &testLamp{state: domain.LampSnapshot{Model: domain.ModelMini}, setGate: setGate}
+	app, err := New(context.Background(), appConfig(t), Options{Lamp: lamp, Store: store, Clock: clock, ClockStatus: clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Command(context.Background(), "time", nil); err == nil {
+		t.Fatal("time sync succeeded while the host clock was unknown")
+	}
+	lamp.mu.Lock()
+	if len(lamp.syncTimes) != 0 {
+		lamp.mu.Unlock()
+		t.Fatal("untrusted time reached the lamp")
+	}
+	lamp.status.Connection = contracts.ConnectionConnected
+	lamp.setStarted = make(chan struct{}, 1)
+	lamp.mu.Unlock()
+
+	clock.Set(contracts.ClockValid)
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer stopTestApp(t, app)
+	select {
+	case <-lamp.setStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("lighting command did not enter the command owner")
+	}
+	syncDone := make(chan error, 1)
+	go func() { syncDone <- app.SyncClock(context.Background()) }()
+	time.Sleep(50 * time.Millisecond)
+	lamp.mu.Lock()
+	syncCountWhileBlocked := len(lamp.syncTimes)
+	lamp.mu.Unlock()
+	if syncCountWhileBlocked != 0 {
+		t.Fatal("clock sync bypassed a blocked lighting command")
+	}
+	clock.Set(contracts.ClockInvalid)
+	close(setGate)
+	select {
+	case err := <-syncDone:
+		if err == nil {
+			t.Fatal("clock sync reached the lamp after trust was revoked while queued")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("queued clock sync did not observe revoked trust")
+	}
+	clock.Set(contracts.ClockValid)
+	if err := app.SyncClock(context.Background()); err != nil {
+		t.Fatalf("trusted clock sync failed: %v", err)
+	}
+	lamp.mu.Lock()
+	defer lamp.mu.Unlock()
+	if len(lamp.syncTimes) != 1 {
+		t.Fatalf("expected one serialized clock sync, got %d", len(lamp.syncTimes))
+	}
+}
 
 func serviceBody(t *testing.T, value string) map[string]json.RawMessage {
 	t.Helper()
@@ -204,18 +283,52 @@ func TestPreviewServiceReturnsLeaseAndDelegatesCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lease := value.(contracts.PreviewLease)
+	response := value.(map[string]any)
+	if response["ok"] != true {
+		t.Fatalf("Preview response missing success marker: %#v", response)
+	}
+	lease := response["preview"].(contracts.PreviewLease)
 	if lease.Generation == 0 || !lease.ExpiresAt.After(time.Now()) {
 		t.Fatalf("invalid Preview lease: %#v", lease)
 	}
 	body, _ := json.Marshal(map[string]uint64{"generation": lease.Generation})
 	var raw map[string]json.RawMessage
 	_ = json.Unmarshal(body, &raw)
-	if _, err := app.Command(context.Background(), "preview.cancel", raw); err != nil {
+	cancelResult, err := app.Command(context.Background(), "preview.cancel", raw)
+	if err != nil {
 		t.Fatalf("cancel lease: %v", err)
+	}
+	if cancelResult.(map[string]bool)["cancelled"] != true {
+		t.Fatalf("active preview was not reported canceled: %#v", cancelResult)
 	}
 	if app.preview != nil {
 		t.Fatal("cancel service left the app Preview lease active")
+	}
+}
+
+func TestStalePreviewCancellationDoesNotCancelNewerLease(t *testing.T) {
+	lamp := &testLamp{status: contracts.TransportStatus{Connection: contracts.ConnectionConnected}}
+	app := newTestApplication(t, &testStore{snap: knownSnapshot(), exists: true}, lamp)
+	app.statusMu.Lock()
+	app.clockStatus = contracts.ClockStatus{Validity: contracts.ClockValid}
+	app.lampStatus = contracts.TransportStatus{Connection: contracts.ConnectionConnected}
+	app.statusMu.Unlock()
+	first, err := app.Preview(context.Background(), contracts.PreviewRequest{Channels: domain.Channels{10, 20, 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := app.Preview(context.Background(), contracts.PreviewRequest{Channels: domain.Channels{20, 30, 40}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canceled, err := app.CancelPreview(context.Background(), first); err != nil || canceled {
+		t.Fatalf("stale cancel = (%t, %v), want (false, nil)", canceled, err)
+	}
+	if app.preview == nil || app.preview.lease.Generation != second.Generation {
+		t.Fatalf("stale cancellation disturbed newer lease: active=%+v want=%+v", app.preview, second)
+	}
+	if canceled, err := app.CancelPreview(context.Background(), second); err != nil || !canceled {
+		t.Fatalf("active cancel = (%t, %v), want (true, nil)", canceled, err)
 	}
 }
 

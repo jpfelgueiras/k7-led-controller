@@ -59,6 +59,7 @@ type commandKind uint8
 const (
 	commandReconcile commandKind = iota
 	commandPreview
+	commandClockSync
 )
 
 type queuedOutput struct {
@@ -67,6 +68,8 @@ type queuedOutput struct {
 	command    string
 	kind       commandKind
 	lease      uint64
+	requestCtx context.Context
+	done       chan error
 }
 
 type previewState struct {
@@ -121,6 +124,7 @@ type Application struct {
 	started               bool
 	generation            uint64
 	commands              chan queuedOutput
+	commandsMu            sync.Mutex
 	lastAttemptGeneration uint64
 	hasAttemptGeneration  bool
 	lastObservedWall      time.Time
@@ -492,11 +496,11 @@ func (a *Application) Preview(ctx context.Context, request contracts.PreviewRequ
 	a.queueAtKind(gen, request.Channels, "preview", commandPreview, lease.Generation)
 	return lease, nil
 }
-func (a *Application) CancelPreview(ctx context.Context, lease contracts.PreviewLease) error {
+func (a *Application) CancelPreview(ctx context.Context, lease contracts.PreviewLease) (bool, error) {
 	a.mu.Lock()
 	if a.preview == nil || a.preview.lease.Generation != lease.Generation {
 		a.mu.Unlock()
-		return errors.New("preview lease is not active")
+		return false, nil
 	}
 	a.preview = nil
 	a.generation++
@@ -504,7 +508,7 @@ func (a *Application) CancelPreview(ctx context.Context, lease contracts.Preview
 	// Restoration is app-owned and uses the application lifetime context. A
 	// disconnected HTTP client must not leave the lamp at preview brightness.
 	a.schedulePush()
-	return nil
+	return true, nil
 }
 func (a *Application) invalidatePreview(reconcile bool, reason string) {
 	a.mu.Lock()
@@ -580,6 +584,13 @@ func (a *Application) run() {
 			a.statusMu.Unlock()
 			return
 		case queued := <-a.commands:
+			if queued.kind == commandClockSync {
+				err := a.executeClockSync(queued)
+				if queued.done != nil {
+					queued.done <- err
+				}
+				continue
+			}
 			if queued.generation != a.currentGeneration() || !a.outputEligible() || !a.transportConnected() {
 				continue
 			}
@@ -1003,18 +1014,115 @@ func (a *Application) queueAt(generation uint64, channels domain.Channels, comma
 }
 func (a *Application) queueAtKind(generation uint64, channels domain.Channels, command string, kind commandKind, lease uint64) {
 	item := queuedOutput{generation: generation, channels: channels, command: command, kind: kind, lease: lease}
+	a.commandsMu.Lock()
+	defer a.commandsMu.Unlock()
 	select {
 	case a.commands <- item:
 	default:
+		var preserve *queuedOutput
 		select {
-		case <-a.commands:
+		case old := <-a.commands:
+			if old.kind == commandClockSync {
+				preserve = &old
+			}
 		default:
+		}
+		if preserve != nil {
+			a.commands <- *preserve
+			return
 		}
 		select {
 		case a.commands <- item:
 		default:
 		}
 	}
+}
+
+// SyncClock submits an authenticated clock-sync request through the same
+// serialized owner that dispatches lighting commands. Both enqueue and
+// dispatch revalidate host-clock trust so a stale request cannot set a bad
+// lamp clock after the host becomes uncertain.
+func (a *Application) SyncClock(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	a.mu.RLock()
+	started := a.started
+	a.mu.RUnlock()
+	a.statusMu.RLock()
+	shuttingDown := a.shuttingDown
+	a.statusMu.RUnlock()
+	if !started || shuttingDown {
+		return errors.New("application is not accepting clock sync requests")
+	}
+	if a.currentClockStatus(a.clock.Now()).Validity != contracts.ClockValid {
+		return errors.New("clock synchronization is unavailable while host time is untrusted")
+	}
+	if !a.transportConnected() {
+		return errors.New("lamp transport is disconnected")
+	}
+	done := make(chan error, 1)
+	item := queuedOutput{generation: a.currentGeneration(), kind: commandClockSync, requestCtx: ctx, done: done}
+	a.commandsMu.Lock()
+	select {
+	case a.commands <- item:
+		a.commandsMu.Unlock()
+	case <-ctx.Done():
+		a.commandsMu.Unlock()
+		return ctx.Err()
+	case <-a.ctx.Done():
+		a.commandsMu.Unlock()
+		return errors.New("application is shutting down")
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-a.ctx.Done():
+		return errors.New("application is shutting down")
+	}
+}
+
+func (a *Application) executeClockSync(queued queuedOutput) error {
+	if err := a.ctx.Err(); err != nil {
+		return err
+	}
+	if queued.requestCtx != nil && queued.requestCtx.Err() != nil {
+		return queued.requestCtx.Err()
+	}
+	a.statusMu.RLock()
+	shuttingDown := a.shuttingDown
+	a.statusMu.RUnlock()
+	if shuttingDown {
+		return errors.New("application is shutting down")
+	}
+	if queued.generation != a.currentGeneration() {
+		return errors.New("clock sync request became stale before dispatch")
+	}
+	at := a.clock.Now()
+	a.refreshClockStatus(at)
+	if !a.clockIsValid() {
+		return errors.New("clock synchronization is unavailable while host time is untrusted")
+	}
+	if !a.transportConnected() {
+		return errors.New("lamp transport is disconnected")
+	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	stop := func() bool { return true }
+	if queued.requestCtx != nil {
+		stop = context.AfterFunc(queued.requestCtx, cancel)
+	}
+	defer func() {
+		stop()
+		cancel()
+	}()
+	if err := a.lamp.SyncClock(ctx, at); err != nil {
+		a.recordLampError(err)
+		return err
+	}
+	a.refreshTransportStatus()
+	return nil
 }
 
 func (a *Application) schedulePush() {

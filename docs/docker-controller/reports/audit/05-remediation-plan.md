@@ -1,12 +1,14 @@
-# Stage 9 — Approved Remediation Plan
+# Stage 9/10 — Approved Remediation Plan and Execution Status
 
 **Target baseline:** ee0e30a95f8031e2a7983aedbea152f9322695e7
-**Status:** D-1 through D-7 and the nine-task strategy are approved by the project owner. The Stage 9 coordinator baseline is committed; individual remediation has not started. Task branches must start from this baseline hash.
+**Status:** D-1 through D-7 and the remediation strategy are approved. The Stage 9 baseline and Stage 10 task work have been integrated incrementally on `feature/docker-controller`; the execution register records current commits and task evidence. Playwright and local operator evidence are integrated; native Linux, exact-image and independent-review evidence remain open. Gates A–E remain NO-GO.
 **Current release gates:** NO-GO for Gates A–E; details in 06-acceptance-gates.md.
+
+**Stage 10 execution note:** Tasks 01/01B/02/03/04/05/06/07/08/09 have been integrated. Twelve owner-approved Playwright desktop/mobile cases and Task 08's local simulator/operator drill passed. Stage 10 identified C-35: the executable initially omitted the trusted clock provider required by D-2; a read-only Linux `adjtimex` adapter is now wired, but closure requires native Linux and packaged-container validation. Task 08 then discovered C-36, an untrusted `/api/time` write outside the command owner; this is corrected, covered by 50 race-enabled regression repetitions, and independently source-reviewed. The Docker daemon currently does not answer, so no current image or runtime evidence is available. The gate status remains NO-GO.
 
 ## Approved remediation baseline
 
-Keep audited commit ee0e30a95f8031e2a7983aedbea152f9322695e7 immutable as the comparison point. The committed coordinator baseline contains the seven approved ADRs, this plan, the nine task boundaries, shared interface/runtime DTO changes, and updated status/risk/parity documentation. Record its hash in every task report and create fresh worktrees from it. Do not reuse the original five workstream branches as remediation branches.
+Keep audited commit ee0e30a95f8031e2a7983aedbea152f9322695e7 immutable as the comparison point. The Stage 9 shared baseline is `6fcdf7a5fe0655e27bc55f92e6c891fe53c2a7af`; subsequent Stage 10 tasks use fresh isolated worktrees from the current integrated coordinator commit. Do not reuse the original five workstream branches as remediation branches. Track integration and validation in `reports/audit/08-execution-register.md`.
 
 ## Plan principles
 

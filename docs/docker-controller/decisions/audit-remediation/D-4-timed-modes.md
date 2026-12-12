@@ -1,6 +1,6 @@
 # D-4 — Timed-Mode Clock and Restart Semantics
 
-**Status:** Approved by project owner, 2026-12-11. **Scope:** no behavior is implemented here.
+**Status:** Approved by project owner, 2026-12-11. **Scope:** monotonic runtime expiry, persisted wall expiry, suspension and idempotent activation are implemented and covered by tests; native Linux clock-step evidence remains open.
 
 ## Decision
 

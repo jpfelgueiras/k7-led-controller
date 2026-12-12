@@ -1592,12 +1592,13 @@ let activePreviewLease = null;
 let previewRequestVersion = 0;
 async function sendPreviewLease(channels) {
   const version = ++previewRequestVersion;
-  const lease = await api('POST', '/api/preview', {channels, duration_ms:10000});
-  if (!lease || !Number.isFinite(lease.generation)) return lease;
+  const response = await api('POST', '/api/preview', {channels, duration_ms:10000});
+  const lease = response && response.preview;
+  if (!response || response.ok !== true || !lease || !Number.isFinite(lease.generation)) return response;
   if (version !== previewRequestVersion) {
     try { await api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch(_) {}
   } else activePreviewLease = lease;
-  return lease;
+  return response;
 }
 async function cancelActivePreview() {
   ++previewRequestVersion;

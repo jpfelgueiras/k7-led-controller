@@ -67,6 +67,7 @@ func run() error {
 		return fmt.Errorf("prepare persistent data directory: %w", err)
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logDataDirectoryPolicy(logger, cfg)
 
 	bindIP := ""
 	if cfg.LampBindIP != nil {
@@ -94,9 +95,10 @@ func run() error {
 	}
 	store := persistence.NewFileStore(filepath.Join(cfg.DataDir, "controller.json"))
 	authStore := persistence.NewAuthStateStore(filepath.Join(cfg.DataDir, "auth.json"))
+	clock := systemClock{}
 	application, err := app.New(context.Background(), cfg, app.Options{
 		Lamp: lamp, Engine: automation.New(), Store: store, Version: version,
-		Assets: assets, Logger: logger,
+		Assets: assets, Logger: logger, Clock: clock, ClockStatus: clock,
 	})
 	if err != nil {
 		return fmt.Errorf("initialize application: %w", err)
@@ -169,6 +171,12 @@ func run() error {
 	}
 	appErr := application.Stop(shutdownCtx)
 	return errors.Join(appErr, httpErr)
+}
+
+func logDataDirectoryPolicy(logger *slog.Logger, cfg config.Config) {
+	if cfg.DataDirAllowForeignOwner {
+		logger.Warn("DATA_DIR foreign-owner override enabled; only ownership mismatch is ignored; path, permission, writability, and durability checks remain enforced")
+	}
 }
 
 func healthcheck() int {

@@ -1,6 +1,6 @@
 # Docker Controller Implementation Plan
 
-> Stage 9 audit remediation decisions D-1 through D-7 are approved. Individual remediation has not started on this baseline. The project is not approved for physical testing, unattended deployment, public release, or full parity claims until all applicable gates pass.
+> Stage 9 decisions D-1 through D-7 are approved. Stage 10 implementation has integrated Tasks 01/01B/02/03/04/05/06-Go/07/09. Playwright browser acceptance and Task 08 operator evidence are in progress. A read-only Linux `adjtimex` clock-trust adapter is wired into the executable; native Linux and packaged-runtime behavior remain unverified. The project is not approved for physical testing, unattended deployment, public release, or full parity claims until all applicable gates pass.
 
 > Execution update: The approved plan has been implemented through workstreams 01–05 and sequential Task 06. The final tree uses a consolidated `internal/app` package for application assembly and reconciliation; the originally proposed standalone `internal/reconcile` package was not necessary. Evidence and remaining gates are recorded in `integration/final-integration-report.md`.
 

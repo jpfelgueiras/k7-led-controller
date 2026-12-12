@@ -1,10 +1,10 @@
 # D-5 — Output Reconciliation and Preview Ownership
 
-**Status:** Approved by project owner, 2026-12-11. **Scope:** no behavior is implemented here.
+**Status:** Approved by project owner, 2026-12-11. **Scope:** command ownership and Preview behavior are implemented; independent audit and hardware output evidence remain distinct gates.
 
 ## Decision
 
-One generation-aware application command owner serializes all lamp writes and state transitions. Track desired, attempted, acknowledged-if-proven, and actual-known output separately. A transport write or response drain never proves ACK or actual output. Suppress only work made stale by a newer generation or a state that is actually known; use bounded retries/reassertion on defined events, never every scheduler tick and never routine persistent ALL_SET.
+One generation-aware application command owner serializes all lamp writes and state transitions, including time synchronization. Clock sync requires explicitly valid host-clock trust and rechecks it immediately before dispatch. Track desired, attempted, acknowledged-if-proven, and actual-known output separately. A transport write or response drain never proves ACK or actual output. Suppress only work made stale by a newer generation or a state that is actually known; use bounded retries/reassertion on defined events, never every scheduler tick and never routine persistent ALL_SET.
 
 Preview is a serialized, cancellable, non-persistent, bounded lease (default 10 seconds, hard maximum 30 seconds per request). The backward-compatible request accepts the existing channel payload and an optional `duration_ms`; success returns an additive lease generation and expiry. `POST /api/preview/cancel` accepts that lease generation. Reject Preview unless a complete schedule is known, the configured model is valid and reconciled, the clock is valid, transport is connected, and no Feed/Maintenance override is active. Reject Mini values in unused channels before command dispatch.
 

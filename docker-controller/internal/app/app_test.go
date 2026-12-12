@@ -147,6 +147,7 @@ type testLamp struct {
 	setGate     <-chan struct{}
 	status      contracts.TransportStatus
 	sets        []domain.Channels
+	syncTimes   []time.Time
 }
 
 func (l *testLamp) ReadState(ctx context.Context) (domain.LampSnapshot, error) {
@@ -192,7 +193,12 @@ func (l *testLamp) SetManual(ctx context.Context, channels domain.Channels) erro
 
 func (*testLamp) Preview(context.Context, domain.Channels) error    { return nil }
 func (*testLamp) SetMode(context.Context, contracts.LampMode) error { return nil }
-func (*testLamp) SyncClock(context.Context, time.Time) error        { return nil }
+func (l *testLamp) SyncClock(_ context.Context, at time.Time) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.syncTimes = append(l.syncTimes, at)
+	return nil
+}
 func (*testLamp) PushSchedule(context.Context, domain.Schedule, domain.Channels, contracts.LampMode) error {
 	return nil
 }

@@ -1,6 +1,6 @@
 # D-7 — UI Preferences, Status and Capabilities
 
-**Status:** Approved by project owner, 2026-12-11. **Scope:** no behavior is implemented here.
+**Status:** Approved by project owner, 2026-12-11. **Scope:** shared-UI behavior is implemented and 12 desktop/mobile Playwright cases pass; Preview success remains mocked and full browser/API/hardware parity is not claimed.
 
 ## Decision
 

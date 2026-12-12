@@ -1,81 +1,54 @@
-# Stage 9 — Approved Remediation Baseline and Execution Plan
+# Stage 10 — Remediation Integration and Validation Plan
 
-## Status
+## Current status
 
-The Stage 8 audit target remains `ee0e30a95f8031e2a7983aedbea152f9322695e7`. The project owner approved D-1 through D-7 and the nine-task remediation strategy. This document and the linked ADRs/contracts constitute the committed shared baseline; no individual remediation workstream has started. The Stage 8 unanimous physical-testing NO-GO remains a formal failure. Gates A–E remain NO-GO until their independent exit criteria pass.
+The Stage 8 audit at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains the immutable reference point. The project owner approved D-1–D-7 and the remediation strategy. The Stage 9 shared baseline is `6fcdf7a5fe0655e27bc55f92e6c891fe53c2a7af`; implementation has since been integrated incrementally on `feature/docker-controller`.
 
-Authoritative records:
-- Findings: `reports/audit/04-consolidated-findings.md`
-- Approved remediation plan: `reports/audit/05-remediation-plan.md`
-- Acceptance gates: `reports/audit/06-acceptance-gates.md`
-- Owner-facing approval package: `reports/audit/07-architecture-approval-package.md`
-- Decision records: `decisions/audit-remediation/D-1-api-security.md` through `D-7-ui-status-preferences.md`
-- Task scopes: `tasks/audit-remediation/01-*.md` through `09-*.md`
+Tasks 01, 01B, 02, 03, 04, 05, 06, 07, 08 and 09 are integrated. The command-process fixture uses explicit loopback development security and authenticated CSRF requests. The current controller `make check` and `make test-race` pass. All 12 owner-approved Playwright desktop/mobile cases pass; Task 08's local macOS simulator/operator drill passed. Native Linux and packaged-container checks remain unavailable.
 
-## Approved common contracts
+Stage 10 found that the executable omitted `ClockStatusProvider`, which left the D-2 fail-closed runtime at `ClockUnknown` and withheld all scheduled output. The coordinator added a read-only Linux `adjtimex` provider and injected it into the executable. Unit tests, Linux cross-builds, command-package vet/build and formatting passed. Native Linux and non-root container behavior are still unverified. The Docker daemon currently does not answer `docker info`; do not restart it. No current image/runtime or scan result is claimed.
 
-1. **Security:** Standalone defaults to built-in HTTPS and authenticated sessions; trusted-proxy mode still authenticates in the app and trusts forwarding only from configured peer CIDRs; explicit insecure development is loopback-only, visibly reported and never a fallback.
-2. **Clock:** Invalid wall time blocks new time-dependent output, preserves persistence, reports a fault, never turns the lamp off or invents an output, and resumes only by recomputing current state after time validates. Missed ticks are not replayed.
-3. **Model:** A detected/configured mismatch blocks model-dependent writes and preserves data until explicit reconciliation. Model-specific channel values are rejected before persistence; no truncation/remapping.
-4. **Timed modes:** Runtime expiry uses monotonic time; restart uses persisted wall expiry. Same-mode activation is idempotent. With invalid startup time, preserve and suspend the mode, report a fault, then expire or resume only remaining duration once time is trusted.
-5. **Command/output:** One generation-aware owner serializes every lamp write and transition. Desired, attempted, ACKed-if-proven and actual-known states remain distinct. Preview is bounded, cancellable, non-persistent, not queued offline, and ending it recomputes current desired state.
-6. **Persistence:** Validate directory owner, permissions, path type, writability and durability. Fail closed by default; no silent chmod/chown. A narrowly scoped foreign-owner override may bypass owner mismatch only.
-7. **UI:** Caps/visibility remain local and are applied exactly once before push; desktop/mobile are consistent. Status/warning capabilities are separate from logs; unknown output is never presented as confirmed.
+Task 08's disposable simulator drill then found `/api/time` could send a clock-sync frame while trust was unknown and bypass the command owner. The coordinator routed clock sync through the owner, added clock-trust and queue rechecks plus regression tests, and added a visible warning for the explicit foreign-owner override. C-36 is corrected in source and independently reviewed; native Linux clock trust and exact-image behavior remain unverified.
 
-The shared compile-time contract adds clock/model/security/timed-mode status DTOs and typed Preview request/lease/cancellation. These are schema scaffolding only. Runtime enforcement belongs to the assigned tasks.
+All acceptance Gates A–E remain **NO-GO**. No lamp communication, stocked-aquarium test, push, publication, release, or upstream merge is authorized.
 
-## Exclusive task ownership and merge order
+## Authoritative records
 
-Use fresh task worktrees from the committed Stage 9 baseline. Do not reuse the original five workstream branches. Keep each merge focused, retain task commits and reports, and merge only after its gate passes.
+- Findings and closure evidence: `reports/audit/04-consolidated-findings.md`
+- Approved remediation plan and ownership: `reports/audit/05-remediation-plan.md`
+- Gate entry/exit criteria: `reports/audit/06-acceptance-gates.md`
+- Owner approvals: `reports/audit/07-architecture-approval-package.md`
+- Live execution state: `reports/audit/08-execution-register.md`
+- Decisions: `decisions/audit-remediation/D-1-api-security.md` through `D-7-ui-status-preferences.md`
+- Task prompts: `tasks/audit-remediation/01-*.md` through `09-*.md`
 
-| Order | Task | Primary owned paths | Required predecessors |
-|---:|---|---|---|
-| 1 | 01 API access control and request bounds | `internal/api/**`, API security tests/docs | Common baseline |
-| 2 | 02 time/model/automation invariants | `internal/domain/**`, `internal/automation/**` | Common baseline |
-| 3 | 05 persistence and data-directory policy | `internal/persistence/**`, `internal/config/**`, package tests | Common baseline |
-| 4 | 09 cross-client protocol conformance | New vectors/tests in transport and PC Bridge only | Common baseline; no codec changes |
-| 5 | 03 application command ownership | `internal/app/app.go`, app-owned tests | Tasks 02 and 05 |
-| 6 | 04 UI/services and parity | `internal/app/services.go`, `service_helpers.go`, helper tests, `shared-ui/**` | Tasks 02, 03 and 05 |
-| 7 | 06 parity and assembled acceptance tests | New `tests/audit/**` and browser-harness paths only | Production corrections 01–05 and 09 |
-| 8 | 07 container/release hardening | Dockerfile, Compose, root `.dockerignore`/Makefile, packaging tests, `cmd/**`, plus D-1-only additions to `internal/config/config.go` and a new security config test | Tasks 01, 03–05, 06 runtime config; Task 05 DATA_DIR policy remains unchanged |
-| 9 | 08 native Linux/operator evidence | Networking, troubleshooting, README/runbooks/reports only | Tasks 01–07 integrated |
+## Integrated implementation waves
 
-Tasks 01, 02, 05 and 09 can run independently after the common baseline. Task 06 may prepare fixture/browser cases early but cannot make acceptance claims until the production fixes land. Task 08 may prepare documents/protocols early but must not run lamp tests. Task 07 may prepare digest/SBOM/context/license changes independently; server/runtime configuration waits for Task 01 and the integrated executable.
+| Wave | Work | Status and remaining evidence |
+|---|---|---|
+| Shared approved baseline | D-1–D-7, contracts, DTOs and task boundaries | Committed at `6fcdf7a5fe0655e27bc55f92e6c891fe53c2a7af`. |
+| Independent component corrections | Tasks 01/01B/02/05/09 | Integrated; focused unit/race, vet and build evidence is recorded in task reports and register. |
+| Runtime and API/UI corrections | Tasks 03/04/07 plus Preview cancellation route and coordinator test migrations | Integrated; `make check` and `make test-race` passed. C-35 clock adapter is implemented but native validation remains. |
+| Consumer acceptance | Task 06 Go and Playwright acceptance | Integrated; 12 desktop/mobile Playwright cases pass. Preview success and some output status use explicit fixtures, not a live lamp lease or ACK. |
+| Operator evidence | Task 08 documentation/runbooks and local simulator drill | Integrated; local macOS checks pass, but no native Debian/Ubuntu target is currently available. |
 
-Do not split Task 03’s state transitions, generation checks, clock recovery, model mismatch and reconciliation across agents: they share runtime state and must have one owner. Task 04 owns API service/UI mapping and must not edit Task 03’s `app.go`. Task 05 owns storage invariants and must not duplicate persistence in app services. Task 06 adds only new tests; it must not modify existing tests or production code.
+## Remaining dependency order
 
-## Validation gates between waves
+1. Complete and independently inspect Task 06 Playwright tests and Task 08 operating/networking documentation. These can proceed in parallel because their file ownership is separate.
+2. Restore Docker daemon availability without restarting or disrupting unknown workloads; then materialize the BuildKit context, build Linux AMD64 and ARM64 images, scan the exact image digests, and run offline authenticated container checks.
+3. Run native Debian/Ubuntu Linux validation with the simulator only: verify `adjtimex` clock status under the actual non-root container/seccomp settings, host networking, Ethernet default route, Wi-Fi source binding, firewall behavior, lamp-outage recovery, and persistence. Do not substitute Docker Desktop results.
+4. Obtain an independent re-audit of every High finding and the D-2/D-3/D-5 paths. All Gate A entry criteria and a written bench protocol must pass before any separately authorized bench test.
 
-### Baseline gate
-- Review ADRs and shared DTOs against all nine task prompts and the findings register.
-- Run `gofmt`, `make check`, `make test-race`, uncached `go test -count=1 ./...` and `go test -race -count=1 ./...`.
-- Confirm only coordinator-owned contracts/docs changed, inspect all path ownership, and commit before worktrees are created.
+## Mandatory integration gates
 
-### Component gate (Tasks 01, 02, 05, 09)
-- Each task runs focused negative/boundary tests, package race tests, vet and build.
-- Integrate one task at a time in the table order; after each merge run full check and race suites.
-- No task may weaken unknown-output, invalid-clock, model mismatch, auth or storage failure behavior to make tests pass.
+- **Code gate:** `make check`, `make test-race`, uncached full unit/race suites, shared protocol vectors, production simulator tests, clock/timed-mode fault cases, security/concurrency stress and persistence fault injection all pass. No stale command replay; no unacknowledged output is presented as actual.
+- **Browser gate:** Playwright covers desktop and mobile login, CSRF mutation rejection/acceptance, auth logout, offline lamp status, unknown-output rendering, preferences applied once, Preview denial/cancel and failure visibility. Keep any mocked lease test explicitly labeled; it cannot establish a real controller lease.
+- **Packaging gate:** Build and test both Linux architectures; verify UID/GID 10001, read-only root filesystem, dropped capabilities, secret and data mounts, TLS/auth startup, `/data` persistence, health and SIGTERM. Scan the exact immutable image digests and retain SBOM/provenance.
+- **Native Linux gate:** Execute the Task 08 checklist on Debian/Ubuntu with separated host interfaces and simulator-only lamp endpoint. Record actual routes, source IP, firewall and clock status; a cross-build is not runtime evidence.
+- **Independent audit gate:** A reviewer other than the implementers checks finding-to-test mapping, source changes, exact image digests and Linux evidence. Gates remain NO-GO until their separate acceptance criteria pass.
 
-### Runtime/UI gate (Tasks 03–04)
-- Injected clock and persistence failures; transition barriers for mode/Preview/reconnect/shutdown.
-- Verify API error mapping/readiness, authenticated browser flows, status truthfulness and desktop/mobile behavior.
-- Re-run all component consumer tests before Task 06.
+## Safety controls
 
-### Assembled acceptance gate (Task 06)
-- Permanent production simulator, automation fixture, API and browser tests.
-- Offline startup, blocked-I/O health, persistence preservation, clock steps, timed-mode expiry/restart, Preview cancellation, model mismatch and stale-command suppression.
-- All focused, full uncached, race, vet and build checks pass.
+Preserve the last valid schedule on `ErrIncompleteSchedule`; do not invent, pad, or silently discard schedule data. An invalid clock withholds new time-dependent output but does not send an assumed-safe off command; recovery recomputes current state and never replays missed ticks. Model mismatch blocks model-dependent writes. Keep health liveness independent of lamp state, clock/model faults, and authentication failures; readiness reflects local service availability. Retain the distinction among desired, attempted, acknowledged and actual-known output.
 
-### Packaging/native Linux gate (Tasks 07–08)
-- Exact AMD64/ARM64 image digest builds, SBOM/vulnerability scans and hardened runtime tests.
-- Native Linux host network with Ethernet default route and separate lamp-facing Wi-Fi; verify HTTP LAN bind, source binding, route/firewall and recovery with simulator only.
-- Documentation and rollback procedures exercised against disposable data.
-
-### Independent audit gate
-- Reviewer not authoring the fixes inspects each finding and regression test, task diffs, exact images, docs and Linux evidence.
-- All High findings are closed with evidence; accepted exceptions have owner, scope and expiration.
-- All Gates remain NO-GO until separately evaluated under `06-acceptance-gates.md`. This plan does not authorize hardware communication or change any gate.
-
-## Current next action
-
-Create fresh isolated worktrees from this committed `feature/docker-controller` baseline and record its hash in each task report before implementation begins. Do not reuse the original Stage 4–7 worktrees. No physical lamp access, release, push or image publication is authorized.
+Task 08 must not contact a physical lamp. Gate A remains closed until software/security, exact-image, native Linux and independent-review prerequisites pass, the written bench protocol is accepted, and the project owner separately authorizes physical communication.

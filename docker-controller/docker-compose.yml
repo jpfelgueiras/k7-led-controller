@@ -30,6 +30,7 @@ services:
       HTTP_HOST: ${HTTP_HOST:?Set HTTP_HOST to the host LAN IPv4 or IPv6 address}
       HTTP_PORT: ${HTTP_PORT:-8080}
       DATA_DIR: /data
+      DATA_DIR_ALLOW_FOREIGN_OWNER: ${DATA_DIR_ALLOW_FOREIGN_OWNER:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SECURITY_MODE: ${SECURITY_MODE:-standalone}
       TLS_CERT_FILE: ${TLS_CERT_FILE-/run/secrets/tls.crt}

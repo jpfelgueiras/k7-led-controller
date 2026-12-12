@@ -239,7 +239,7 @@ type Application interface {
 	GetSnapshot(context.Context) (domain.Snapshot, error)
 	ReadLamp(context.Context) (domain.LampSnapshot, error)
 	Preview(context.Context, PreviewRequest) (PreviewLease, error)
-	CancelPreview(context.Context, PreviewLease) error
+	CancelPreview(context.Context, PreviewLease) (bool, error)
 	SetManual(context.Context, domain.Channels) error
 	PushSchedule(context.Context) error
 	GetStatus(context.Context) (ControllerStatus, error)

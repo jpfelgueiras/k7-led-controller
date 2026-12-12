@@ -9,11 +9,11 @@ These gates are separate decisions with explicit dependencies: Gate B requires G
 
 **Purpose:** Exercise a physical K7 lamp disconnected from any stocked aquarium, with a human observer and independent output observation.
 
-**Current decision: NO-GO.** Open high findings include unauthenticated control, invalid-clock full-intensity output, Mini invalid-state acceptance, unknown-output deduplication, Lunar transition races and Manual Lunar polling; native Linux source routing is also unvalidated.
+**Current decision: NO-GO.** C-36's clock-sync correction has passed regression and independent source review. C-35 still lacks native non-root Linux/container clock-provider evidence. The Docker daemon is unavailable, so exact-image validation cannot be performed. Native Linux routing/firewall evidence and the final independent gate review remain outstanding; the written bench protocol and separate specific authorization are still required.
 
 **Entry criteria:**
 
-1. C-01, C-06, C-07, C-08, C-09, C-14 and C-15 are corrected and independently reviewed.
+1. C-01, C-06, C-07, C-08, C-09, C-14, C-15 and C-36 are corrected or explicitly treated under an approved deviation, and independently reviewed. C-35 requires native Linux confirmation that the packaged unprivileged process can query host clock synchronization state and transitions from fail-closed to valid only under the documented conditions.
 2. No unresolved high-severity software safety finding remains; medium items that can alter command ordering/output are closed.
 3. Full unit, race, simulator, assembled app and UI tests pass on the final candidate.
 4. Native Linux host networking/source binding/firewall checks pass with simulator only.

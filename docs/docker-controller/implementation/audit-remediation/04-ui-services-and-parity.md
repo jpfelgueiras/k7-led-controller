@@ -33,9 +33,9 @@ Regression coverage is in the new `docker-controller/internal/app/services_audit
 
 ## Contract and integration gaps
 
-- The application service action and both UIs use `/api/preview/cancel`. This task did not edit the API router. The coordinator has prepared router coverage separately in commit `ddbe8bc`; that route must be present in the integration branch before UI cancellation is considered end-to-end available. Until then, the 10-second Preview lease still bounds the output, but an explicit cancel request may receive 404.
+- At this task's implementation commit, the service and both UIs used `/api/preview/cancel`, but the route was still pending coordinator integration. The route and generation-response regression were subsequently integrated in commit `ddbe8bc`. Current API tests verify stale generations return `cancelled:false`; the browser suite covers cancellation before and after a mocked lease response. Successful live Preview remains gated by clock/model/connection eligibility.
 - The timed-mode DTO has no trustworthy monotonic remaining duration. This task reports `countdown_available:false` rather than computing a wall-clock countdown. A future contract change is needed if clients must show reliable remaining time while also supporting clock correction and restart recovery.
-- No shared-UI browser automation harness exists in this worktree. Task 06 should automate session bootstrap/login/401/logout, mutation CSRF headers, cap/visibility persistence across reloads and tabs, model-reconciliation confirmation, and Preview lease/cancel flows on desktop and mobile layouts.
+- Browser automation was outside this task's ownership. Task 06 later added and passed 12 owner-approved Playwright desktop/mobile cases covering login, CSRF, logout, preferences and Preview UI flows; successful lease issuance remains mocked and is not a lamp-output test.
 
 ## Regression coverage and verification
 

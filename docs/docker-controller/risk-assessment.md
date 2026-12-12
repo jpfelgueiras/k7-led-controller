@@ -1,26 +1,26 @@
 # Docker Controller Risk Assessment
 
-## Stage 8 audit and Stage 9 approved decision status
+## Stage 10 remediation and validation status
 
-At audit target ee0e30a95f8031e2a7983aedbea152f9322695e7, three independent audits unanimously recommended **NO-GO for physical hardware testing**. This remains a formal gate failure. Gates A–E remain NO-GO. The project owner approved D-1–D-7; remediation implementation has not started and no hardware communication is authorized. See `reports/audit/04-consolidated-findings.md`, `05-remediation-plan.md`, `06-acceptance-gates.md` and the seven ADRs under `decisions/audit-remediation/`.
+At audit target ee0e30a95f8031e2a7983aedbea152f9322695e7, three independent audits unanimously recommended **NO-GO for physical hardware testing**. This remains a formal gate failure. Gates A–E remain NO-GO. The project owner approved D-1–D-7 and remediation is in progress. Tasks 01/01B/02/03/04/05/06/07/08/09 are integrated. All 12 owner-approved Playwright desktop/mobile tests passed; Task 08's operator drill passed on a disposable macOS copy. Native Linux/container verification is outstanding, and the Docker daemon currently times out; no current image/runtime or scan evidence is claimed. C-35 remains open pending native clock-provider validation. C-36's direct untrusted clock-sync path is corrected, passes 50 race-enabled regression repetitions, and has independent source review; actual lamp clock effects remain hardware-dependent under C-22. No hardware communication is authorized. See `reports/audit/04-consolidated-findings.md`, `05-remediation-plan.md`, `06-acceptance-gates.md` and the seven ADRs under `decisions/audit-remediation/`.
 
 Stage 4–7 Go tests, race tests, simulator tests, image builds and Docker Desktop runtime checks are evidence for covered software behavior only. They do not prove lamp output, ACK meaning or native Linux routing.
 
 The authoritative register is reports/audit/04-consolidated-findings.md; prioritized correction and ownership are in reports/audit/05-remediation-plan.md; entry/exit criteria are in reports/audit/06-acceptance-gates.md.
 
-## Highest-priority confirmed risks
+## Highest-priority findings and residual validation risks
 
 | Finding | Current risk | Required control |
 |---|---|---|
-| C-01 | LAN control API has no authorization or CSRF defense. | Implement approved D-1: authenticated HTTPS standalone, authenticated trusted-proxy mode, and explicit loopback-only insecure development. Do not expose mutations until protected. |
-| C-06, C-07 | Invalid time can yield full acclimation output; Mini-invalid channels can be saved before evaluator failure. | Fail closed on untrusted time; validate model invariants before persistence. |
-| C-08 through C-10 | Attempted output is treated as a match while actual output remains unknown; stale Lunar/preview writes can race newer state. | One state-aware command owner, bounded reassertion and generation-checked transitions. |
-| C-14, C-17 | Manual automatic Lunar can be late; repeated Feed/Maintenance starts extend expiry. | Correct minute deadlines and source-derived idempotent mode behavior. |
-| C-02, C-03, C-12, C-13 | HTTP work, profile storage and persistence error handling can exhaust or misreport resources. | Bound work/storage; fault-test atomic durability and truthful readiness/errors. |
-| C-18, C-19 | Lamp model mismatch is ignored; Seasonal status is hard-coded zero. | Fail closed on model mismatch; expose calculations from the evaluator. |
-| C-22, C-23 | Lamp semantics/ACK and native Linux interface routing are unverified. | Simulator-only native Linux validation before any separately approved isolated bench. |
-| C-15, C-16, C-20, C-21, C-24, C-32 | UI may overstate unknown output; warnings, protocol conformance, parity and browser evidence are incomplete. | Truthful desktop/mobile status, source-derived warning/parity tests, shared protocol vectors and browser acceptance. |
-| C-05, C-25 through C-31 | Image supply-chain evidence, source identity, license, hardening and operator procedures are incomplete. | Pin and scan exact images; ship metadata/notices; test native Linux procedures and rollback. |
+| C-01, C-34 | Authenticated API modes and global password-work bounds are implemented and covered by API/process tests. | Retain secure defaults; browser tests and independent security re-audit remain required. |
+| C-06, C-07, C-35 | Evaluator now withholds time-dependent output unless clock is explicitly valid; Mini physical channels validate before persistence; executable has a read-only Linux `adjtimex` provider. | Prove provider behavior in native Linux and the packaged non-root container; query failure stays unknown/fail-closed. |
+| C-08 through C-10, C-36 | Output reconciliation is generation-aware, never infers ACK, and Preview and clock sync are serialized/gated. | Retain simulator and browser regression coverage; C-36 source review is complete, while actual output and clock-command effects remain hardware-dependent under C-22. |
+| C-14, C-17 | Manual Lunar minute boundaries and same-mode timed-mode idempotency have regression coverage. | Preserve source-derived behavior; firmware task/API races remain hardware-dependent. |
+| C-02, C-03, C-12, C-13 | API concurrency/body/profile bounds and atomic file/directory durability/error paths are implemented and tested. | Complete native Linux/read-only filesystem checks and keep readiness/error reporting under audit. |
+| C-18, C-19 | Model mismatch blocks model-dependent writes; Seasonal calculation/status uses the shared evaluator helper. | Test explicit reconciliation and status in full assembled browser flow. |
+| C-22, C-23 | Lamp semantics/ACK and native Linux interface routing are still unverified. | Simulator-only native Linux validation before any separately approved isolated bench. |
+| C-15, C-16, C-20, C-21, C-24, C-32 | Truthful output/warnings and shared protocol vectors are implemented; owner-approved desktop/mobile browser acceptance is active. | Complete browser scenarios, broaden parity evidence, and retain actual-output unknown state. |
+| C-05, C-25 through C-31 | Pinned bases, source metadata, license notice, hardening and build-context filtering are implemented. | Build/scan exact AMD64/ARM64 images and validate operator/rollback procedures when Docker and native Linux are available. |
 
 ## Hardware-dependent uncertainties
 

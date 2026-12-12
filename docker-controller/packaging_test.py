@@ -200,6 +200,7 @@ class PackagingRegressionTests(unittest.TestCase):
         self.assertEqual(assignments["K7_RESPONSE_TIMEOUT"], "5s")
         self.assertEqual(assignments["HTTP_HOST"], "")
         self.assertEqual(assignments["DATA_PATH"], "./data")
+        self.assertEqual(assignments["DATA_DIR_ALLOW_FOREIGN_OWNER"], "false")
         self.assertEqual(assignments["SECURITY_MODE"], "standalone")
         self.assertEqual(assignments["TLS_KEY_FILE"], "/run/secrets/tls.key")
         self.assertNotIn("ADMIN_PASSWORD", assignments)
@@ -282,6 +283,7 @@ class ReleasePackagingTests(unittest.TestCase):
             "network_mode: host",
             'HTTP_HOST: ${HTTP_HOST:?Set HTTP_HOST',
             "DATA_DIR: /data",
+            "DATA_DIR_ALLOW_FOREIGN_OWNER: ${DATA_DIR_ALLOW_FOREIGN_OWNER:-false}",
             "read_only: true",
             'user: "10001:10001"',
             "cap_drop:",

@@ -1,6 +1,6 @@
 # D-3 — Configured and Detected Lamp Model
 
-**Status:** Approved by project owner, 2026-12-11. **Scope:** no behavior is implemented here.
+**Status:** Approved by project owner, 2026-12-11. **Scope:** model validation/reconciliation controls are implemented and covered by Go tests; native Linux and physical model/channel evidence remain separate gates.
 
 ## Decision
 

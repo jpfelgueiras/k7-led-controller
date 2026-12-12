@@ -92,8 +92,12 @@ func TestAuditPreviewBoundsEligibilityAndCancellation(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := app.CancelPreview(cancelled, lease); err != nil {
+	wasCanceled, err := app.CancelPreview(cancelled, lease)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !wasCanceled {
+		t.Fatal("active preview lease was not canceled")
 	}
 	app.mu.RLock()
 	active := app.preview
