@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7.1@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 ARG SOURCE_DATE_EPOCH
 
-FROM --platform=$BUILDPLATFORM golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 
 ARG SOURCE_DATE_EPOCH
 ARG TARGETOS
@@ -36,6 +36,18 @@ COPY community-presets/index.json /usr/share/k7-controller/community-presets/ind
 COPY pc-bridge/internal/bridge/presets.json /usr/share/k7-controller/presets.json
 
 FROM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+
+# Keep the approved Debian 13 runtime and apply available trixie-security fixes.
+# Exact versions make a missing security-pocket package fail the image build.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin=2.41-12+deb13u6 \
+        libc6=2.41-12+deb13u6 \
+        libssl3t64=3.5.10-1~deb13u1 \
+        openssl-provider-legacy=3.5.10-1~deb13u1 \
+        libzstd1=1.5.7+dfsg-1+deb13u1 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG SOURCE_DATE_EPOCH
 ARG VERSION

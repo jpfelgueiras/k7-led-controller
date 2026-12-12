@@ -1,0 +1,5 @@
+CVE,Go_vuln_ID,installed_package,fixed_versions_reported,issue_summary,source_url
+CVE-2026-111943,GO-2026-6809,stdlib v1.27.1,"1.26.10, 1.27.3",crypto/x509 verification of untrusted intermediate certificates,https://pkg.go.dev/vuln/GO-2026-6809
+CVE-2026-78667,GO-2026-6609,stdlib v1.27.1,"1.26.9, 1.27.2",HTTP Range parsing can consume excessive CPU in FileServer/ServeContent/ServeFile,https://pkg.go.dev/vuln/GO-2026-6609
+CVE-2026-78669,GO-2026-6611,stdlib v1.27.1,"1.26.9, 1.27.2",Excessive HTTP/2 SETTINGS frames can consume CPU,https://pkg.go.dev/vuln/GO-2026-6611
+CVE-2026-97031,GO-2026-6607,stdlib v1.27.1,"1.26.9, 1.27.2",Multiple ECH outer-extension references can trigger TLS server memory exhaustion,https://pkg.go.dev/vuln/GO-2026-6607
