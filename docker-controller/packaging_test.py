@@ -702,10 +702,29 @@ actual_architecture = platform.split("/", 1)[1]
 if os.environ.get("FAKE_TRIVY_MODE") == "wrong-platform" and platform == "linux/arm64":
     actual_architecture = "amd64"
 index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
-descriptor = next(
-    item for item in index["manifests"]
-    if item["platform"]["os"] == "linux" and item["platform"]["architecture"] == actual_architecture
-)
+
+def find_platform(index, wanted_architecture):
+    for item in index["manifests"]:
+        media_type = item.get("mediaType", "")
+        if media_type in (
+            "application/vnd.oci.image.index.v1+json",
+            "application/vnd.docker.distribution.manifest.list.v2+json",
+        ):
+            nested_hex = item["digest"].split(":", 1)[1]
+            nested = json.loads((layout / "blobs" / "sha256" / nested_hex).read_text(encoding="utf-8"))
+            selected = find_platform(nested, wanted_architecture)
+            if selected is not None:
+                return selected
+            continue
+        platform_descriptor = item.get("platform", {})
+        if platform_descriptor.get("os") == "linux" and platform_descriptor.get("architecture") == wanted_architecture:
+            return item
+    return None
+
+descriptor = find_platform(index, actual_architecture)
+if descriptor is None:
+    print("requested platform not found in OCI layout", file=sys.stderr)
+    raise SystemExit(66)
 manifest_hex = descriptor["digest"].split(":", 1)[1]
 manifest = json.loads((layout / "blobs" / "sha256" / manifest_hex).read_text(encoding="utf-8"))
 config_descriptor = manifest["config"]
@@ -744,7 +763,18 @@ print(json.dumps({
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def _write_oci_archive(self) -> None:
+    def _write_oci_archive(
+        self,
+        *,
+        nested: bool = False,
+        attestations: bool = False,
+        duplicate_amd64: bool = False,
+        mismatched_config: str | None = None,
+        depth: int = 1,
+        bad_nested_size: bool = False,
+        bad_nested_digest: bool = False,
+        missing_platform: str | None = None,
+    ) -> None:
         import io
         import tarfile
         import hashlib
@@ -753,8 +783,11 @@ print(json.dumps({
         blobs: dict[str, bytes] = {}
         manifests = []
         for architecture in ("amd64", "arm64"):
+            if architecture == missing_platform:
+                continue
+            config_architecture = "arm64" if architecture == mismatched_config else architecture
             config_contents = json.dumps(
-                {"architecture": architecture, "os": "linux", "config": {}},
+                {"architecture": config_architecture, "os": "linux", "config": {}},
                 separators=(",", ":"),
             ).encode("utf-8")
             config_digest = "sha256:" + hashlib.sha256(config_contents).hexdigest()
@@ -780,7 +813,54 @@ print(json.dumps({
                     "platform": {"os": "linux", "architecture": architecture},
                 }
             )
-        index = {"schemaVersion": 2, "manifests": manifests}
+        if duplicate_amd64:
+            manifests.append(dict(manifests[0]))
+        if attestations:
+            for suffix in ("a", "b"):
+                attestation_contents = json.dumps(
+                    {
+                        "schemaVersion": 2,
+                        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                        "artifactType": "application/vnd.in-toto+json",
+                        "annotations": {"org.example.attestation": suffix},
+                    },
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                attestation_digest = "sha256:" + hashlib.sha256(attestation_contents).hexdigest()
+                blobs[f"blobs/sha256/{attestation_digest.split(':', 1)[1]}"] = attestation_contents
+                manifests.append(
+                    {
+                        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                        "digest": attestation_digest,
+                        "size": len(attestation_contents),
+                        "platform": {"os": "unknown", "architecture": "unknown"},
+                        "annotations": {
+                            "vnd.docker.reference.type": "attestation-manifest",
+                            "vnd.docker.reference.digest": "sha256:" + ("0" * 64),
+                        },
+                    }
+                )
+        index_manifests = manifests
+        if nested:
+            for _ in range(max(depth, 1)):
+                nested_contents = json.dumps(
+                    {"schemaVersion": 2, "manifests": index_manifests},
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                nested_digest = "sha256:" + hashlib.sha256(nested_contents).hexdigest()
+                blobs[f"blobs/sha256/{nested_digest.split(':', 1)[1]}"] = nested_contents
+                descriptor_digest = "sha256:" + ("0" * 64) if bad_nested_digest else nested_digest
+                if bad_nested_digest:
+                    blobs[f"blobs/sha256/{descriptor_digest.split(':', 1)[1]}"] = nested_contents
+                index_manifests = [
+                    {
+                        "mediaType": "application/vnd.oci.image.index.v1+json",
+                        "digest": descriptor_digest,
+                        "size": len(nested_contents) + (1 if bad_nested_size else 0),
+                    }
+                ]
+            index_manifests = [dict(index_manifests[0])]
+        index = {"schemaVersion": 2, "manifests": index_manifests}
         members = [
             ("oci-layout", layout),
             ("index.json", json.dumps(index).encode("utf-8")),
@@ -918,6 +998,79 @@ print(json.dumps({
         self.assertIn("resolved linux/amd64 for requested linux/arm64", metadata["error"]["message"])
         self.assertTrue((self.output / "amd64.json").is_file())
         self.assertFalse((self.output / "arm64.json").exists())
+
+    def test_nested_index_and_buildkit_attestations_scan_both_platforms(self) -> None:
+        self._write_oci_archive(nested=True, attestations=True)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "passed")
+        amd64 = metadata["platforms"]["linux/amd64"]
+        arm64 = metadata["platforms"]["linux/arm64"]
+        self.assertEqual(amd64["status"], "passed")
+        self.assertEqual(arm64["status"], "passed")
+        self.assertNotEqual(amd64["manifestDigest"], arm64["manifestDigest"])
+        self.assertNotEqual(amd64["configDigest"], arm64["configDigest"])
+        commands = [json.loads(line) for line in self.trivy_log.read_text().splitlines()]
+        self.assertEqual(
+            [command[command.index("--platform") + 1] for command in commands if "--platform" in command],
+            ["linux/amd64", "linux/arm64"],
+        )
+
+    def test_nested_index_descriptor_size_mismatch_is_rejected_before_scanner(self) -> None:
+        self._write_oci_archive(nested=True, bad_nested_size=True)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertEqual(metadata["error"]["stage"], "archive")
+        self.assertIn("blob size does not match", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_nested_index_descriptor_digest_mismatch_is_rejected_before_scanner(self) -> None:
+        self._write_oci_archive(nested=True, bad_nested_digest=True)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("blob digest does not match", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_nested_index_missing_required_platform_is_rejected(self) -> None:
+        self._write_oci_archive(nested=True, missing_platform="arm64")
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("missing required platform(s): linux/arm64", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_duplicate_platform_inside_nested_index_is_rejected(self) -> None:
+        self._write_oci_archive(nested=True, duplicate_amd64=True)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("duplicate descriptors for linux/amd64", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_nested_index_platform_must_match_image_config(self) -> None:
+        self._write_oci_archive(nested=True, mismatched_config="amd64")
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("index platform disagrees with its image config", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_nested_index_depth_is_bounded(self) -> None:
+        self._write_oci_archive(nested=True, depth=20)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("nesting exceeds", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
 
 
 if __name__ == "__main__":
