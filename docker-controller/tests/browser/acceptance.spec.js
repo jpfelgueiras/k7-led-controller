@@ -1,0 +1,198 @@
+import { expect } from '@playwright/test';
+import { test } from './controller.js';
+
+const zero = [0, 0, 0, 0, 0, 0];
+
+// The pages poll regularly. Close pollers and routes before stopping their server.
+test.afterEach(async ({ context }) => {
+  await context.close();
+});
+
+function api(page, path, body, includeToken = true) {
+  return page.evaluate(async ({ path, body, includeToken }) => {
+    const headers = {};
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      if (includeToken) {
+        const session = await fetch('/auth/csrf');
+        headers['X-CSRF-Token'] = (await session.json()).csrf_token;
+      }
+    }
+    const response = await fetch(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers, body: JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json() };
+  }, { path, body, includeToken });
+}
+
+async function login(page, controller) {
+  await page.goto(controller.url);
+  await expect(page.getByRole('heading', { name: 'Sign in to the controller' })).toBeVisible();
+  expect((await api(page, '/api/controller/status')).status).toBe(401);
+  await page.getByLabel('Password', { exact: true }).fill(controller.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await waitForSchedule(page);
+}
+
+async function waitForSchedule(page) {
+  await expect(page.locator('#statusMsg')).toContainText(/auto/i);
+  await expect(page.locator('#readBtn')).toBeEnabled();
+}
+
+async function responseFromAction(page, path, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === path && r.request().method() === 'POST', { timeout: 5000 }),
+    action(),
+  ]);
+  expect(Boolean(await response.request().headerValue('x-csrf-token'))).toBe(true);
+  return response;
+}
+
+function channelPrefs(page, mobile) {
+  const rows = page.locator(mobile ? '#chanCaps .ch-row' : '#chScaleBar .ch-row');
+  return {
+    rows, white: rows.nth(0).getByRole('slider'),
+    blueEye: rows.nth(1).getByRole('button'),
+  };
+}
+
+for (const [model, count] of [['k7mini', 3], ['k7pro', 6]]) {
+  test(model + ' caps and visibility stay local until the exact schedule is pushed', async ({ page, browser, controller, isMobile }) => {
+    await login(page, controller);
+    const schedule = Array.from({ length: 24 }, (_, h) => {
+      // The white channel peaks at 46. Other active channels have non-zero,
+      // distinct values, so dropped/reordered channels change the expected rows.
+      const channels = [2 * h, 23 - h, h + 1, h + 2, h + 3, h + 4];
+      return [h, 0, ...channels.map((v, i) => i < count ? v : 0)];
+    });
+    expect((await api(page, '/api/config', { device: model, reconcile: true })).status).toBe(200);
+    expect((await api(page, '/api/push', { schedule, manual: zero, mode: 'auto' })).status).toBe(200);
+    await page.reload();
+    await waitForSchedule(page);
+    const { rows, white, blueEye } = channelPrefs(page, isMobile);
+    await expect(rows).toHaveCount(count);
+    if (isMobile) await page.locator('#lockBtn').click();
+    await expect(white).toHaveValue('46');
+    await white.press('ArrowLeft');
+    await blueEye.click();
+    await expect(white).toHaveValue('45');
+    await expect(blueEye).toHaveClass(/\boff\b/);
+    const before = (await api(page, '/api/state')).data;
+    expect(before.schedule).toEqual(schedule);
+
+    // Check cross-layout reload in the same profile, before persisting a push.
+    const other = await page.context().newPage();
+    await other.goto(controller.url + (isMobile ? '/?view=desktop' : '/?view=mobile'));
+    await waitForSchedule(other);
+    const otherPrefs = channelPrefs(other, !isMobile);
+    await expect(otherPrefs.white).toHaveValue('45');
+    await expect(otherPrefs.blueEye).toHaveClass(/\boff\b/);
+    await other.close();
+
+    const independent = await browser.newContext();
+    try {
+      const fresh = await independent.newPage();
+      await login(fresh, controller);
+      const unsavedPrefs = channelPrefs(fresh, isMobile);
+      await expect(unsavedPrefs.white).toHaveValue('46');
+      await expect(unsavedPrefs.blueEye).not.toHaveClass(/\boff\b/);
+    } finally {
+      await independent.close();
+    }
+
+    const expected = schedule.map(([h, m, white, blue, ...others]) =>
+      [h, m, Math.round(white * 45 / 46), 0, ...others]);
+    const pushed = await responseFromAction(page, '/api/push', () => page.locator('#pushBtn').click());
+    expect(pushed.status()).toBe(200);
+    expect(pushed.request().postDataJSON().schedule).toEqual(expected);
+    expect((await api(page, '/api/state')).data.schedule).toEqual(expected);
+  });
+}
+
+test('offline output, protected mutations, bounded Preview and logout', async ({ page, controller }) => {
+  await login(page, controller);
+  const security = (await api(page, '/api/controller/status')).data.security;
+  expect(security).toMatchObject({ mode: 'insecure-development', authentication_enabled: true });
+  const master = (await api(page, '/api/master')).data.value;
+  expect((await api(page, '/api/master', { value: master - 1 }, false)).status).toBe(403);
+  expect((await api(page, '/api/master')).data.value).toBe(master);
+
+  // A real failed read establishes disconnection even on an empty first-run schedule.
+  expect((await api(page, '/api/lamp/read')).status).toBe(503);
+  const output = (await api(page, '/api/output/status')).data;
+  expect(output).toMatchObject({ connection: 'disconnected', unknown: true, actual_known: false, actual: null, acknowledged: false });
+  await page.locator('#readBtn').click();
+  await expect(page.locator('#nowBars .out-fail').first()).toBeVisible();
+  if (output.clock_valid) {
+    await expect(page.locator('#nowTitle')).toContainText(/lamp output unverified/i);
+  } else {
+    await expect(page.locator('#nowTitle')).toContainText(/output unavailable.*clock fault/i);
+    await expect(page.locator('#nowBars .now-pct')).toHaveText(['—', '—', '—']);
+  }
+  await expect(page.locator('#nowBars .out-ok')).toHaveCount(0);
+  expect((await api(page, '/health/ready')).data.status).toBe('ready');
+
+  await page.locator('label:has(#modeToggle)').click();
+  const response = await responseFromAction(page, '/api/preview', () => page.locator('#sliderRows input').first().press('ArrowRight'));
+  expect(response.request().postDataJSON()).toMatchObject({ duration_ms: 10000 });
+  expect(response.status()).toBe(503);
+  expect((await response.json()).error).toMatch(/unavailable/i);
+  // Omitted, default (zero) and valid durations reach the offline eligibility check.
+  for (const duration_ms of [undefined, 0, 1, 30000]) {
+    expect((await api(page, '/api/preview', { channels: zero, duration_ms })).status).toBe(503);
+  }
+  for (const duration_ms of [-1, 30001]) {
+    expect((await api(page, '/api/preview', { channels: zero, duration_ms })).status).toBe(400);
+  }
+  const stale = await api(page, '/api/preview/cancel', { generation: 1 });
+  expect(stale).toEqual({ status: 200, data: { ok: true, cancelled: false } });
+  await page.getByRole('button', { name: 'Cancel Preview' }).click();
+
+  const logout = await responseFromAction(page, '/auth/logout', () => page.getByRole('button', { name: 'Log out' }).click());
+  expect(logout.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Sign in to the controller' })).toBeVisible();
+  expect((await api(page, '/api/controller/status')).status).toBe(401);
+  expect((await api(page, '/api/master', { value: master - 1 }, false)).status).toBe(401);
+});
+
+test('mocked sent output remains pending and unverified', async ({ page, controller }) => {
+  await page.route('**/api/output/status', route => route.fulfill({ json: {
+    connection: 'connected', clock_valid: true, attempt_status: 'sent_unacknowledged',
+    has_sent: true, has_target: true, target: [12, 4, 1, 0, 0, 0], sent: [11, 3, 0, 0, 0, 0],
+    acknowledged: false, actual_known: false, actual: null, unknown: true,
+  } }));
+  await login(page, controller);
+  const pending = page.locator('#nowBars .out-pending').first();
+  await expect(pending).toBeVisible();
+  await expect(pending).not.toHaveCSS('background-color', 'rgb(63, 185, 80)');
+  await expect(page.locator('#nowBars .out-ok')).toHaveCount(0);
+  await expect(page.locator('#nowTitle')).toContainText(/lamp output unverified/i);
+  await expect(page.locator('#nowBars .now-pct').first()).toHaveText('12%');
+});
+
+for (const timing of ['after', 'before']) {
+  test('Cancel Preview ' + timing + ' mocked lease arrival sends the exact generation', async ({ page, controller }) => {
+    await login(page, controller);
+    const cancelButton = page.getByRole('button', { name: 'Cancel Preview' });
+    const expires = '2030-01-01T10:00:10Z';
+    await page.route('**/api/preview', async route => {
+      // Cancel while the response is in flight to exercise stale response handling.
+      if (timing === 'before') await cancelButton.click();
+      await route.fulfill({ json: { ok: true, preview: { generation: 73, expires_at: expires } } });
+    }, { times: 1 });
+    await page.locator('label:has(#modeToggle)').click();
+    const cancel = await responseFromAction(page, '/api/preview/cancel', async () => {
+      const preview = await responseFromAction(page, '/api/preview',
+        () => page.locator('#sliderRows input').first().press('ArrowRight'));
+      expect(preview.request().postDataJSON().duration_ms).toBe(10000);
+      expect(await preview.json()).toEqual({ ok: true, preview: { generation: 73, expires_at: expires } });
+      if (timing === 'after') await cancelButton.click();
+    });
+    expect(cancel.request().postDataJSON()).toEqual({ generation: 73 });
+    // The real offline controller has never issued the mocked lease.
+    expect(cancel.status()).toBe(200);
+    expect(await cancel.json()).toEqual({ ok: true, cancelled: false });
+  });
+}
