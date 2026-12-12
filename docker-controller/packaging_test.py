@@ -247,6 +247,8 @@ class ReleasePackagingTests(unittest.TestCase):
             "community-presets/index.json",
             "presets.json",
             "MMDEBSTRAP_VERSION=1.5.7-1+deb13u1",
+            "ARCH_TEST_VERSION=0.22-1",
+            "FROM --platform=$BUILDPLATFORM debian:",
             "DEBIAN_SNAPSHOT=20261212T000000Z",
             "archive/debian-security/${DEBIAN_SNAPSHOT}",
             "--setup-hook=",

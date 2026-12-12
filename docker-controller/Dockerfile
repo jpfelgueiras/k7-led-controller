@@ -43,15 +43,17 @@ COPY shared-ui/ /usr/share/k7-controller/shared-ui/
 COPY community-presets/index.json /usr/share/k7-controller/community-presets/index.json
 COPY pc-bridge/internal/bridge/presets.json /usr/share/k7-controller/presets.json
 
-FROM --platform=$TARGETPLATFORM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS debian-rootfs
+FROM --platform=$BUILDPLATFORM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS debian-rootfs
 
 ARG TARGETARCH
 ARG DEBIAN_SNAPSHOT=20261212T000000Z
 ARG MMDEBSTRAP_VERSION=1.5.7-1+deb13u1
+ARG ARCH_TEST_VERSION=0.22-1
 COPY docker-controller/runtime-package-roots.txt /tmp/runtime-package-roots.txt
 
-# Generate CA trust and IANA timezone data from pinned Debian 13 packages.
-# Build tooling and unrelated essential packages remain outside the runtime.
+# Run the package bootstrap natively while resolving the target architecture.
+# This avoids running apt's status-fd hook under QEMU. Build tooling and the
+# unrelated essential rootfs remain outside the final runtime.
 RUN sed -i \
         -e "s|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|g" \
         -e "s|http://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|g" \
@@ -60,6 +62,7 @@ RUN sed -i \
     && apt-get -o Acquire::Check-Valid-Until=false update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         "mmdebstrap=${MMDEBSTRAP_VERSION}" \
+        "arch-test=${ARCH_TEST_VERSION}" \
     && rm -rf /var/lib/apt/lists/* \
     && root_packages="$(paste -sd, /tmp/runtime-package-roots.txt)" \
     && mmdebstrap --mode=root --variant=essential --architectures="${TARGETARCH}" \
