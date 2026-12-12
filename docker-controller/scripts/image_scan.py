@@ -66,7 +66,7 @@ def sha256_file(path: pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-def read_oci_blob(destination: pathlib.Path, digest: str, expected_size: Any, description: str) -> bytes:
+def verify_oci_blob_file(destination: pathlib.Path, digest: str, expected_size: Any, description: str) -> pathlib.Path:
     match = re.fullmatch(r"sha256:([0-9a-f]{64})", digest) if isinstance(digest, str) else None
     if match is None:
         raise ScanFailure("input_error", "archive", f"OCI {description} has an invalid SHA-256 digest")
@@ -74,14 +74,26 @@ def read_oci_blob(destination: pathlib.Path, digest: str, expected_size: Any, de
         raise ScanFailure("input_error", "archive", f"OCI {description} has an invalid descriptor size")
     blob = destination / "blobs" / "sha256" / match.group(1)
     try:
+        actual_size = blob.stat().st_size
+    except OSError as error:
+        raise ScanFailure("input_error", "archive", f"cannot read OCI {description} blob: {error}") from error
+    if expected_size != actual_size:
+        raise ScanFailure("input_error", "archive", f"OCI {description} blob size does not match its descriptor")
+    try:
+        actual_digest = "sha256:" + sha256_file(blob)
+    except OSError as error:
+        raise ScanFailure("input_error", "archive", f"cannot verify OCI {description} blob: {error}") from error
+    if actual_digest != digest:
+        raise ScanFailure("input_error", "archive", f"OCI {description} blob digest does not match its descriptor")
+    return blob
+
+
+def read_oci_blob(destination: pathlib.Path, digest: str, expected_size: Any, description: str) -> bytes:
+    blob = verify_oci_blob_file(destination, digest, expected_size, description)
+    try:
         contents = blob.read_bytes()
     except OSError as error:
         raise ScanFailure("input_error", "archive", f"cannot read OCI {description} blob: {error}") from error
-    actual_digest = "sha256:" + hashlib.sha256(contents).hexdigest()
-    if actual_digest != digest:
-        raise ScanFailure("input_error", "archive", f"OCI {description} blob digest does not match its descriptor")
-    if expected_size != len(contents):
-        raise ScanFailure("input_error", "archive", f"OCI {description} blob size does not match its descriptor")
     return contents
 
 
@@ -194,13 +206,28 @@ def extract_oci_archive(archive: pathlib.Path, destination: pathlib.Path) -> dic
                 "archive",
                 f"OCI {name} index platform disagrees with its image config",
             )
+        layers = manifest.get("layers")
+        if not isinstance(layers, list):
+            raise ScanFailure("input_error", "archive", f"OCI {name} manifest does not contain a layers array")
+        for layer_number, layer_descriptor in enumerate(layers):
+            if not isinstance(layer_descriptor, dict) or not isinstance(layer_descriptor.get("mediaType"), str):
+                raise ScanFailure("input_error", "archive", f"OCI {name} layer {layer_number} descriptor is invalid")
+            verify_oci_blob_file(
+                destination,
+                layer_descriptor.get("digest"),
+                layer_descriptor.get("size"),
+                f"{name} layer {layer_number}",
+            )
         available[name] = {
             "os": os_name,
             "architecture": architecture,
             "variant": platform.get("variant"),
             "manifestDigest": manifest_digest,
+            "manifestSize": descriptor["size"],
             "configDigest": config_digest,
+            "configSize": config_descriptor["size"],
             "mediaType": media_type,
+            "layerDescriptors": layers,
         }
 
     def visit_index(index: dict[str, Any], depth: int, ancestors: frozenset[str]) -> None:
@@ -280,6 +307,75 @@ def extract_oci_archive(archive: pathlib.Path, destination: pathlib.Path) -> dic
     if available["linux/amd64"]["manifestDigest"] == available["linux/arm64"]["manifestDigest"]:
         raise ScanFailure("input_error", "archive", "OCI index reuses one manifest digest for both required platforms")
     return available
+
+
+def materialize_platform_layout(
+    source_layout: pathlib.Path,
+    destination_layout: pathlib.Path,
+    platform: str,
+    identity: dict[str, Any],
+) -> None:
+    """Create a verified OCI layout whose root index selects exactly one image."""
+    try:
+        destination_layout.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(source_layout / "oci-layout", destination_layout / "oci-layout")
+        blob_directory = destination_layout / "blobs" / "sha256"
+        blob_directory.mkdir(parents=True)
+
+        references = [
+            (identity["manifestDigest"], identity["manifestSize"]),
+            (identity["configDigest"], identity["configSize"]),
+            *(
+                (descriptor["digest"], descriptor["size"])
+                for descriptor in identity["layerDescriptors"]
+            ),
+        ]
+        for digest, expected_size in references:
+            match = re.fullmatch(r"sha256:([0-9a-f]{64})", digest) if isinstance(digest, str) else None
+            if match is None:
+                raise ScanFailure("input_error", "archive", f"OCI {platform} layout has an invalid blob digest")
+            source_blob = source_layout / "blobs" / "sha256" / match.group(1)
+            destination_blob = blob_directory / match.group(1)
+            if destination_blob.exists():
+                continue
+            try:
+                os.link(source_blob, destination_blob)
+            except OSError:
+                shutil.copyfile(source_blob, destination_blob)
+            if destination_blob.stat().st_size != expected_size:
+                raise ScanFailure(
+                    "input_error",
+                    "archive",
+                    f"OCI {platform} materialized blob size does not match its descriptor",
+                )
+
+        os_name, architecture = platform.split("/", 1)
+        platform_descriptor = {"os": os_name, "architecture": architecture}
+        if identity.get("variant") is not None:
+            platform_descriptor["variant"] = identity["variant"]
+        write_json(
+            destination_layout / "index.json",
+            {
+                "schemaVersion": 2,
+                "mediaType": "application/vnd.oci.image.index.v1+json",
+                "manifests": [
+                    {
+                        "mediaType": identity["mediaType"],
+                        "digest": identity["manifestDigest"],
+                        "size": identity["manifestSize"],
+                        "platform": platform_descriptor,
+                    }
+                ],
+            },
+        )
+    except ScanFailure:
+        raise
+    except OSError as error:
+        raise ScanFailure(
+            "input_error",
+            "archive",
+            f"cannot materialize OCI layout for {platform}: {error}",
+        ) from error
 
 
 def run_command(command: list[str], stage: str) -> subprocess.CompletedProcess[str]:
@@ -412,9 +508,11 @@ def perform_scan(archive: pathlib.Path, output_dir: pathlib.Path, trivy: str) ->
         output_parent = output_dir.parent
         output_parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="image-scan-layout-", dir=output_parent) as temporary:
-            layout = pathlib.Path(temporary) / "oci-layout"
-            archive_platforms = extract_oci_archive(archive, layout)
-            metadata["archive"]["indexSha256"] = sha256_file(layout / "index.json")
+            temporary_root = pathlib.Path(temporary)
+            source_layout = temporary_root / "archive-layout"
+            archive_platforms = extract_oci_archive(archive, source_layout)
+            metadata["archive"]["indexSha256"] = sha256_file(source_layout / "index.json")
+            platform_layouts: dict[str, pathlib.Path] = {}
             for platform, identity in archive_platforms.items():
                 metadata["platforms"][platform] = {
                     "status": "pending",
@@ -423,6 +521,9 @@ def perform_scan(archive: pathlib.Path, output_dir: pathlib.Path, trivy: str) ->
                     "configDigest": identity["configDigest"],
                     "manifestMediaType": identity["mediaType"],
                 }
+                platform_layout = temporary_root / f"platform-{platform.replace('/', '-')}"
+                materialize_platform_layout(source_layout, platform_layout, platform, identity)
+                platform_layouts[platform] = platform_layout
 
             update_command = [trivy, "image", "--download-db-only"]
             update_result = run_command(update_command, "database_update")
@@ -462,7 +563,7 @@ def perform_scan(archive: pathlib.Path, output_dir: pathlib.Path, trivy: str) ->
                     trivy,
                     "image",
                     "--input",
-                    str(layout),
+                    str(platform_layouts[platform]),
                     "--platform",
                     platform,
                     "--format",
@@ -482,7 +583,7 @@ def perform_scan(archive: pathlib.Path, output_dir: pathlib.Path, trivy: str) ->
                             "trivy",
                             "image",
                             "--input",
-                            "<extracted-oci-layout>",
+                            "<single-platform-oci-layout>",
                             "--platform",
                             platform,
                             "--format",

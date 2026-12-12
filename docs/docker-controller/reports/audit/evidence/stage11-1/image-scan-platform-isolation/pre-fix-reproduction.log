@@ -1,0 +1,16 @@
+test_trivy_that_ignores_platform_still_scans_each_isolated_image (__main__.ImageScanWorkflowTests.test_trivy_that_ignores_platform_still_scans_each_isolated_image) ... FAIL
+
+======================================================================
+FAIL: test_trivy_that_ignores_platform_still_scans_each_isolated_image (__main__.ImageScanWorkflowTests.test_trivy_that_ignores_platform_still_scans_each_isolated_image)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/josepedrofelgueiras/noopsyche/k7-led-controller-validation-image-scan-platform-isolation/docker-controller/packaging_test.py", line 1054, in test_trivy_that_ignores_platform_still_scans_each_isolated_image
+    self.assertEqual(result.returncode, 0, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : image scan scanner_error at verify:linux/arm64: Trivy resolved linux/amd64 for requested linux/arm64
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.328s
+
+FAILED (failures=1)

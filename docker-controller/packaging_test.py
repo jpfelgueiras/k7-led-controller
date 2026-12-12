@@ -698,9 +698,8 @@ if os.environ.get("FAKE_TRIVY_MODE") == "scanner-error" and platform == "linux/a
     print("fixture scanner execution error", file=sys.stderr)
     raise SystemExit(17)
 
+mode = os.environ.get("FAKE_TRIVY_MODE")
 actual_architecture = platform.split("/", 1)[1]
-if os.environ.get("FAKE_TRIVY_MODE") == "wrong-platform" and platform == "linux/arm64":
-    actual_architecture = "amd64"
 index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
 
 def find_platform(index, wanted_architecture):
@@ -717,11 +716,16 @@ def find_platform(index, wanted_architecture):
                 return selected
             continue
         platform_descriptor = item.get("platform", {})
-        if platform_descriptor.get("os") == "linux" and platform_descriptor.get("architecture") == wanted_architecture:
+        if (
+            platform_descriptor.get("os") == "linux"
+            and platform_descriptor.get("architecture") in ("amd64", "arm64")
+            and (wanted_architecture is None or platform_descriptor.get("architecture") == wanted_architecture)
+        ):
             return item
     return None
 
-descriptor = find_platform(index, actual_architecture)
+wanted_architecture = None if mode == "ignore-platform" else actual_architecture
+descriptor = find_platform(index, wanted_architecture)
 if descriptor is None:
     print("requested platform not found in OCI layout", file=sys.stderr)
     raise SystemExit(66)
@@ -730,9 +734,13 @@ manifest = json.loads((layout / "blobs" / "sha256" / manifest_hex).read_text(enc
 config_descriptor = manifest["config"]
 config_hex = config_descriptor["digest"].split(":", 1)[1]
 image_config = json.loads((layout / "blobs" / "sha256" / config_hex).read_text(encoding="utf-8"))
+for layer_descriptor in manifest.get("layers", []):
+    layer_hex = layer_descriptor["digest"].split(":", 1)[1]
+    if not (layout / "blobs" / "sha256" / layer_hex).is_file():
+        print("missing selected image layer", file=sys.stderr)
+        raise SystemExit(67)
 image_id = config_descriptor["digest"]
 vulnerabilities = []
-mode = os.environ.get("FAKE_TRIVY_MODE")
 if mode == "policy-failure":
     severity = "HIGH" if platform == "linux/amd64" else "CRITICAL"
     vulnerabilities.append({"VulnerabilityID": "CVE-2099-0001", "Severity": severity})
@@ -743,7 +751,10 @@ print(json.dumps({
     "ArtifactType": "container_image",
     "Metadata": {
         "ImageID": image_id,
-        "ImageConfig": {"os": image_config["os"], "architecture": image_config["architecture"]},
+        "ImageConfig": {
+            "os": image_config["os"],
+            "architecture": "amd64" if mode == "wrong-platform" and platform == "linux/arm64" else image_config["architecture"],
+        },
     },
     "Results": [{"Target": "debian", "Vulnerabilities": vulnerabilities}],
 }))
@@ -774,6 +785,7 @@ print(json.dumps({
         bad_nested_size: bool = False,
         bad_nested_digest: bool = False,
         missing_platform: str | None = None,
+        bad_layer_digest: bool = False,
     ) -> None:
         import io
         import tarfile
@@ -786,8 +798,26 @@ print(json.dumps({
             if architecture == missing_platform:
                 continue
             config_architecture = "arm64" if architecture == mismatched_config else architecture
+            layer_tar_buffer = io.BytesIO()
+            with tarfile.open(fileobj=layer_tar_buffer, mode="w") as layer_tar:
+                payload = f"fixture layer for {architecture}".encode("utf-8")
+                layer_entry = tarfile.TarInfo("fixture.txt")
+                layer_entry.size = len(payload)
+                layer_tar.addfile(layer_entry, io.BytesIO(payload))
+            layer_contents = layer_tar_buffer.getvalue()
+            layer_digest = "sha256:" + hashlib.sha256(layer_contents).hexdigest()
+            blobs[f"blobs/sha256/{layer_digest.split(':', 1)[1]}"] = layer_contents
+            layer_descriptor_digest = layer_digest
+            if bad_layer_digest and architecture == "arm64":
+                layer_descriptor_digest = "sha256:" + ("0" * 64)
+                blobs[f"blobs/sha256/{layer_descriptor_digest.split(':', 1)[1]}"] = layer_contents
             config_contents = json.dumps(
-                {"architecture": config_architecture, "os": "linux", "config": {}},
+                {
+                    "architecture": config_architecture,
+                    "os": "linux",
+                    "config": {},
+                    "rootfs": {"type": "layers", "diff_ids": [layer_digest]},
+                },
                 separators=(",", ":"),
             ).encode("utf-8")
             config_digest = "sha256:" + hashlib.sha256(config_contents).hexdigest()
@@ -799,7 +829,13 @@ print(json.dumps({
                     "digest": config_digest,
                     "size": len(config_contents),
                 },
-                "layers": [],
+                "layers": [
+                    {
+                        "mediaType": "application/vnd.oci.image.layer.v1.tar",
+                        "digest": layer_descriptor_digest,
+                        "size": len(layer_contents),
+                    }
+                ],
             }
             manifest_contents = json.dumps(manifest, separators=(",", ":")).encode("utf-8")
             manifest_digest = "sha256:" + hashlib.sha256(manifest_contents).hexdigest()
@@ -1017,6 +1053,19 @@ print(json.dumps({
             ["linux/amd64", "linux/arm64"],
         )
 
+    def test_trivy_that_ignores_platform_still_scans_each_isolated_image(self) -> None:
+        self._write_oci_archive(nested=True, attestations=True)
+        result = self._run_scan("ignore-platform")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "passed")
+        self.assertEqual(metadata["platforms"]["linux/amd64"]["resolvedImage"]["architecture"], "amd64")
+        self.assertEqual(metadata["platforms"]["linux/arm64"]["resolvedImage"]["architecture"], "arm64")
+        commands = [json.loads(line) for line in self.trivy_log.read_text().splitlines()]
+        scans = [command for command in commands if "--input" in command]
+        self.assertEqual(len(scans), 2)
+        self.assertEqual(len({command[command.index("--input") + 1] for command in scans}), 2)
+
     def test_nested_index_descriptor_size_mismatch_is_rejected_before_scanner(self) -> None:
         self._write_oci_archive(nested=True, bad_nested_size=True)
         result = self._run_scan()
@@ -1061,6 +1110,15 @@ print(json.dumps({
         metadata = json.loads((self.output / "metadata.json").read_text())
         self.assertEqual(metadata["status"], "input_error")
         self.assertIn("index platform disagrees with its image config", metadata["error"]["message"])
+        self.assertFalse(self.trivy_log.exists())
+
+    def test_platform_layer_digest_is_verified_before_scanner(self) -> None:
+        self._write_oci_archive(nested=True, bad_layer_digest=True)
+        result = self._run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        metadata = json.loads((self.output / "metadata.json").read_text())
+        self.assertEqual(metadata["status"], "input_error")
+        self.assertIn("linux/arm64 layer 0 blob digest does not match", metadata["error"]["message"])
         self.assertFalse(self.trivy_log.exists())
 
     def test_nested_index_depth_is_bounded(self) -> None:
