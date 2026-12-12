@@ -27,6 +27,16 @@ PLATFORMS = ("linux/amd64", "linux/arm64")
 REPORT_NAMES = {"linux/amd64": "amd64.json", "linux/arm64": "arm64.json"}
 POLICY_SEVERITIES = ("HIGH", "CRITICAL")
 MAX_ARCHIVE_MEMBERS = 250_000
+MAX_OCI_INDEX_DEPTH = 16
+MAX_OCI_INDEX_DESCRIPTORS = 50_000
+OCI_INDEX_MEDIA_TYPES = {
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+}
+OCI_MANIFEST_MEDIA_TYPES = {
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+}
 
 
 class ScanFailure(Exception):
@@ -127,58 +137,142 @@ def extract_oci_archive(archive: pathlib.Path, destination: pathlib.Path) -> dic
         raise ScanFailure("input_error", "archive", "archive is not a root OCI image layout")
 
     try:
-        index = json.loads(index_path.read_text(encoding="utf-8"))
+        root_index = json.loads(index_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ScanFailure("input_error", "archive", f"OCI index.json is invalid: {error}") from error
-    if not isinstance(index, dict) or not isinstance(index.get("manifests"), list):
+    if not isinstance(root_index, dict) or not isinstance(root_index.get("manifests"), list):
         raise ScanFailure("input_error", "archive", "OCI index.json does not contain a manifests array")
 
     available: dict[str, dict[str, Any]] = {}
-    for descriptor in index["manifests"]:
-        if not isinstance(descriptor, dict):
-            continue
-        platform = descriptor.get("platform")
-        if not isinstance(platform, dict):
-            continue
-        os_name = platform.get("os")
-        architecture = platform.get("architecture")
-        if isinstance(os_name, str) and isinstance(architecture, str):
+    descriptors_seen = 0
+
+    def decode_index(contents: bytes, description: str, expected_media_type: str | None = None) -> dict[str, Any]:
+        try:
+            value = json.loads(contents.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ScanFailure("input_error", "archive", f"OCI {description} is invalid: {error}") from error
+        if not isinstance(value, dict) or not isinstance(value.get("manifests"), list):
+            raise ScanFailure("input_error", "archive", f"OCI {description} does not contain a manifests array")
+        declared_media_type = value.get("mediaType")
+        if expected_media_type is not None and declared_media_type is not None and declared_media_type != expected_media_type:
+            raise ScanFailure("input_error", "archive", f"OCI {description} media type disagrees with its descriptor")
+        return value
+
+    def inspect_manifest(descriptor: dict[str, Any], platform: dict[str, Any], name: str) -> None:
+        if name in available:
+            raise ScanFailure("input_error", "archive", f"OCI index contains duplicate descriptors for {name}")
+        media_type = descriptor.get("mediaType")
+        if media_type not in OCI_MANIFEST_MEDIA_TYPES:
+            raise ScanFailure("input_error", "archive", f"OCI {name} descriptor has unsupported manifest media type")
+        manifest_digest = descriptor.get("digest")
+        manifest_bytes = read_oci_blob(destination, manifest_digest, descriptor.get("size"), f"{name} manifest")
+        try:
+            manifest = json.loads(manifest_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ScanFailure("input_error", "archive", f"OCI {name} manifest is invalid: {error}") from error
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("config"), dict):
+            raise ScanFailure("input_error", "archive", f"OCI {name} manifest has no config descriptor")
+        declared_media_type = manifest.get("mediaType")
+        if declared_media_type is not None and declared_media_type != media_type:
+            raise ScanFailure("input_error", "archive", f"OCI {name} descriptor media type disagrees with its manifest")
+        config_descriptor = manifest["config"]
+        if not isinstance(config_descriptor, dict):
+            raise ScanFailure("input_error", "archive", f"OCI {name} config descriptor is invalid")
+        config_digest = config_descriptor.get("digest")
+        config_bytes = read_oci_blob(destination, config_digest, config_descriptor.get("size"), f"{name} config")
+        try:
+            image_config = json.loads(config_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ScanFailure("input_error", "archive", f"OCI {name} image config is invalid: {error}") from error
+        if not isinstance(image_config, dict):
+            raise ScanFailure("input_error", "archive", f"OCI {name} image config is not an object")
+        os_name = platform["os"]
+        architecture = platform["architecture"]
+        if image_config.get("os") != os_name or image_config.get("architecture") != architecture:
+            raise ScanFailure(
+                "input_error",
+                "archive",
+                f"OCI {name} index platform disagrees with its image config",
+            )
+        available[name] = {
+            "os": os_name,
+            "architecture": architecture,
+            "variant": platform.get("variant"),
+            "manifestDigest": manifest_digest,
+            "configDigest": config_digest,
+            "mediaType": media_type,
+        }
+
+    def visit_index(index: dict[str, Any], depth: int, ancestors: frozenset[str]) -> None:
+        nonlocal descriptors_seen
+        if depth > MAX_OCI_INDEX_DEPTH:
+            raise ScanFailure(
+                "input_error",
+                "archive",
+                f"OCI index nesting exceeds the limit of {MAX_OCI_INDEX_DEPTH}",
+            )
+
+        for descriptor in index["manifests"]:
+            descriptors_seen += 1
+            if descriptors_seen > MAX_OCI_INDEX_DESCRIPTORS:
+                raise ScanFailure("input_error", "archive", "OCI indexes contain too many descriptors")
+            if not isinstance(descriptor, dict):
+                raise ScanFailure("input_error", "archive", "OCI index contains a malformed descriptor")
+
+            media_type = descriptor.get("mediaType")
+            if not isinstance(media_type, str):
+                raise ScanFailure("input_error", "archive", "OCI index descriptor has no valid media type")
+            platform = descriptor.get("platform")
+            annotations = descriptor.get("annotations")
+            attestation = (
+                isinstance(annotations, dict)
+                and annotations.get("vnd.docker.reference.type") == "attestation-manifest"
+            )
+
+            if attestation:
+                if media_type not in OCI_MANIFEST_MEDIA_TYPES:
+                    raise ScanFailure("input_error", "archive", "BuildKit attestation has an unsupported media type")
+                if not isinstance(platform, dict) or platform.get("os") != "unknown" or platform.get("architecture") != "unknown":
+                    raise ScanFailure("input_error", "archive", "BuildKit attestation does not use unknown/unknown platform")
+                # Attestations are not runnable images, but their descriptor must still
+                # identify a real, size-checked blob in the archive.
+                read_oci_blob(destination, descriptor.get("digest"), descriptor.get("size"), "BuildKit attestation")
+                continue
+
+            if media_type in OCI_INDEX_MEDIA_TYPES:
+                digest = descriptor.get("digest")
+                if not isinstance(digest, str):
+                    raise ScanFailure("input_error", "archive", "OCI nested index has an invalid digest")
+                if digest in ancestors:
+                    raise ScanFailure("input_error", "archive", "OCI index contains a recursive digest cycle")
+                contents = read_oci_blob(destination, digest, descriptor.get("size"), "nested index")
+                child = decode_index(contents, "nested index", media_type)
+                visit_index(child, depth + 1, ancestors | {digest})
+                continue
+
+            if media_type not in OCI_MANIFEST_MEDIA_TYPES:
+                if isinstance(platform, dict) and platform.get("os") == "linux" and platform.get("architecture") in ("amd64", "arm64"):
+                    raise ScanFailure("input_error", "archive", "required OCI platform descriptor has an unsupported media type")
+                continue
+
+            if platform is None:
+                # OCI indexes may include non-runnable artifacts without a platform.
+                continue
+            if not isinstance(platform, dict):
+                raise ScanFailure("input_error", "archive", "OCI manifest descriptor has an invalid platform")
+            os_name = platform.get("os")
+            architecture = platform.get("architecture")
+            if not isinstance(os_name, str) or not isinstance(architecture, str):
+                raise ScanFailure("input_error", "archive", "OCI manifest descriptor has an incomplete platform")
             name = f"{os_name}/{architecture}"
             if name not in PLATFORMS:
+                if os_name == "unknown" or architecture == "unknown":
+                    raise ScanFailure("input_error", "archive", "unrecognized OCI unknown-platform artifact")
                 continue
-            if name in available:
-                raise ScanFailure("input_error", "archive", f"OCI index contains duplicate descriptors for {name}")
-            manifest_digest = descriptor.get("digest")
-            manifest_bytes = read_oci_blob(destination, manifest_digest, descriptor.get("size"), f"{name} manifest")
-            try:
-                manifest = json.loads(manifest_bytes.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as error:
-                raise ScanFailure("input_error", "archive", f"OCI {name} manifest is invalid: {error}") from error
-            if not isinstance(manifest, dict) or not isinstance(manifest.get("config"), dict):
-                raise ScanFailure("input_error", "archive", f"OCI {name} manifest has no config descriptor")
-            config_descriptor = manifest["config"]
-            config_digest = config_descriptor.get("digest")
-            config_bytes = read_oci_blob(destination, config_digest, config_descriptor.get("size"), f"{name} config")
-            try:
-                image_config = json.loads(config_bytes.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as error:
-                raise ScanFailure("input_error", "archive", f"OCI {name} image config is invalid: {error}") from error
-            if not isinstance(image_config, dict):
-                raise ScanFailure("input_error", "archive", f"OCI {name} image config is not an object")
-            if image_config.get("os") != os_name or image_config.get("architecture") != architecture:
-                raise ScanFailure(
-                    "input_error",
-                    "archive",
-                    f"OCI {name} index platform disagrees with its image config",
-                )
-            available[name] = {
-                "os": os_name,
-                "architecture": architecture,
-                "variant": platform.get("variant"),
-                "manifestDigest": manifest_digest,
-                "configDigest": config_digest,
-                "mediaType": descriptor.get("mediaType"),
-            }
+            inspect_manifest(descriptor, platform, name)
+
+    root_index_digest = "sha256:" + sha256_file(index_path)
+    visit_index(root_index, 0, frozenset({root_index_digest}))
 
     missing = [platform for platform in PLATFORMS if platform not in available]
     if missing:
