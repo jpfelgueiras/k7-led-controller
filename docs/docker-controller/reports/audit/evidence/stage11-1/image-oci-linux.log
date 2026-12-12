@@ -1,0 +1,22 @@
+candidate=5f14baaa8b9625936c093d0b8e2e612957f54962
+status:
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+docker server=29.10.2
+buildx=github.com/docker/buildx v0.39.1 334b63fe2bb0f0e89a8fd067704a0d113f57ec25
+builder:
+NAME/NODE            DRIVER/ENDPOINT                   STATUS    BUILDKIT   PLATFORMS
+k7-validation*       docker-container                                       
+ \_ k7-validation0    \_ unix:///var/run/docker.sock   running   v0.35.2    linux/amd64 (+3), linux/arm64, linux/arm (+2), linux/ppc64le, (7 more)
+default              docker                                                 
+ \_ default           \_ default                       running   v0.35.2    linux/amd64 (+3), linux/arm64, linux/arm (+2), linux/ppc64le, (6 more)
+mkdir -p docker-controller/build
+docker buildx build --platform linux/amd64,linux/arm64 \
+	--tag k7-controller:dev \
+	--build-arg VERSION=dev \
+	--build-arg SOURCE_REVISION=5f14baaa8b9625936c093d0b8e2e612957f54962 \
+	--build-arg SOURCE_DATE=2026-12-12T18:26:48Z \
+	--build-arg SOURCE_DATE_EPOCH=1797100008 \
+	--sbom=true --provenance=mode=max \
+	--output=type=oci,dest=docker-controller/build/k7-controller.oci \
+	--file docker-controller/Dockerfile .
+3cd37fa68c4065a5bf42f45613f98a6fb4ed0b4134e589a6c43833635649f3a8  docker-controller/build/k7-controller.oci

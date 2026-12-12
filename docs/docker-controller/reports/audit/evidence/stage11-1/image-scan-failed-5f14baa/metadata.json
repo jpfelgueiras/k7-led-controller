@@ -1,0 +1,22 @@
+{
+  "archive": {
+    "path": "docker-controller/build/k7-controller.oci",
+    "sha256": "3cd37fa68c4065a5bf42f45613f98a6fb4ed0b4134e589a6c43833635649f3a8"
+  },
+  "error": {
+    "message": "OCI index is missing required platform(s): linux/amd64, linux/arm64",
+    "stage": "archive"
+  },
+  "finishedAtUTC": "2026-12-12T19:13:46+00:00",
+  "platforms": {},
+  "policy": {
+    "rule": "any HIGH or CRITICAL vulnerability fails",
+    "severityThreshold": [
+      "HIGH",
+      "CRITICAL"
+    ]
+  },
+  "schemaVersion": 1,
+  "startedAtUTC": "2026-12-12T19:13:46+00:00",
+  "status": "input_error"
+}

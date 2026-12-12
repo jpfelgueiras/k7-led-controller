@@ -37,3 +37,7 @@ Captured test output and evidence limits are recorded in [the evidence README](.
 - No real Trivy binary or vulnerability database update was used. Synthetic passing tests are not vulnerability evidence.
 - The root-index digest is seeded into the recursive traversal's ancestor set, and nesting and descriptor-count limits prevent unbounded recursion and traversal. A self-referential content-addressed index cycle cannot be readily constructed while also satisfying SHA-256 verification; the cycle guard is implemented as defense in depth.
 - This workstream does not authorize or perform physical lamp testing, image publication, release approval, or a Stage 12 audit.
+
+## Coordinator integration result
+
+Workstream 14 was integrated at `01e2b935b5dcbd821efad8665cd416e6726d7145`. On final candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`, the recursively validating scanner successfully traversed the Buildx nested OCI index and completed exact AMD64 and ARM64 scans after the platform-isolation correction. This resolves C-38 for current-candidate scanner input handling. The prior `input_error` archive remains historical evidence and had no vulnerability result. The final scans fail the configured policy with 46 HIGH findings per platform; they are not scanner errors. See `../evidence/stage11-1/image-scan-final-8daee58/` and the main Stage 11.1 report.

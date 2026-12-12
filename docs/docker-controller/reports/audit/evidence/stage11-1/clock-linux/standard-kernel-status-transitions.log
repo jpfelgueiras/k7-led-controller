@@ -1,0 +1,29 @@
+timestamp_utc=2026-12-12T19:43:17Z
+kernel=6.12.121+deb13-amd64
+original_status=0x0
+unsync utc=2026-12-12T19:43:17.346684385Z state=5 status=0x40 err=<nil>
+unprivileged_read_during_unsync:
+read utc=2026-12-12T19:43:18.341818278Z state=5 status=0x40 err=<nil>
+restored utc=2026-12-12T19:43:25.35410806Z state=0 status=0x0 err=<nil>
+unprivileged_read_after_unsync_restore:
+read utc=2026-12-12T19:43:25.362231803Z state=0 status=0x0 err=<nil>
+clockerr_probe_expected_to_fail_if_kernel_masks_flag:
+restored utc=2026-12-12T19:43:25.383643741Z state=0 status=0x0 err=<nil>
+clockerr_probe_exit=2
+read utc=2026-12-12T19:43:25.392443677Z state=0 status=0x0 err=<nil>
+active
+NTPSynchronized=yes
+TimeUSec=Sat 2026-12-12 19:43:25 UTC
+Reference ID    : C1889847 (ntp1.tecnico.ulisboa.pt)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 19:39:01 2026
+System time     : 0.000131145 seconds slow of NTP time
+Last offset     : -0.000086388 seconds
+RMS offset      : 0.000225390 seconds
+Frequency       : 2.320 ppm slow
+Residual freq   : -0.008 ppm
+Skew            : 0.175 ppm
+Root delay      : 0.008670057 seconds
+Root dispersion : 0.016841048 seconds
+Update interval : 258.5 seconds
+Leap status     : Normal

@@ -1,0 +1,4 @@
+  23529   23527  1000 grep -E [k]7-stage11|[k]7-stage11-net-relay|[k]7-stage11-loopback-simulator|[p]ython3 /tmp/k7-stage11-net-relay
+Error: No such file or directory
+list table inet k7_stage11
+                ^^^^^^^^^^

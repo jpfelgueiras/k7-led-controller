@@ -1,10 +1,10 @@
 # Stage 8 — Consolidated Independent Audit Findings
 
 **Reviewed baseline:** ee0e30a95f8031e2a7983aedbea152f9322695e7
-**Status:** Audit evidence is scoped to the reviewed baseline; no production remediation is implemented by this Stage 9 decision baseline. The project owner approved D-1–D-7 and the nine-task strategy; implementation remains unstarted.
+**Status:** The Stage 8/9 findings below remain the historical independent-audit baseline. Stage 10 and Stage 11.1 remediation is integrated at runtime candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`. Current status: 39 entries (14 High, 18 Medium, 7 Low); C-37/C-38/C-39 scanner-integrity issues are corrected for the exact final images, but both images still fail policy with 46 HIGH findings. Current tests, residual risk and gate status are summarized in the Stage 11.1 addendum and `reports/audit/11-validation-remediation.md`.
 **Current hardware decision:** **NO-GO for physical hardware testing**, consistent with all three reviewers.
 
-## Stage 9 decision status
+## Stage 9 decision status (historical)
 
 The project owner has approved the seven decisions recorded in `docs/docker-controller/decisions/audit-remediation/`. This approval resolves the architecture questions below but does not close any finding: each remains open until its acceptance tests pass and evidence is reviewed. D-2 explicitly permits withholding new time-dependent output as a documented Docker deviation; it does not permit switching the lamp off or inventing a substitute level. D-1 requires auth in standalone and trusted-proxy modes; only minimal health probes are unauthenticated. D-6 allows an owner-mismatch override only, without bypassing integrity checks. All Gates A–E remain NO-GO.
 
@@ -42,11 +42,11 @@ The 345-test result and successful static/race checks are real but do not cover 
 
 ## Unique finding summary
 
-There are **36 consolidated entries: 12 High, 17 Medium and 7 Low**. C-34 was added after the Stage 10 independent API-security review; C-35 and C-36 record coordinator/operator integration defects found during Stage 10. The original three-audit Stage 8 register remains traceable. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
+There are **39 consolidated entries: 14 High, 18 Medium and 7 Low**. C-34 was added after the Stage 10 independent API-security review; C-35 and C-36 record coordinator/operator integration defects found during Stage 10; C-37 records invalid historical Stage 11 ARM64 scan evidence; C-38 the first nested-index input failure; C-39 the first ARM64 platform-selection failure. C-37 through C-39 are corrected for exact final candidate `8daee`, but the final images have 46 HIGH findings each and fail policy. The original three-audit Stage 8 register remains traceable. One Low entry (C-33) is a rejected false positive retained for traceability; C-01 exploitability and C-32 UI wording are qualified rather than wholly rejected. High means a control/safety, audit, or release-blocking condition. Hardware-dependent uncertainty is not mislabeled as a software defect.
 
 | Consolidated severity | Count | Interpretation |
 |---|---:|---|
-| High | 12 | Gate A, C, D or E blockers; includes confirmed defects, release blockers and hardware uncertainty. |
+| High | 14 | Gate A, C, D or E blockers; includes confirmed defects, residual security risk, validation integrity and hardware uncertainty. |
 | Medium | 17 | Correctness, security hardening, parity, validation or operational gaps; gate-specific impact is listed per finding. |
 | Low | 7 | Traceability, documentation, build hygiene, license/hardening items, plus the single rejected false positive. |
 
@@ -58,7 +58,7 @@ There are **36 consolidated entries: 12 High, 17 Medium and 7 Low**. C-34 was ad
 - **Missing coverage:** C-11, C-13, C-20 and C-24. The exact no-consumer assertion in TEST-01 is rejected at C-33.
 - **Documentation/release deficiencies:** C-05 and C-25 through C-31, with C-05 a public-release blocker and no particular CVE asserted.
 - **Security concern with approved correction:** C-04 previously preserved existing directory modes without validating owner/mode. D-6 now requires fail-closed validation; the owner-only override cannot bypass integrity conditions.
-- **Hardware-dependent uncertainty:** C-22. **Environment-validation gap:** C-23. **False positive:** C-33.
+- **Hardware-dependent uncertainty:** C-22. **Environment-validation gap:** C-23. **Validation-integrity findings:** C-37 and C-38. **False positive:** C-33.
 
 Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattended deployment; D public release; E full ESP32 parity. “Blocks” means the gate cannot pass while the finding remains.
 
@@ -288,11 +288,11 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 
 - **Original IDs / severity:** AUD-NET-01 / High for deployment.
 - **Classification / validity:** Missing environment validation; confirmed limitation, not code defect.
-- **Components / evidence:** Runtime tests used Docker Desktop Linux VM on macOS, including emulated AMD64. No native Linux host networking, interface routing, source IP or firewall test exists.
+- **Components / evidence:** Stage 11 used Docker Desktop and did not validate native host routing. Stage 11.1 on native Debian validated a simulator-only namespace/veth topology, source selection, management Ethernet coexistence, live link loss/recovery, route-fallback nftables drops, offline readiness and schedule reconciliation. The wireless interface was kept disconnected; no physical AP or lamp packet was sent.
 - **Root cause / impact:** Docker Desktop host networking differs from Linux host networking.
 - **Aquarium impact:** Lamp traffic may use the wrong interface or fail after deployment.
-- **Correction / tests / acceptance:** Validate on native Linux with Ethernet default route and dedicated lamp Wi-Fi; capture route/source selection, LAN HTTP bind/firewall and recovery with lamp simulator, before physical testing.
-- **Dependencies / complexity / environment / gates:** Packaging/networking; medium; native Linux host required. Blocks A–D. Physical hardware: no.
+- **Correction / tests / acceptance:** The requested native-Linux virtual routing scope passed on candidate `8daee`: UID 10001 used `k7lab0` for simulator TCP 8266; deleting the connected `/30` route selected `eth0`, where nftables dropped two packets; management stayed reachable; live interface loss retained readiness and recovery reconciled current output. The real-lamp-address drop counter remained zero. C-23 remains open only for physical Wi-Fi/interface behavior, which is not established by veth testing and remains unauthorized.
+- **Dependencies / complexity / environment / gates:** Virtual Linux routing/source/firewall validation is complete; physical Wi-Fi compatibility remains a separate hardware/environment uncertainty under C-22. Blocks A–D until the applicable deployment interface is validated through an approved path. Physical hardware: no for the simulator-only tests.
 
 ### C-24 — No assembled browser-level shared UI contract suite
 
@@ -411,8 +411,8 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Components / evidence:** `internal/app.New` deliberately defaults a missing `ClockStatusProvider` to `ClockUnknown`, which blocks time-dependent output under D-2. At the audited Stage 10 integration baseline, `cmd/k7-controller/main.go` constructed `app.Options` without `Clock` or `ClockStatus`, so the executable could never leave that fail-closed state.
 - **Root cause / impact:** The runtime safety contract was implemented in the app and evaluator, but the executable composition omitted the required host trust provider. Automated app tests injected trusted clocks and did not exercise the production executable’s clock wiring.
 - **Aquarium impact:** The controller would withhold all scheduled output indefinitely and leave the lamp at its previous physical level; it does not send an off or synthetic brightness command. That can fail the controller’s core purpose and must be resolved before physical testing.
-- **Correction / tests / acceptance:** Coordinator added a Linux read-only `adjtimex` adapter and injects it as both `Clock` and `ClockStatusProvider`. Unit tests cover sane/invalid wall time, `STA_UNSYNC`, `STA_CLOCKERR`, and unavailable query; a Linux-only test verifies the query is callable. Accept only after native Linux validation proves the packaged non-root container can query kernel status without added capabilities, reports ClockValid on a synchronized host, reports invalid/unknown on unsynchronized/error conditions, withholds output while invalid, and recomputes current output after time validates. No Internet dependency or lamp command is allowed in these tests.
-- **Dependencies / complexity / environment / gates:** Coordinator runtime composition; medium; native Debian/Ubuntu and packaged container required. Blocks A, B, C, D and E until validated. Physical hardware: no.
+- **Correction / tests / acceptance:** Coordinator added a Linux read-only `adjtimex` adapter and injects it as both `Clock` and `ClockStatusProvider`. Unit tests cover sane/invalid wall time, `STA_UNSYNC`, `STA_CLOCKERR`, and unavailable query; a Linux-only test verifies the query is callable. On final candidate `8daee`, the packaged non-root container observed the standard-kernel guest enter `STA_UNSYNC` (`state=5/status=0x40`) and return to synchronized `status=0x0`. During invalid status it reported invalid time, suppressed new time-dependent output, kept output unknown/unacknowledged, and did not add simulator writes. After restoration it returned to valid and reconciled current desired output without a stale write. The kernel masked an attempt to set `STA_CLOCKERR`; query-error and clock-error classifications have injected provider tests, but no real kernel error/query failure was induced. C-35 is partially validated; keep production read-only and do not add container clock capabilities. No Internet dependency or lamp command was used.
+- **Dependencies / complexity / environment / gates:** Runtime composition and packaged current-kernel tests are complete for reachable synchronized/STA_UNSYNC states; medium; native Debian and packaged container. C-35 remains partial for actual kernel error/query failure and hardware clock effects under C-22. Physical hardware: no.
 
 ### C-36 — Time synchronization bypassed clock trust and command ownership
 
@@ -424,14 +424,45 @@ Gate shorthand: A safe isolated bench; B supervised stocked aquarium; C unattend
 - **Correction / tests / acceptance:** Clock sync now uses the generation-aware application command owner. Unknown/invalid time, disconnected transport, stale generation, pre-start, shutdown, or a request canceled before dispatch do not send a frame. Trust is revalidated immediately before dispatch. A valid connected request serializes behind existing commands and propagates transport errors without claiming ACK. `TestClockSyncRequiresTrustedTimeAndUsesCommandOwner` passes normally and under race for 50 repetitions; the independent source review found no remaining defect.
 - **Dependencies / complexity / environment / gates:** D-2/D-5 were approved; coordinator correction, focused/full Go tests and independent source review are complete. Medium complexity; actual lamp clock effects remain in C-22. C-36 no longer blocks Gate A on its own. Hardware: no for code closure; physical lamp-clock effects remain hardware-dependent.
 
+### C-37 — ARM64 vulnerability report resolved to AMD64 image
+
+- **Original ID / severity:** Stage 11.1 scan-evidence reconciliation / High (release blocker; corrected for current candidate).
+- **Classification / validity:** Confirmed validation-integrity defect. The historical JSON named ARM64 had the same Trivy `ImageID`, `linux/amd64` image-config architecture, layer DiffIDs, and vulnerability results as the AMD64 JSON.
+- **Components / evidence:** Stage 11 Trivy reports under `reports/audit/evidence/stage11-20261212/`; reconciliation under `reports/audit/evidence/stage11-1/security/trivy-reconciliation.json`. The new `docker-controller/scripts/image_scan.py` verifies OCI index/manifest/config hashes, requested OS/architecture, config platform and digest, and Trivy's resolved image identity. Five fake-Trivy workflow tests reject wrong-platform identity and distinguish policy failure from scanner/input failure.
+- **Root cause / impact:** Stage 11 recorded a report under each architecture label without proving that the scanner had resolved each distinct platform manifest. The ARM64 vulnerability posture is therefore unknown; the former `57 HIGH / 0 CRITICAL` ARM64 claim is invalid. No image was published.
+- **Correction / tests / acceptance:** The corrected workflow and platform-isolated scan now verify exact final OCI archive candidate `8daee`. AMD64 and ARM64 reports have distinct manifest/config identities and matching OS/architecture, with Trivy 0.77.0 / DB v2 metadata. C-37 is resolved for current-candidate identity evidence; preserve the Stage 11 file as invalid historical ARM64 evidence. The final images still fail policy due 46 HIGH findings each.
+- **Dependencies / complexity / environment / gates:** Workstream 13 and final exact scans; medium complexity; native AMD64 Buildx with ARM64 emulation and Trivy. Validation-integrity defect is corrected; residual HIGH findings block Gate C and Gate D. Physical hardware: no.
+
+### C-38 — Image scanner rejected Buildx nested OCI index
+
+- **Original ID / severity:** Stage 11.1 exact-archive scan failure / Medium, release validation blocker.
+- **Classification / validity:** Confirmed scanner input-handling defect. It failed closed before Trivy ran; no false clean result or vulnerability count was produced.
+- **Components / evidence:** `docker-controller/scripts/image_scan.py`, `docker-controller/packaging_test.py`, and `evidence/stage11-1/image-scan-final-5f14baa.log`. The Stage 11.1 OCI archive built from `5f14baa` (SHA-256 `3cd37fa68c4065a5bf42f45613f98a6fb4ed0b4134e589a6c43833635649f3a8`) has a root descriptor pointing to a nested OCI index with AMD64, ARM64 and BuildKit attestation descriptors. `make image-scan` returned `input_error` because the scanner looked only at root descriptors; Trivy was not invoked.
+- **Root cause / impact:** The scanner assumed Buildx placed runnable platform manifests directly in `index.json`. The actual approved multi-platform export uses an outer index and a nested index. Exact-image security acceptance could not proceed.
+- **Correction / tests / acceptance:** Workstream 14 recursively traverses OCI indexes and Docker manifest lists, verifies descriptor size and SHA-256 for indexes, manifests, configs and BuildKit attestation blobs, checks descriptor/config platform agreement and distinct image identities, and bounds depth/descriptors. Attestations are skipped only when the BuildKit annotation and `unknown/unknown` platform are present. Synthetic tests passed; the final exact candidate archive with nested indexes scanned successfully for both platforms. C-38 is resolved for current-candidate scanner input handling; preserve the first input failure as historical evidence. Residual policy findings remain.
+- **Dependencies / complexity / environment / gates:** Workstream 14 `74aa2afa7a0d6fa95bea8801c6f294242add5a3e`, integrated at `01e2b935b5dcbd821efad8665cd416e6726d7145`; final exact AMD64/ARM64 Trivy scans are complete. Scanner input defect is corrected. Residual 46 HIGH findings per image block Gate C security acceptance and Gate D release. Physical hardware: no.
+
+
+### C-39 — Trivy platform selection returned AMD64 for an ARM64 request
+
+- **Original ID / severity:** Stage 11.1 real-archive scanner execution failure / High validation-integrity blocker.
+- **Classification / validity:** Confirmed scanner/platform isolation defect; corrected for current candidate.
+- **Components / evidence:** On archive `efd740eb699ffd756a48385554ca4aef0e8a4c74af539ca8e56d4f6dac5dbd82`, Trivy reported `linux/amd64` for the ARM64 scan despite the requested `--platform linux/arm64`; the scanner failed closed and emitted no ARM64 result.
+- **Root cause / impact:** Passing the same multi-platform OCI layout to two Trivy processes did not reliably isolate platform selection. ARM64 vulnerability status was unknown until corrected.
+- **Correction / tests / acceptance:** Workstream 15 materializes a separate one-manifest OCI layout per requested platform and verifies descriptor size/hash, config identity and all layer digests before Trivy. Fake Trivy regression mode intentionally ignores `--platform` and reproduces the failure on the old flow. All 14 workflow tests passed. Final candidate `8daee` produced distinct verified AMD64/ARM64 reports; C-39 is resolved for current-candidate platform identity. Both images still fail the HIGH vulnerability policy.
+- **Dependencies / complexity / environment / gates:** Workstream 15 `367b3f669246e9e10a6873c58f6577f4a27d90ac`, integrated at `8daee57846960dc84d6e6a4dd614b0ad30976c6b`; scanner regression and exact scans complete. Residual HIGH findings block Gate C/D. Physical hardware: no.
+## Stage 11.1 status addendum
+
+Final candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b` passes `make check` (30 packaging tests), fresh uncached unit and full race suites, five repetitions of both corrected race regressions, and all 12 Linux Chromium Playwright cases. Its multi-platform OCI archive SHA-256 is `4bffad13a933c3463dae7e86d51f22bf9c409e589c54aa7a66ac35c31a6ebf64`; exact AMD64 and ARM64 images were verified as distinct and scanned with Trivy 0.77.0 / DB v2. Each has 46 HIGH, 58 MEDIUM, 68 LOW, 16 UNKNOWN and zero CRITICAL findings. The policy fails; the 11 HIGH CVEs and package/version evidence are in `evidence/stage11-1/image-scan-final-8daee58/`. govulncheck and Trivy Go module scanning found zero Go findings. C-37 (historical mislabeled ARM64 report), C-38 (nested index), and C-39 (platform-selection failure) are corrected for current exact-image evidence. The packaged non-root container on standard kernel observed actual `STA_UNSYNC`, suppressed new time-dependent output and recovered/reconciled after restoration; the kernel masked `STA_CLOCKERR`, and query-error coverage remains injected. Simulator-only native Linux veth tests passed route/source selection, management coexistence, link loss/recovery, fallback drops and 24-row reconciliation. RTL8821CE is bound but `wlp1s0` remained disconnected; owner-reported lamp AP visibility was not tested by this agent. No association, lamp probe or command occurred. C-35 remains partial, C-23 virtual-routing scope passed but physical Wi-Fi remains unverified, and C-22 lamp semantics/ACK remain hardware-dependent. Gates A–E remain NO-GO.
+
 ## Gate impact at this baseline
 
 | Gate | Decision | Current blockers |
 |---|---|---|
-| A — Safe isolated bench | **NO-GO** | C-01, C-06 through C-09, C-14, C-15, C-22, C-23 and C-35. C-35 still needs native non-root clock-provider evidence. Before any lamp write, resolve unauthorized control, clock/full-output behavior, Mini mutation, unknown-output suppression, stale Lunar actions and UI ambiguity; validate networking on native Linux. This does not authorize contact. |
+| A — Safe isolated bench | **NO-GO** | C-01, C-06 through C-09, C-14, C-15, C-22, C-23 and residual security policy. C-35 has packaged `STA_UNSYNC` suppression/recovery evidence but remains partial for actual kernel error/query failure. Native Linux simulator-only veth routing passed. Before any lamp write, resolve remaining safety/security findings, prepare a written bench protocol, obtain independent review and separate authorization. This does not authorize contact. |
 | B — Supervised stocked aquarium | **NO-GO** | A plus C-02/C-34, C-10, C-11, C-17, C-18, C-24. Supervision does not replace safe command-state behavior or security controls. |
-| C — Unattended production | **NO-GO** | B plus C-03, C-04 policy, C-12, C-13, C-19, C-26, C-27 and endurance validation. |
-| D — Public release | **NO-GO** | C plus C-05, C-25, C-28, C-30, C-31, C-34 and access-control decision. |
+| C — Unattended production | **NO-GO** | B plus C-03, C-04 policy (46 HIGH findings per exact architecture), C-12, C-13, C-19, C-26, C-27, C-35, C-22, C-23 physical Wi-Fi scope and endurance validation. C-37/C-38/C-39 scanner defects are corrected for current-candidate evidence. |
+| D — Public release | **NO-GO** | C plus C-05, C-25, C-28, C-30, C-31, C-34, residual C-04 security policy, owner risk disposition and independent review. Exact images, SBOM/provenance and scans exist, but the HIGH/CRITICAL policy fails. C-37/C-38/C-39 are corrected for current-candidate identity and execution. |
 | E — Full ESP32 parity | **NO-GO** | C-06 through C-21 as applicable, C-22 evidence, C-24 and C-32; a complete matrix and independent evidence review are required. |
 
 These gate decisions are assessment only. Physical testing remains separately unauthorized until the user approves a plan after remediation and independent review.

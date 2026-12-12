@@ -1,0 +1,146 @@
+{
+  "archive": {
+    "indexSha256": "6d3f5ca98ef951a4abda46df83f9ab279bbe3bc717a21347ad59dc873770231d",
+    "path": "docker-controller/build/k7-controller.oci",
+    "sha256": "4bffad13a933c3463dae7e86d51f22bf9c409e589c54aa7a66ac35c31a6ebf64"
+  },
+  "databaseUpdate": {
+    "command": [
+      "trivy",
+      "image",
+      "--download-db-only"
+    ],
+    "exitCode": 0
+  },
+  "finishedAtUTC": "2026-12-12T20:00:29+00:00",
+  "platforms": {
+    "linux/amd64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/amd64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:8400334c82687cb02bb8c6dd3c5032b77f58a034ac5eaad0f094edb0a67a327d",
+      "findingCounts": {
+        "HIGH": 46,
+        "LOW": 68,
+        "MEDIUM": 58,
+        "UNKNOWN": 16
+      },
+      "manifestDigest": "sha256:4034189d12357b075ec4c1d2f17c8c8309d2adb35acb68861807a2ae67dd8674",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {
+        "HIGH": 46
+      },
+      "report": "amd64.json",
+      "reportSha256": "f9acaa6860e45346ced9945a1b6e409d998579b1416d126f065e2f73191680e2",
+      "requestedPlatform": {
+        "architecture": "amd64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "amd64",
+        "artifactName": "/home/k7dev/k7-led-controller/docker-controller/build/image-scan-layout-qlgksqrr/platform-linux-amd64",
+        "artifactType": "container_image",
+        "imageID": "sha256:8400334c82687cb02bb8c6dd3c5032b77f58a034ac5eaad0f094edb0a67a327d",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "policy_failed",
+      "stderr": "2026-12-12T19:59:41Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-12T19:59:41Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-12T19:59:41Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-12T19:59:41Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-12T20:00:21Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-12T20:00:21Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=78\n2026-12-12T20:00:21Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-12T20:00:21Z\tINFO\t[gobinary] Detecting vulnerabilities...\n2026-12-12T20:00:21Z\tWARN\tUsing severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.\n"
+    },
+    "linux/arm64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/arm64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:0d9b7bea119b23c210d79da6eb61753d9534d8e13ec28d486e923587aaeb1070",
+      "findingCounts": {
+        "HIGH": 46,
+        "LOW": 68,
+        "MEDIUM": 58,
+        "UNKNOWN": 16
+      },
+      "manifestDigest": "sha256:2609638d4058b7539edcf563ccd3cb1792d0aa183a27d06b594159d7f86a0308",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {
+        "HIGH": 46
+      },
+      "report": "arm64.json",
+      "reportSha256": "86b2a9e42d9c3eeab71986f0d712275537c42cd18c927b62b20d2f041f62033a",
+      "requestedPlatform": {
+        "architecture": "arm64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "arm64",
+        "artifactName": "/home/k7dev/k7-led-controller/docker-controller/build/image-scan-layout-qlgksqrr/platform-linux-arm64",
+        "artifactType": "container_image",
+        "imageID": "sha256:0d9b7bea119b23c210d79da6eb61753d9534d8e13ec28d486e923587aaeb1070",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "policy_failed",
+      "stderr": "2026-12-12T20:00:22Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-12T20:00:22Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-12T20:00:22Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-12T20:00:22Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-12T20:00:29Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-12T20:00:29Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=78\n2026-12-12T20:00:29Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-12T20:00:29Z\tINFO\t[gobinary] Detecting vulnerabilities...\n2026-12-12T20:00:29Z\tWARN\tUsing severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.\n"
+    }
+  },
+  "policy": {
+    "rule": "any HIGH or CRITICAL vulnerability fails",
+    "severityThreshold": [
+      "HIGH",
+      "CRITICAL"
+    ]
+  },
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.77.0",
+    "versionOutput": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  },
+  "schemaVersion": 1,
+  "startedAtUTC": "2026-12-12T19:59:26+00:00",
+  "status": "policy_failed",
+  "versionProbe": {
+    "command": [
+      "trivy",
+      "--version"
+    ],
+    "exitCode": 0,
+    "output": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  },
+  "vulnerabilityDatabase": {
+    "downloadedAt": "2026-12-12 15:52:21.136780777 +0000 UTC",
+    "nextUpdate": "2026-12-13 13:08:19.956909531 +0000 UTC",
+    "updatedAt": "2026-12-12 13:08:19.956909782 +0000 UTC",
+    "version": "2",
+    "versionOutput": "Vulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC\n  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC\n  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC"
+  }
+}
+[amd64] image_id=sha256:8400334c82687cb02bb8c6dd3c5032b77f58a034ac5eaad0f094edb0a67a327d os=linux arch=amd64
+[amd64] counts={'LOW': 68, 'HIGH': 46, 'MEDIUM': 58, 'UNKNOWN': 16} unique_high_cves=['CVE-2025-69720', 'CVE-2026-119373', 'CVE-2026-119374', 'CVE-2026-119379', 'CVE-2026-16742', 'CVE-2026-54369', 'CVE-2026-76642', 'CVE-2026-78408', 'CVE-2026-78409', 'CVE-2026-78410', 'CVE-2026-9538']
+[arm64] image_id=sha256:0d9b7bea119b23c210d79da6eb61753d9534d8e13ec28d486e923587aaeb1070 os=linux arch=arm64
+[arm64] counts={'LOW': 68, 'HIGH': 46, 'MEDIUM': 58, 'UNKNOWN': 16} unique_high_cves=['CVE-2025-69720', 'CVE-2026-119373', 'CVE-2026-119374', 'CVE-2026-119379', 'CVE-2026-16742', 'CVE-2026-54369', 'CVE-2026-76642', 'CVE-2026-78408', 'CVE-2026-78409', 'CVE-2026-78410', 'CVE-2026-9538']
+amd64.json 976809 bytes
+arm64.json 977790 bytes
+metadata.json 6377 bytes
+f9acaa6860e45346ced9945a1b6e409d998579b1416d126f065e2f73191680e2  docker-controller/build/image-scan/amd64.json
+bda47a2791ba5746b060cfd1542983a9cf59504e287d1c2b4e768805afe00150  docker-controller/build/image-scan/metadata.json
+86b2a9e42d9c3eeab71986f0d712275537c42cd18c927b62b20d2f041f62033a  docker-controller/build/image-scan/arm64.json

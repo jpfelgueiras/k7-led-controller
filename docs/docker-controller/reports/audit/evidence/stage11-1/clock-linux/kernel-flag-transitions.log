@@ -1,0 +1,9 @@
+baseline: read utc=2026-12-12T18:25:18.050070092Z state=0 status=0x0 err=<nil>
+unsync utc=2026-12-12T18:25:18.114610693Z state=5 status=0x40 err=<nil>
+unprivileged provider query during unsync: read utc=2026-12-12T18:25:18.215317836Z state=5 status=0x40 err=<nil>
+unsync utc=2026-12-12T18:25:18.114610693Z state=5 status=0x40 err=<nil>
+restored utc=2026-12-12T18:25:26.121758509Z state=0 status=0x0 err=<nil>
+unprivileged provider query after unsync restore: read utc=2026-12-12T18:25:26.126483715Z state=0 status=0x0 err=<nil>
+clockerr utc=2026-12-12T18:25:26.137743792Z state=0 status=0x0 err=<nil>
+unprivileged provider query during clockerr: read utc=2026-12-12T18:25:26.236958438Z state=0 status=0x0 err=<nil>
+restored-explicitly utc=2026-12-12T18:25:26.250674234Z state=0 status=0x0 err=<nil>

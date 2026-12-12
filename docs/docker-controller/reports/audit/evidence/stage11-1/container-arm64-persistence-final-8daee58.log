@@ -1,0 +1,16 @@
+candidate=8daee57846960dc84d6e6a4dd614b0ad30976c6b
+image=sha256:2609638d4058b7539edcf563ccd3cb1792d0aa183a27d06b594159d7f86a0308 linux/arm64 10001:10001
+network preflight=18089 free
+ac60a6cb83190e98772f4a313f90fd86f8dd3265631194b5d055bb4a8db782bc
+initial health/readiness=200; unauthenticated API=401; authenticated login=200
+persisted setup: device=k7pro, master=77, schedule rows=24
+offline output: unknown=true, acknowledged=false, actual_known=false
+security=user=10001:10001 readonly=true capDrop=["ALL"] capAdd=null security=["no-new-privileges:true"] network=host
+Uid=10001
+CapEff=0000000000000000
+restart=complete
+post-restart health=healthy; persisted authentication=200, device=k7pro, host=127.0.0.1, master=77, schedule rows=24
+post-restart offline output remains unknown, unacknowledged, and actual_known=false
+data-owner-mode=10001:10001 700
+cleanup: removing temporary container, data, and secret files
+remaining container: buildx_buildkit_k7-validation0 Up 3 hours

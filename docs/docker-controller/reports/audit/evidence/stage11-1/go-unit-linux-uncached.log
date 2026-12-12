@@ -1,0 +1,16 @@
+source revision: 5f14baaa8b9625936c093d0b8e2e612957f54962
+Go: go version go1.27.5 linux/amd64
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	3.009s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	7.322s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	18.258s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	0.006s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	0.013s
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	0.010s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	0.010s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	0.164s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	3.100s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	1.826s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	0.003s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	0.073s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	0.003s

@@ -1,0 +1,126 @@
+UTC: 2026-12-12T18:16:03Z
+SOURCE: dd83d42cc4e0f18d373c877937492f527f06f2bd
+GO: go version go1.27.5 linux/amd64
+COMMAND: GOMAXPROCS=4 go test -count=5 -race -v ./internal/app -run '^TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead$'
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+2026/12/12 18:16:14 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:16:15 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (10.71s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+2026/12/12 18:16:24 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:16:25 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (10.78s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+2026/12/12 18:16:35 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:16:36 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (10.85s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+2026/12/12 18:16:46 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:16:47 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (11.20s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+2026/12/12 18:16:58 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:16:59 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (11.04s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	55.584s

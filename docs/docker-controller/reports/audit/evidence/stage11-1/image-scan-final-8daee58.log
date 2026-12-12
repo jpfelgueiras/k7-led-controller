@@ -1,0 +1,6 @@
+candidate=8daee57846960dc84d6e6a4dd614b0ad30976c6b
+4bffad13a933c3463dae7e86d51f22bf9c409e589c54aa7a66ac35c31a6ebf64  docker-controller/build/k7-controller.oci
+python3 docker-controller/scripts/image_scan.py \
+	--archive "docker-controller/build/k7-controller.oci" \
+	--output-dir "docker-controller/build/image-scan" \
+	--trivy "trivy"

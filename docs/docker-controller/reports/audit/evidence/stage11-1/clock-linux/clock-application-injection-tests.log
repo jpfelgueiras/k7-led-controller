@@ -1,0 +1,37 @@
+UTC: 2026-12-12T18:15:02Z
+SOURCE: a019e71ce12cc713bc2e3b28d5f1bd416c535615
+GO: go version go1.27.5 linux/amd64
+COMMAND 1: GOMAXPROCS=4 go test -count=1 -race -v ./internal/automation -run 'TestEvaluateWithholdsOutputForUnknownAndInvalidClock|TestEvaluateResumesCurrentOutputWhenClockBecomesValid'
+COMMAND 2: GOMAXPROCS=4 go test -count=1 -race -v ./internal/app -run 'TestAuditClockFaultWithholdsThenReevaluatesCurrentOutput|TestAuditNewApplicationDefaultsToUnknownWithoutClockProvider|TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock|TestClockSyncRequiresTrustedTimeAndUsesCommandOwner|TestAuditProductionTransportReconcilesAfterReconnect'
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock/unknown
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock/invalid
+--- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock (0.00s)
+    --- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock/unknown (0.00s)
+    --- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock/invalid (0.00s)
+=== RUN   TestEvaluateResumesCurrentOutputWhenClockBecomesValid
+--- PASS: TestEvaluateResumesCurrentOutputWhenClockBecomesValid (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	1.015s
+=== RUN   TestAuditNewApplicationDefaultsToUnknownWithoutClockProvider
+--- PASS: TestAuditNewApplicationDefaultsToUnknownWithoutClockProvider (0.00s)
+=== RUN   TestAuditClockFaultWithholdsThenReevaluatesCurrentOutput
+--- PASS: TestAuditClockFaultWithholdsThenReevaluatesCurrentOutput (0.00s)
+=== RUN   TestAuditProductionTransportReconcilesAfterReconnect
+--- PASS: TestAuditProductionTransportReconcilesAfterReconnect (2.01s)
+=== RUN   TestClockSyncRequiresTrustedTimeAndUsesCommandOwner
+2026/12/12 18:15:06 INFO controller application started version=dev lamp_host=192.168.4.1
+2026/12/12 18:15:07 INFO lamp connection restored name=""
+--- PASS: TestClockSyncRequiresTrustedTimeAndUsesCommandOwner (1.05s)
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/lunar
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/seasonal
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/siesta
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/acclimation
+--- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/lunar (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/seasonal (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/siesta (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/acclimation (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	4.102s

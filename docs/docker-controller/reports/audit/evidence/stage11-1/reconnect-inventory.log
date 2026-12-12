@@ -1,0 +1,71 @@
+--- git integrity and refs ---
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+5f14baaa8b9625936c093d0b8e2e612957f54962 refs/heads/feature/docker-controller
+71bffdc4400a2fd7060f97be1631d573218cc884 refs/heads/validation/stage11-runtime-candidate
+--- test/build process inventory ---
+    771       1     233 Ssl  /usr/bin/containerd
+    787       1     233 Ssl  /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+   1056       1     231 Sl   /usr/bin/containerd-shim-runc-v2 -namespace moby -id 34f3c84b271bf78c9787f39e5a70c10792e580273f08c666cfc6fb36fedf81c7 -address /run/containerd/containerd.sock
+   1080    1056     231 Ss   /sbin/docker-init -- /usr/bin/buildkitd-entrypoint --allow-insecure-entitlement=network.host
+   1103    1080     231 Sl   /usr/bin/buildkitd --allow-insecure-entitlement=network.host
+--- active containers ---
+CONTAINER ID                                                       IMAGE                           COMMAND                                                                     CREATED       STATUS         PORTS     NAMES
+34f3c84b271bf78c9787f39e5a70c10792e580273f08c666cfc6fb36fedf81c7   moby/buildkit:buildx-stable-1   "/usr/bin/buildkitd-entrypoint --allow-insecure-entitlement=network.host"   3 hours ago   Up 3 minutes             buildx_buildkit_k7-validation0
+--- network namespace inventory ---
+--- link inventory ---
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00 promiscuity 0 allmulti 0 minmtu 0 maxmtu 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DEFAULT group default qlen 1000\    link/ether bc:24:11:a5:2e:fd brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 68 maxmtu 1500 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus virtio parentdev virtio2 \    altname enp6s18\    altname enxbc2411a52efd
+3: docker0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default \    link/ether 8a:94:73:03:0f:b1 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535 \    bridge forward_delay 1500 hello_time 200 max_age 2000 ageing_time 30000 stp_state 0 priority 32768 vlan_filtering 0 vlan_protocol 802.1Q bridge_id 8000.8a:94:73:3:f:b1 designated_root 8000.8a:94:73:3:f:b1 root_port 0 root_path_cost 0 topology_change 0 topology_change_detected 0 hello_timer    0.00 tcn_timer    0.00 topology_change_timer    0.00 gc_timer   68.39 fdb_n_learned 1 fdb_max_learned 0 vlan_default_pvid 1 vlan_stats_enabled 0 vlan_stats_per_port 0 group_fwd_mask 0 group_address 01:80:c2:00:00:00 mcast_snooping 1 no_linklocal_learn 0 mcast_vlan_snooping 0 mst_enabled 0 mcast_router 1 mcast_query_use_ifaddr 0 mcast_querier 0 mcast_hash_elasticity 16 mcast_hash_max 4096 mcast_last_member_count 2 mcast_startup_query_count 2 mcast_last_member_interval 100 mcast_membership_interval 26000 mcast_querier_interval 25500 mcast_query_interval 12500 mcast_query_response_interval 1000 mcast_startup_query_interval 3124 mcast_stats_enabled 0 mcast_igmp_version 2 mcast_mld_version 1 nf_call_iptables 0 nf_call_ip6tables 0 nf_call_arptables 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+4: br-9e10196f3ca6: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN mode DEFAULT group default \    link/ether fa:b7:45:27:b8:91 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535 \    bridge forward_delay 1500 hello_time 200 max_age 2000 ageing_time 30000 stp_state 0 priority 32768 vlan_filtering 0 vlan_protocol 802.1Q bridge_id 8000.fa:b7:45:27:b8:91 designated_root 8000.fa:b7:45:27:b8:91 root_port 0 root_path_cost 0 topology_change 0 topology_change_detected 0 hello_timer    0.00 tcn_timer    0.00 topology_change_timer    0.00 gc_timer   68.42 fdb_n_learned 0 fdb_max_learned 0 vlan_default_pvid 1 vlan_stats_enabled 0 vlan_stats_per_port 0 group_fwd_mask 0 group_address 01:80:c2:00:00:00 mcast_snooping 1 no_linklocal_learn 0 mcast_vlan_snooping 0 mst_enabled 0 mcast_router 1 mcast_query_use_ifaddr 0 mcast_querier 0 mcast_hash_elasticity 16 mcast_hash_max 4096 mcast_last_member_count 2 mcast_startup_query_count 2 mcast_last_member_interval 100 mcast_membership_interval 26000 mcast_querier_interval 25500 mcast_query_interval 12500 mcast_query_response_interval 1000 mcast_startup_query_interval 3124 mcast_stats_enabled 0 mcast_igmp_version 2 mcast_mld_version 1 nf_call_iptables 0 nf_call_ip6tables 0 nf_call_arptables 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+5: br-f018a4742953: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN mode DEFAULT group default \    link/ether 32:b5:7c:80:7f:65 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535 \    bridge forward_delay 1500 hello_time 200 max_age 2000 ageing_time 30000 stp_state 0 priority 32768 vlan_filtering 0 vlan_protocol 802.1Q bridge_id 8000.32:b5:7c:80:7f:65 designated_root 8000.32:b5:7c:80:7f:65 root_port 0 root_path_cost 0 topology_change 0 topology_change_detected 0 hello_timer    0.00 tcn_timer    0.00 topology_change_timer    0.00 gc_timer   68.45 fdb_n_learned 0 fdb_max_learned 0 vlan_default_pvid 1 vlan_stats_enabled 0 vlan_stats_per_port 0 group_fwd_mask 0 group_address 01:80:c2:00:00:00 mcast_snooping 1 no_linklocal_learn 0 mcast_vlan_snooping 0 mst_enabled 0 mcast_router 1 mcast_query_use_ifaddr 0 mcast_querier 0 mcast_hash_elasticity 16 mcast_hash_max 4096 mcast_last_member_count 2 mcast_startup_query_count 2 mcast_last_member_interval 100 mcast_membership_interval 26000 mcast_querier_interval 25500 mcast_query_interval 12500 mcast_query_response_interval 1000 mcast_startup_query_interval 3124 mcast_stats_enabled 0 mcast_igmp_version 2 mcast_mld_version 1 nf_call_iptables 0 nf_call_ip6tables 0 nf_call_arptables 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+6: vethc718568@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master docker0 state UP mode DEFAULT group default \    link/ether 42:82:c1:e8:6f:03 brd ff:ff:ff:ff:ff:ff link-netnsid 0 promiscuity 1 allmulti 1 minmtu 68 maxmtu 65535 \    veth \    bridge_slave state forwarding priority 32 cost 2 hairpin off guard off root_block off fastleave off learning on flood on port_id 0x8001 port_no 0x1 designated_port 32769 designated_cost 0 designated_bridge 8000.8a:94:73:3:f:b1 designated_root 8000.8a:94:73:3:f:b1 hold_timer    0.00 message_age_timer    0.00 forward_delay_timer    0.00 topology_change_ack 0 config_pending 0 proxy_arp off proxy_arp_wifi off mcast_router 1 mcast_fast_leave off mcast_flood on bcast_flood on mcast_to_unicast off neigh_suppress off neigh_vlan_suppress off group_fwd_mask 0 group_fwd_mask_str 0x0 vlan_tunnel off isolated off locked off mab off addrgenmode eui64 numtxqueues 4 numrxqueues 4 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+--- Wi-Fi tools and PCI devices ---
+iw: unavailable
+rfkill: unavailable
+lsusb: unavailable
+lspci: /usr/bin/lspci
+pci 0000:00:00.0 class=0x060000 vendor=0x8086 device=0x29c0 driver=driver
+pci 0000:00:1a.0 class=0x0c0300 vendor=0x8086 device=0x2937 driver=driver
+pci 0000:00:1a.1 class=0x0c0300 vendor=0x8086 device=0x2938 driver=driver
+pci 0000:00:1a.2 class=0x0c0300 vendor=0x8086 device=0x2939 driver=driver
+pci 0000:00:1a.7 class=0x0c0320 vendor=0x8086 device=0x293c driver=driver
+pci 0000:00:1b.0 class=0x040300 vendor=0x8086 device=0x293e driver=driver
+pci 0000:00:1c.0 class=0x060400 vendor=0x1b36 device=0x000c driver=pcieport
+pci 0000:00:1c.1 class=0x060400 vendor=0x1b36 device=0x000c driver=pcieport
+pci 0000:00:1c.2 class=0x060400 vendor=0x1b36 device=0x000c driver=pcieport
+pci 0000:00:1c.3 class=0x060400 vendor=0x1b36 device=0x000c driver=pcieport
+pci 0000:00:1d.0 class=0x0c0300 vendor=0x8086 device=0x2934 driver=driver
+pci 0000:00:1d.1 class=0x0c0300 vendor=0x8086 device=0x2935 driver=driver
+pci 0000:00:1d.2 class=0x0c0300 vendor=0x8086 device=0x2936 driver=driver
+pci 0000:00:1d.7 class=0x0c0320 vendor=0x8086 device=0x293a driver=driver
+pci 0000:00:1e.0 class=0x060401 vendor=0x8086 device=0x244e driver=driver
+pci 0000:00:1f.0 class=0x060100 vendor=0x8086 device=0x2918 driver=driver
+pci 0000:00:1f.2 class=0x010601 vendor=0x8086 device=0x2922 driver=ahci
+pci 0000:00:1f.3 class=0x0c0500 vendor=0x8086 device=0x2930 driver=driver
+pci 0000:01:00.0 class=0x028000 vendor=0x10ec device=0xc821 driver=driver
+pci 0000:05:01.0 class=0x060400 vendor=0x1b36 device=0x0001 driver=driver
+pci 0000:05:02.0 class=0x060400 vendor=0x1b36 device=0x0001 driver=driver
+pci 0000:05:03.0 class=0x060400 vendor=0x1b36 device=0x0001 driver=driver
+pci 0000:05:04.0 class=0x060400 vendor=0x1b36 device=0x0001 driver=driver
+pci 0000:06:03.0 class=0x00ff00 vendor=0x1af4 device=0x1002 driver=virtio-pci
+pci 0000:06:08.0 class=0x078000 vendor=0x1af4 device=0x1003 driver=virtio-pci
+pci 0000:06:12.0 class=0x020000 vendor=0x1af4 device=0x1000 driver=virtio-pci
+pci 0000:07:1c.0 class=0x060400 vendor=0x1b36 device=0x0001 driver=driver
+pci 0000:0a:01.0 class=0x010000 vendor=0x1af4 device=0x1004 driver=virtio-pci
+--- current clock ---
+yes
+yes
+Sat 2026-12-12 18:39:24 UTC
+Reference ID    : C2752F2A (ntp02.oal.ul.pt)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 18:36:42 2026
+System time     : 0.000110054 seconds slow of NTP time
+Last offset     : -0.000163352 seconds
+RMS offset      : 0.000163352 seconds
+Frequency       : 2.783 ppm fast
+Residual freq   : -2.526 ppm
+Skew            : 0.278 ppm
+Root delay      : 0.020299565 seconds
+Root dispersion : 0.016759878 seconds
+Update interval : 64.8 seconds
+Leap status     : Normal

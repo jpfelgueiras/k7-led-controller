@@ -1,0 +1,18 @@
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+?? docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-final-5f14baa/
+Saved working directory and index state On feature/docker-controller: preserve pre-fix nested OCI scanner input error
+Updating 5f14baa..01e2b93
+Fast-forward
+ docker-controller/packaging_test.py                | 167 ++++++++++++++++++-
+ docker-controller/scripts/image_scan.py            | 182 ++++++++++++++++-----
+ .../stage11-1/image-scan-nested-index/README.md    |  23 +++
+ .../image-scan-workflow-tests.log                  |  17 ++
+ .../source-and-test-hashes.txt                     |   4 +
+ .../workstreams/14-image-scan-nested-index.md      |  39 +++++
+ 6 files changed, 381 insertions(+), 51 deletions(-)
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-nested-index/README.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-nested-index/image-scan-workflow-tests.log
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-nested-index/source-and-test-hashes.txt
+ create mode 100644 docs/docker-controller/reports/audit/workstreams/14-image-scan-nested-index.md
+01e2b935b5dcbd821efad8665cd416e6726d7145
+## feature/docker-controller...origin/feature/docker-controller [ahead 9]

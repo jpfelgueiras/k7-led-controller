@@ -1,0 +1,59 @@
+e8127e701b7d92bd5619712619258b3579c55a1e2ce559afbb80b32cd82689ee
+
+running=true health=not-configured exit=0
+/health/live 200
+/health/ready 200
+unauthenticated /api/state 401
+authenticated login 200; session cookie and CSRF token issued
+/api/config 200; lamp config host= 127.0.0.1 device= k7mini
+/api/state 200; schedule rows=24; schedule_known= False
+/api/controller/status 200; connection= disconnected
+hardening verified: user=10001:10001, host network, read-only root, cap_drop=ALL, no-new-privileges, default seccomp
+runtime uid/data write/read-only root verified
+data-directory owner/mode 10001:10001 700
+cab87e99cd021a3d89169280a21c6a823b3802b1ffefc538da3df8fd8e2eee3a
+Compose-equivalent healthcheck=healthy against loopback-only lamp simulator
+persisted admin password login: 200
+initial config after simulator read: {'device': 'k7mini', 'host': '127.0.0.1', 'port': 34743}
+simulator state read: schedule rows= 24 known= False
+initial model/connection/output status: {"automation": {"current_mode": "auto", "last_evaluated_at": "2026-12-12T20:21:22.921141608Z", "next_evaluation_at": "2026-12-12T21:00:00Z", "running": true}, "clock": {"last_validated_at": "2026-12-12T20:21:26.921796196Z", "validity": "valid"}, "lamp": {"acknowledgements_verified": false, "connection": "disconnected", "last_attempt_at": "2026-12-12T20:21:25.921840163Z", "last_command": "read_state", "last_error": "lamp read_state: read state: unrecognized device model/name \"SIMULATOR\"", "last_exchange_at": "2026-12-12T20:21:25.922535105Z"}, "model": {"configured": "k7mini", "mismatch": false, "reconciliation_required": false}, "output": {"desired": [0, 0, 0, 0, 0, 0], "desired_at": "2026-12-12T20:21:22.921141608Z", "unknown": true}, "security": {"authentication_enabled": true, "mode": "insecure-development", "tls_active": false, "warning": "INSECURE DEVELOPMENT MODE: loopback-only HTTP; application authentication remains enabled."}, "timed_mode": {"state": "inactive"}, "uptime": 5808006183, "version": "dev"}
+explicit simulator model reconciliation: {'device': 'k7pro', 'host': '127.0.0.1', 'port': 34743}
+persisted master setting: {'value': 73}
+/api/state {"active_preset": "", "clock_set": true, "first_run": true, "last_pushed_at": null, "last_read_at": null, "manual": [0, 0, 0, 0, 0, 0], "mode": "auto", "name": "", "schedule": [[0, 0, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0], [4, 0, 0, 0, 0, 0, 0, 0], [5, 0, 0, 0, 0, 0, 0, 0], [6, 0, 0, 0, 0, 0, 0, 0], [7, 0, 0, 0, 0, 0, 0, 0], [8, 0, 0, 0, 0, 0, 0, 0], [9, 0, 0, 0, 0, 0, 0, 0], [10, 0, 0, 0, 0, 0, 0, 0], [11, 0, 0, 0, 0, 0, 0, 0], [12, 0, 0, 0, 0, 0, 0, 0], [13, 0, 0, 0, 0, 0, 0, 0], [14, 0, 0, 0, 0, 0, 0, 0], [15, 0, 0, 0, 0, 0, 0, 0], [16, 0, 0, 0, 0, 0, 0, 0], [17, 0, 0, 0, 0, 0, 0, 0], [18, 0, 0, 0, 0, 0, 0, 0], [19, 0, 0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 0, 0, 0], [21, 0, 0, 0, 0, 0, 0, 0], [22, 0, 0, 0, 0, 0, 0, 0], [23, 0, 0, 0, 0, 0, 0, 0]], "schedule_known": false, "schedule_shift_minutes": 0}
+/api/output/status {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "not_attempted", "clock_fault": "", "clock_valid": true, "connection": "disconnected", "has_sent": false, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [0, 0, 0, 0, 0, 0], "sent_age_ms": 0, "source": "auto", "target": null, "target_age_ms": 1, "unknown": true}
+/api/controller/status {"automation": {"current_mode": "auto", "last_evaluated_at": "2026-12-12T20:21:27.731484228Z", "next_evaluation_at": "2026-12-12T21:00:00Z", "running": true}, "clock": {"last_validated_at": "2026-12-12T20:21:26.921796196Z", "validity": "valid"}, "lamp": {"acknowledgements_verified": false, "connection": "disconnected", "last_attempt_at": "2026-12-12T20:21:25.921840163Z", "last_command": "read_state", "last_error": "lamp read_state: read state: unrecognized device model/name \"SIMULATOR\"", "last_exchange_at": "2026-12-12T20:21:25.922535105Z"}, "model": {"configured": "k7pro", "mismatch": false, "reconciliation_required": false}, "output": {"desired": [0, 0, 0, 0, 0, 0], "desired_at": "2026-12-12T20:21:27.731484228Z", "unknown": true}, "security": {"authentication_enabled": true, "mode": "insecure-development", "tls_active": false, "warning": "INSECURE DEVELOPMENT MODE: loopback-only HTTP; application authentication remains enabled."}, "timed_mode": {"state": "inactive"}, "uptime": 5814365505, "version": "dev"}
+hardening rechecked: 10001:10001, read-only root, cap_drop ALL, no-new-privileges, default seccomp
+runtime uid/data write/read-only root verified
+9faa2e8fb3fbaa56d60429853fe6a1681f2365beca2855281ab61842b607d9d7
+healthcheck=healthy against loopback K7Pro protocol simulator
+persisted admin password login: 200
+/api/config {'device': 'k7pro', 'host': '127.0.0.1', 'port': 39767}
+/api/state rows=24 schedule_known=True name= K7Pro
+/api/master persisted value= 73
+/api/output/status no ACK or actual output claimed: {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "", "clock_valid": true, "connection": "connected", "has_sent": true, "has_target": true, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 4796, "source": "auto", "target": [15, 0, 0, 0, 0, 0], "target_age_ms": 3798, "unknown": true}
+/api/controller/status connection= connected acknowledgements_verified= False
+simulator loopback requests by documented command: {'1008': 1, '1005': 1}
+simulator binding: 127.0.0.1:39767
+data-directory owner/mode 10001:10001 700
+restart healthcheck=healthy
+persisted authentication after restart: 200
+persisted device/host: k7pro 127.0.0.1
+persisted complete schedule: 24 rows
+persisted master: 73
+post-restart output remains explicitly unknown; ACK remains false; attempt= sent_unacknowledged
+simulator request count by command after restart: {'1008': 2, '1005': 2}
+temporary TLS/key/bootstrap permissions 400 UNKNOWN:UNKNOWN
+temporary TLS/key/bootstrap permissions 400 UNKNOWN:UNKNOWN
+79a51faa19b832352f18fe6c763d2aad17da8faa50d74ea23a69eb618a8a1229
+waiting for standalone HTTPS healthcheck
+standalone Compose healthcheck=healthy
+standalone unauthenticated API: 401
+standalone HTTPS login: 200
+standalone status: TLS active and authentication enabled
+standalone container removed cleanly
+trusted-proxy Compose healthcheck=healthy with explicit 127.0.0.1/32 proxy trust
+trusted-proxy unauthenticated API: 401
+trusted-proxy login failed status= 403 body= {"error":"Forbidden"}
+
+trusted-proxy authenticated status: HTTPS scheme/host/client headers accepted; auth enabled; proxy CIDR=127.0.0.1/32
+trusted-proxy container removed cleanly

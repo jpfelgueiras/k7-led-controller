@@ -1,0 +1,14 @@
+candidate=8daee57846960dc84d6e6a4dd614b0ad30976c6b
+engine=29.10.2 os=linux arch=amd64
+github.com/docker/buildx v0.39.1 334b63fe2bb0f0e89a8fd067704a0d113f57ec25
+mkdir -p docker-controller/build
+docker buildx build --platform linux/amd64,linux/arm64 \
+	--tag k7-controller:dev \
+	--build-arg VERSION=dev \
+	--build-arg SOURCE_REVISION=8daee57846960dc84d6e6a4dd614b0ad30976c6b \
+	--build-arg SOURCE_DATE=2026-12-12T19:48:29Z \
+	--build-arg SOURCE_DATE_EPOCH=1797104909 \
+	--sbom=true --provenance=mode=max \
+	--output=type=oci,dest=docker-controller/build/k7-controller.oci \
+	--file docker-controller/Dockerfile .
+4bffad13a933c3463dae7e86d51f22bf9c409e589c54aa7a66ac35c31a6ebf64  docker-controller/build/k7-controller.oci

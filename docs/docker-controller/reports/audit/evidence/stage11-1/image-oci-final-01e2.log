@@ -1,0 +1,14 @@
+candidate=01e2b935b5dcbd821efad8665cd416e6726d7145
+## feature/docker-controller...origin/feature/docker-controller [ahead 9]
+mkdir -p docker-controller/build
+docker buildx build --platform linux/amd64,linux/arm64 \
+	--tag k7-controller:dev \
+	--build-arg VERSION=dev \
+	--build-arg SOURCE_REVISION=01e2b935b5dcbd821efad8665cd416e6726d7145 \
+	--build-arg SOURCE_DATE=2026-12-12T19:23:18Z \
+	--build-arg SOURCE_DATE_EPOCH=1797103398 \
+	--sbom=true --provenance=mode=max \
+	--output=type=oci,dest=docker-controller/build/k7-controller.oci \
+	--file docker-controller/Dockerfile .
+efd740eb699ffd756a48385554ca4aef0e8a4c74af539ca8e56d4f6dac5dbd82  docker-controller/build/k7-controller.oci
+87M	docker-controller/build/k7-controller.oci

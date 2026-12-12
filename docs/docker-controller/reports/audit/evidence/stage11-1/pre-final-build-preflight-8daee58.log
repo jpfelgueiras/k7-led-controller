@@ -1,0 +1,6 @@
+status:
+disk:
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        63G   13G   48G  22% /
+efd740eb699ffd756a48385554ca4aef0e8a4c74af539ca8e56d4f6dac5dbd82  docker-controller/build/k7-controller.oci
+efd740eb699ffd756a48385554ca4aef0e8a4c74af539ca8e56d4f6dac5dbd82  docker-controller/build/k7-controller-01e2.oci

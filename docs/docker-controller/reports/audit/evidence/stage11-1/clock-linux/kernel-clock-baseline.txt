@@ -1,0 +1,11 @@
+UTC: 2026-12-12T18:19:16Z
+host: k7-controller
+virtualization: kvm
+uid=1000(k7dev) gid=1000(k7dev) groups=1000(k7dev),4(adm),20(dialout),24(cdrom),25(floppy),27(sudo),29(audio),30(dip),44(video),46(plugdev),989(docker)
+effective capabilities: CapEff:	0000000000000000
+sudo noninteractive: available
+clock sync services: systemd-timesyncd.service=inactive chrony.service=active chronyd.service=active 
+timedatectl: NTP=yes
+NTPSynchronized=yes
+TimeUSec=Sat 2026-12-12 18:19:16 UTC
+state=0 status=0x0 offset=0 frequency=-184615 maxerror=171040 esterror=206

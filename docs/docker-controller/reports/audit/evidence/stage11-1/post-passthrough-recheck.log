@@ -1,0 +1,86 @@
+timestamp_utc=2026-12-12T19:19:42Z
+hostname=k7-controller
+kernel=6.12.121+deb13-amd64
+candidate=5f14baaa8b9625936c093d0b8e2e612957f54962
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+?? docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-final-5f14baa/
+
+repository integrity:
+git fsck exit=0
+
+processes:
+    823 dockerd         /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+   1196 docker-init     /sbin/docker-init -- /usr/bin/buildkitd-entrypoint --allow-insecure-entitlement=network.host
+   1219 buildkitd       /usr/bin/buildkitd --allow-insecure-entitlement=network.host
+   5955 grep            grep -E [g]o test|[m]ake|k7-controller|[d]ocker buildx|[t]rivy|buildkitd|dockerd
+
+docker:
+server=29.10.2 os=linux arch=amd64
+1f2259ca6e2e k7stage11-restore-k7-controller-1 Exited (0) 3 hours ago k7-controller:stage11-71bffdc4
+a872648a05e2 k7stage11-arm64-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+62527c3d9a6f k7stage11-standalone-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+93c49c42a3ff k7stage11-insecure-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+0dd4bf3b4218 k7stage11-proxy-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+34f3c84b271b buildx_buildkit_k7-validation0 Up 24 minutes moby/buildkit:buildx-stable-1
+
+clock:
+Timezone=Etc/UTC
+NTPSynchronized=yes
+TimeUSec=Sat 2026-12-12 19:19:46 UTC
+Reference ID    : C2752F2A (ntp02.oal.ul.pt)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 19:17:27 2026
+System time     : 0.000102823 seconds fast of NTP time
+Last offset     : +0.000031407 seconds
+RMS offset      : 0.000286838 seconds
+Frequency       : 2.244 ppm slow
+Residual freq   : +0.011 ppm
+Skew            : 0.355 ppm
+Root delay      : 0.019837854 seconds
+Root dispersion : 0.013293794 seconds
+Update interval : 129.5 seconds
+Leap status     : Normal
+
+network manager:
+DEVICE           TYPE      STATE                   CONNECTION 
+lo               loopback  connected (externally)  lo         
+wlp1s0           wifi      disconnected            --         
+br-9e10196f3ca6  bridge    unmanaged               --         
+br-f018a4742953  bridge    unmanaged               --         
+docker0          bridge    unmanaged               --         
+eth0             ethernet  unmanaged               --         
+veth2885d35      ethernet  unmanaged               --         
+
+interfaces/routes/rules:
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             192.168.1.240/24 metric 100 fe80::be24:11ff:fea5:2efd/64 
+wlp1s0           DOWN           
+docker0          UP             172.17.0.1/16 fe80::9884:14ff:feb9:4182/64 
+br-9e10196f3ca6  DOWN           172.18.0.1/16 
+br-f018a4742953  DOWN           172.19.0.1/16 
+veth2885d35@if2  UP             fe80::84ce:a2ff:fef3:f295/64 
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.240 metric 100 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 
+172.18.0.0/16 dev br-9e10196f3ca6 proto kernel scope link src 172.18.0.1 linkdown 
+172.19.0.0/16 dev br-f018a4742953 proto kernel scope link src 172.19.0.1 linkdown 
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.240 metric 100 
+192.168.1.1 dev eth0 proto dhcp scope link src 192.168.1.240 metric 100 
+192.168.1.13 dev eth0 proto dhcp scope link src 192.168.1.240 metric 100 
+0:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+
+wireless inventory (read-only, no scan or association):
+iw command unavailable
+01:00.0 Network controller [0280]: Realtek Semiconductor Co., Ltd. RTL8821CE 802.11ac PCIe Wireless Network Adapter [10ec:c821]
+	Subsystem: Realtek Semiconductor Co., Ltd. RTL8821CE 802.11ac PCIe Wireless Network Adapter [10ec:c821]
+	Kernel driver in use: rtw_8821ce
+	Kernel modules: rtw88_8821ce
+wireless_sysfs=present
+wireless_driver=rtw_8821ce
+rtw88_8821ce           12288  0
+rtw88_8821c            98304  1 rtw88_8821ce
+rtw88_pci              32768  1 rtw88_8821ce
+rtw88_core            237568  2 rtw88_pci,rtw88_8821c
+cfg80211             1404928  2 rtw88_core,mac80211
+rfkill                 40960  3 cfg80211

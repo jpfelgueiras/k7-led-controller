@@ -1,0 +1,10 @@
+UTC: 2026-12-12T18:10:24Z
+SOURCE: a019e71ce12cc713bc2e3b28d5f1bd416c535615
+GO: go version go1.27.5 linux/amd64
+COMMAND: GOMAXPROCS=4 go test -count=1 -race -v ./internal/app -run ^TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead$
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+    runtime_test.go:49: DATA_DIR "/tmp/TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead2435445776/001" must not be group- or other-writable (mode 0775)
+--- FAIL: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (0.00s)
+FAIL
+FAIL	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	0.015s
+FAIL

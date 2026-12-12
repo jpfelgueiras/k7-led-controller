@@ -1,0 +1,10 @@
+candidate=5f14baaa8b9625936c093d0b8e2e612957f54962
+kernel=6.12.121+deb13-amd64
+archive_sha256=3cd37fa68c4065a5bf42f45613f98a6fb4ed0b4134e589a6c43833635649f3a8  docker-controller/build/k7-controller.oci
+python3 docker-controller/scripts/image_scan.py \
+	--archive "docker-controller/build/k7-controller.oci" \
+	--output-dir "docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-final-5f14baa" \
+	--trivy "trivy"
+make_image_scan_exit=2
+scan files:
+docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-final-5f14baa/metadata.json

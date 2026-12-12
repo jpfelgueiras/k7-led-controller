@@ -4,7 +4,7 @@
 
 The two Stage 11 race failures were caused by test fixture timing. No production race, shared-state defect, cancellation defect, or authentication work-budget defect was established. The fixes are limited to test setup in `runtime_test.go` and `consumers_test.go`; the lamp deadline, production authentication, security controls, and behavioral assertions remain unchanged.
 
-The final local full race suite passed on Darwin arm64. The coordinator has rerun the two baseline targets on Debian Linux: the app target passed close to its 12 second read deadline, and the consumer login failed at its 3 second fixture timeout. Post-fix Linux results are still pending, so this report does not change the Stage 11 acceptance gate status.
+The final local full race suite passed on Darwin arm64. On Debian Linux, the baseline app test passed close to its unchanged 12 second read deadline and the baseline consumer login exceeded its 3 second fixture timeout. After the test-only corrections, both affected targeted tests passed five repetitions and two complete uncached Linux full race suites passed on the integrated candidate. The original Stage 11 failures are therefore resolved as test-harness timing failures; this does not change the acceptance gate status.
 
 ## Findings and corrections
 
@@ -51,6 +51,18 @@ The corresponding output is saved in `evidence/stage11-1/race/final-affected-uni
 
 On a clean `a019e71` baseline under Debian 13.8 AMD64, Go 1.27.5, `umask 077`, and `GOMAXPROCS=4`, the coordinator reran both targets with `go test -count=1 -race -v`. The app target passed in 10.76 seconds (package total 11.776 seconds), close to the test's unchanged 12 second lamp-read deadline. The consumer target failed as reported at the 3 second login timeout; the process ended at 9.771 seconds after server shutdown waited for the verifier. These rerun logs are `evidence/stage11-1/race-linux/baseline-app-targeted.log` and `baseline-consumer-targeted.log`. They corroborate the app test's fixture timing sensitivity and the consumer timeout diagnosis.
 
-The coordinator should rerun the full race suite and both targeted tests on Linux after this test-only commit, preserving the original Stage 11 logs. This workstream did not access a lamp, Wi-Fi network, Docker runtime, or physical hardware.
+After correction, both focused Linux targets passed five repetitions on `dd83d42` (the same Go test changes are present unchanged in candidate `5f14baa`):
 
-Stage 11 gates A–E remain NO-GO. This change resolves neither the outstanding image-scan findings nor the missing native Wi-Fi/source/firewall, clock-error/recovery, parity, and hardware evidence. The 20 second allowance is specific to the consumer test fixture; if a future runtime or platform makes its setup exceed that bound, the test should report the setup failure without weakening its post-login responsiveness assertions.
+| Command | Result |
+| --- | --- |
+| `GOMAXPROCS=4 go test -count=5 -race -v ./internal/app -run '^TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead$'` | Passed 5/5; package 55.584s |
+| `GOMAXPROCS=4 go test -count=5 -race -v ./tests/consumers -run '^TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked$'` | Passed 5/5; package 50.720s |
+| `GOMAXPROCS=4 go test -race -count=1 ./...` | Passed all packages twice on candidate `5f14baa`; one run before migration and one resumed after migration |
+
+The full-suite logs are in `evidence/stage11-1/go-race-linux-pass1.log` and `go-race-linux-pass2-resumed.log`. Before migration, the second run's partial log showed only an early `cmd/k7-controller` package pass and no reported test failure. After migration, a first coordinator retry used the repository root instead of `docker-controller/` and failed before test execution; that command error is preserved in `go-race-linux-pass2-wrong-directory.log`. The corrected run passed. Repository/process checks after migration found no orphan test process. This workstream did not contact a lamp or connect to Wi-Fi.
+
+## Final integrated candidate result
+
+The same test-only correction is present unchanged in final candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`. On that candidate, `make check`, a fresh uncached unit suite, a fresh uncached full Linux race suite, and five repetitions of each corrected regression passed. The final full race output is in `../evidence/stage11-1/go-race-final-8daee58.log`; the focused repetitions are recorded in `../evidence/stage11-1/race-regression-final-8daee58.log` and `../evidence/stage11-1/race-linux/`. No race-detector finding or production-code change was reported. This verifies the correction on the final source candidate; it does not change any hardware or security gate.
+
+Gates A–E remain NO-GO. This workstream resolves the race-test harness timing failures only. The final candidate separately passed simulator-only veth routing and packaged `STA_UNSYNC` suppression/recovery; residual blockers include the 46-HIGH image policy result, actual kernel clock-error/query-error states, physical Wi-Fi/lamp behavior, and full ESP32 parity. The 20 second allowance is specific to the consumer test fixture; if a future runtime or platform makes its setup exceed that bound, the test should report the setup failure without weakening its post-login responsiveness assertions.

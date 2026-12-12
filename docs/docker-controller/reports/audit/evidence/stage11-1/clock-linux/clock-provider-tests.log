@@ -1,0 +1,22 @@
+UTC: 2026-12-12T18:15:00Z
+SOURCE: a019e71ce12cc713bc2e3b28d5f1bd416c535615
+GO: go version go1.27.5 linux/amd64
+COMMAND: GOMAXPROCS=4 go test -count=1 -race -v ./cmd/k7-controller -run 'TestReadKernelClockStatusIsAvailableWithoutClockWriteAccess|TestClockStatusRequiresSaneAndSynchronizedHostClock'
+=== RUN   TestReadKernelClockStatusIsAvailableWithoutClockWriteAccess
+--- PASS: TestReadKernelClockStatusIsAvailableWithoutClockWriteAccess (0.00s)
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/synchronized
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_unsynchronized
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_clock_error
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/sane_wall_time_but_kernel_query_unavailable
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/wall_time_before_accepted_range
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/zero_wall_time
+--- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/synchronized (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_unsynchronized (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_clock_error (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/sane_wall_time_but_kernel_query_unavailable (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/wall_time_before_accepted_range (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/zero_wall_time (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	1.013s

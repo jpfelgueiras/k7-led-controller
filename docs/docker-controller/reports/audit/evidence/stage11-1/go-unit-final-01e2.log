@@ -1,0 +1,15 @@
+candidate=01e2b935b5dcbd821efad8665cd416e6726d7145
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	2.513s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	4.344s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	15.564s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	0.022s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	0.010s
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	0.004s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	0.007s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	0.172s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	1.775s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	1.073s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	0.003s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	0.080s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	0.004s

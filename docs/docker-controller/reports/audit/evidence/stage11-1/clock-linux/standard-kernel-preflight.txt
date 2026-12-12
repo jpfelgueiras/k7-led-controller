@@ -1,0 +1,20 @@
+timestamp_utc=2026-12-12T19:42:58Z
+kernel=6.12.121+deb13-amd64
+5e9d16c3cec99960854c260479cef53aa32856e4c6f308bef537697ed6937bc0  /tmp/k7-clock-transition-probe-final
+active
+NTPSynchronized=yes
+TimeUSec=Sat 2026-12-12 19:42:58 UTC
+Reference ID    : C1889847 (ntp1.tecnico.ulisboa.pt)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 19:39:01 2026
+System time     : 0.000134400 seconds slow of NTP time
+Last offset     : -0.000086388 seconds
+RMS offset      : 0.000225390 seconds
+Frequency       : 2.320 ppm slow
+Residual freq   : -0.008 ppm
+Skew            : 0.175 ppm
+Root delay      : 0.008670057 seconds
+Root dispersion : 0.016809529 seconds
+Update interval : 258.5 seconds
+Leap status     : Normal
+read utc=2026-12-12T19:42:58.813897448Z state=0 status=0x0 err=<nil>

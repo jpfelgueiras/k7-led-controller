@@ -1,0 +1,4 @@
+ARM64 QEMU-emulated Compose-equivalent healthcheck=healthy
+unauthenticated API: 401
+authenticated state: 24 rows; clock valid via read-only provider; output unknown/unacknowledged with no actual claim
+container hardening=10001:10001|true|["ALL"]|null|["no-new-privileges:true"]|host|64 proc_uid=10001:10001 CapEff=0000000000000000

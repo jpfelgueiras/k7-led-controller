@@ -1,0 +1,9 @@
+restored utc=2026-12-12T18:26:14.622986329Z state=0 status=0x0 err=<nil>
+panic: kernel did not retain requested status flag 0x1000 (readback 0x0)
+
+goroutine 1 [running]:
+main.main()
+	/Users/josepedrofelgueiras/noopsyche/k7-led-controller/docs/docker-controller/reports/audit/evidence/stage11-1/clock-linux/kernel_transition_probe.go:96 +0x613
+clockerr probe exit: 2 (nonzero means the kernel did not accept the requested read-only flag)
+kernel status after failed clockerr transition: read utc=2026-12-12T18:26:14.630238813Z state=0 status=0x0 err=<nil>
+chrony=active NTPSynchronized=yes

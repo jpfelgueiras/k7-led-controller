@@ -1,0 +1,63 @@
+bundle sha256:
+b5af80af367d01967bfa68a9623cff44a1b452bb1ad99da01c52fc562dd0efc7  /tmp/k7-stage11-1-integrated.bundle
+The bundle contains this ref:
+5f14baaa8b9625936c093d0b8e2e612957f54962 refs/heads/feature/docker-controller
+The bundle requires this ref:
+a019e71ce12cc713bc2e3b28d5f1bd416c535615 
+The bundle uses this hash algorithm: sha1
+bundle refs:
+5f14baaa8b9625936c093d0b8e2e612957f54962 refs/heads/feature/docker-controller
+branch before:
+## feature/docker-controller...origin/feature/docker-controller [ahead 3]
+dd83d42cc4e0f18d373c877937492f527f06f2bd
+Updating dd83d42..5f14baa
+Fast-forward
+ Makefile                                           |   9 +-
+ docker-controller/Dockerfile                       |  14 +-
+ docker-controller/packaging_test.py                | 305 ++++++++++++-
+ docker-controller/scripts/image_scan.py            | 498 +++++++++++++++++++++
+ .../audit/evidence/stage11-1/image-scan/README.md  |  17 +
+ .../image-scan/dockerfile-contract-test.log        |   8 +
+ .../stage11-1/image-scan/packaging-test.log        |  69 +++
+ .../audit/evidence/stage11-1/security/README.md    |  17 +
+ .../stage11-1/security/debian-advisory-status.csv  |  16 +
+ .../security/debian-security-package-evidence.md   |  31 ++
+ .../stage11-1/security/debian-tracker-excerpts.md  | 116 +++++
+ .../stage11-1/security/go-advisory-status.csv      |   5 +
+ .../evidence/stage11-1/security/local-checks.md    |  17 +
+ .../stage11-1/security/original-findings.csv       |  58 +++
+ .../security/perl-module-filelist-check.md         |   7 +
+ .../security/registry-reference-evidence.md        |  15 +
+ .../stage11-1/security/runtime-applicability.csv   |  20 +
+ .../security/stage11-debian-package-inventory.csv  |  79 ++++
+ .../stage11-1/security/trivy-amd64-sha256.txt      |   3 +
+ .../stage11-1/security/trivy-arm64-sha256.txt      |   3 +
+ .../stage11-1/security/trivy-reconciliation.json   |  44 ++
+ .../stage11-1/security/trivy-reconciliation.md     |  10 +
+ .../reports/audit/workstreams/12-image-security.md |  74 +++
+ .../reports/audit/workstreams/13-image-scan.md     |  76 ++++
+ 24 files changed, 1503 insertions(+), 8 deletions(-)
+ create mode 100644 docker-controller/scripts/image_scan.py
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan/README.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan/dockerfile-contract-test.log
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/image-scan/packaging-test.log
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/README.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/debian-advisory-status.csv
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/debian-security-package-evidence.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/debian-tracker-excerpts.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/go-advisory-status.csv
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/local-checks.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/original-findings.csv
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/perl-module-filelist-check.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/registry-reference-evidence.md
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/runtime-applicability.csv
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/stage11-debian-package-inventory.csv
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/trivy-amd64-sha256.txt
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/trivy-arm64-sha256.txt
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/trivy-reconciliation.json
+ create mode 100644 docs/docker-controller/reports/audit/evidence/stage11-1/security/trivy-reconciliation.md
+ create mode 100644 docs/docker-controller/reports/audit/workstreams/12-image-security.md
+ create mode 100644 docs/docker-controller/reports/audit/workstreams/13-image-scan.md
+branch after:
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+5f14baaa8b9625936c093d0b8e2e612957f54962

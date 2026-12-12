@@ -68,9 +68,13 @@ The final local `make packaging-test` run executed 21 tests: all five image-scan
 
 This branch's packaging tests also assert the coordinated image-security contract: the pinned Go 1.27.5 builder digest and a single runtime `RUN` containing only the five approved version-pinned Debian security upgrades followed by apt cache cleanup. Dockerfile ownership belongs to the image-security workstream, so this branch leaves that file unchanged. The coordinated Dockerfile change is in image-security commit `0c19a9dd1ae8bfe18d203716375194583f533a41`; the coordinator should rerun the full packaging suite after integration.
 
-## Limitations
+## Limitations at the initial workstream commit (superseded below)
 
 - Scanning requires Trivy and a usable vulnerability DB update; an unavailable DB source is classified as scanner execution failure, not as a clean image.
 - The workflow reads the Buildx archive's root OCI index and requires direct `linux/amd64` and `linux/arm64` descriptors. It does not support a nested-index archive or a single-platform archive.
-- This commit contains no new vulnerability result. The Stage 11 AMD64 count remains the last valid real-image result; the retained ARM64 result is invalid platform evidence. The coordinator must perform exact-archive and final-image scans for both platforms.
+- At this workstream commit, no new vulnerability result was available. The final integrated scans below supersede this checkpoint and provide exact-image results for both platforms.
 - This workstream does not authorize or perform physical lamp testing, image publication, or release approval.
+
+## Final integrated candidate result
+
+The coordinator rebuilt and scanned exact candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b` after workstreams 14 and 15 were integrated. The final OCI archive SHA-256 is `4bffad13a933c3463dae7e86d51f22bf9c409e589c54aa7a66ac35c31a6ebf64`; Trivy 0.77.0 / DB v2 updated `2026-12-12 13:08:19 UTC`. Both exact platform reports were produced with distinct verified manifest/config identities. Each reports 46 HIGH, 58 MEDIUM, 68 LOW, 16 UNKNOWN and zero CRITICAL. `make image-scan` returned Make `Error 1` because policy was exceeded; script metadata marks `policy_failed`, not `scanner_error`. The earlier nested-index input failure and ARM64 platform-selection failure are separately recorded as C-38 and C-39; both corrections are exercised by scanner workflow tests and exact final scans. The 46 HIGH findings remain a release blocker. Full machine reports and evidence are in `../evidence/stage11-1/image-scan-final-8daee58/`.

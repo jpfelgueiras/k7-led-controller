@@ -1,0 +1,29 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a26bc8-7d41-7b8b-abcc-7b969362ba99",
+  "CreatedAt": "2026-12-12T19:43:51.105757526Z",
+  "ArtifactName": "docker-controller",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "go.mod",
+      "Class": "lang-pkgs",
+      "Type": "gomod",
+      "Packages": [
+        {
+          "ID": "github.com/bitbarista/k7-led-controller/docker-controller",
+          "Name": "github.com/bitbarista/k7-led-controller/docker-controller",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/bitbarista/k7-led-controller/docker-controller",
+            "UID": "563d51252050031d"
+          },
+          "Relationship": "root",
+          "AnalyzedBy": "gomod"
+        }
+      ]
+    }
+  ]
+}

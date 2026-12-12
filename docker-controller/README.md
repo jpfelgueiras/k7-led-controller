@@ -1,10 +1,10 @@
 # Linux controller operator guide
 
-The controller serves the shared desktop and mobile UI, stores configuration locally and runs independently of the browser. At the Stage 10 baseline, use it with an isolated simulator. All acceptance gates remain NO-GO. The Linux executable uses the host’s clock discipline to gate automated lighting. The [clock checks](../docs/docker-controller/troubleshooting.md#clock-trust-and-recovery-on-native-linux) are mandatory before evaluating automation. Native behavior still requires measurement. A connected socket or successful write gives no assurance of physical output. [Acceptance gates](../docs/docker-controller/reports/audit/06-acceptance-gates.md)
+The controller serves the shared desktop and mobile UI, stores configuration locally and runs independently of the browser. At Stage 11.1 final candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`, source, race, browser, exact-image, container, clock-suppression, and simulator-only Linux virtual-network checks passed. Both architecture scans still report 46 HIGH findings and fail the security policy; all acceptance gates remain NO-GO. Use an isolated simulator only. The Linux executable uses the host’s clock discipline to gate automated lighting. The [clock checks](../docs/docker-controller/troubleshooting.md#clock-trust-and-recovery-on-native-linux) are mandatory before evaluating automation. A connected socket or successful write gives no assurance of physical output. [Acceptance gates](../docs/docker-controller/reports/audit/06-acceptance-gates.md)
 
 ## Prepare a Linux host
 
-Use Debian or Ubuntu with Docker Engine, Compose v2.23 or newer, Buildx, Git and Make. The image targets linux/amd64 and linux/arm64. Use a reserved Ethernet IP for the UI, a dedicated simulator-facing Wi-Fi link and a host firewall. Configure the link and verify the source route before starting. Docker Desktop evidence covers its VM only. [Network setup and native validation](../docs/docker-controller/networking.md)
+Use Debian or Ubuntu with Docker Engine, Compose v2.23 or newer, Buildx, Git and Make. The image targets linux/amd64 and linux/arm64. Use a reserved Ethernet IP for the UI and a host firewall. Stage 11.1 uses a simulator-only Linux namespace/veth path; the passed-through RTL8821CE adapter is disconnected and is not part of this test. Docker Desktop evidence covers its VM only. [Network setup and native validation](../docs/docker-controller/networking.md)
 
 Work from the repository root in a clean checkout. Use a separate, private deployment directory and a fresh Bash session. Stop on any failed command. These Linux commands assume a rootful daemon without UID remapping and new paths. For existing data or rootless/user-namespace mounts, see the storage runbook first.
 
@@ -16,7 +16,7 @@ install -m 0600 docker-controller/.env.example "$DEPLOY/controller.env"
 sudo install -d -o 10001 -g 10001 -m 0750 "$DEPLOY/data" "$DEPLOY/secrets"
 ```
 
-Set absolute host paths for `DATA_PATH` and `SECRETS_PATH` in the env file. Replace `HTTP_HOST` with the assigned Ethernet IP. Set `K7_HOST`, `K7_BIND_IP` and `K7_PORT` to the isolated simulator peer, local Wi-Fi IP and simulator port. For an offline-only rehearsal use `K7_HOST=127.0.0.1`, an unused port and an empty `K7_BIND_IP`. Check the rendered destination before launch. The controller initiates reads automatically. Keep real lamp networks disconnected. The example's default lamp address is reserved for a separately authorized deployment.
+Set absolute host paths for `DATA_PATH` and `SECRETS_PATH` in the env file. Replace `HTTP_HOST` with the assigned management Ethernet IP. For the Stage 11.1 veth rehearsal, set `K7_HOST=198.18.47.2`, `K7_BIND_IP=198.18.47.1` and `K7_PORT=8266` as documented in the isolated namespace procedure. In a separate two-host simulator rehearsal, use only its isolated simulator address and assigned source. For offline-only startup use `K7_HOST=127.0.0.1`, an unused port and an empty `K7_BIND_IP`. Check the rendered destination before launch. The controller initiates reads automatically. The Wi-Fi adapter remains disconnected; do not associate with the visible physical lamp AP or send it commands. The example's default lamp address is reserved for a separately authorized deployment.
 
 ### Standalone HTTPS and first sign-in
 
@@ -48,6 +48,20 @@ Configure the proxy's exact external virtual host. Overwrite client forwarding h
 ### Loopback-only development
 
 For disposable local tests, explicitly set `SECURITY_MODE=insecure-development`, `HTTP_HOST=127.0.0.1`, empty TLS paths and a bootstrap file. Use a separate private data directory, an unused loopback simulator port and no proxy, tunnel or external port mapping. Log in over loopback HTTP. Check for the startup warning and security mode in authenticated status. Standalone and proxy configuration failures require correction before restart.
+
+## Build and scan a multi-architecture archive
+
+Run from a clean checkout on a Linux host with Docker Buildx and Trivy available. `image-oci` refuses a dirty Git tree, builds `linux/amd64,linux/arm64`, and attaches BuildKit SBOM/provenance metadata. It writes the OCI archive to `docker-controller/build/k7-controller.oci`; `image-scan` recursively validates nested OCI indexes, platform/config identities, and Trivy image identities before producing per-platform JSON and metadata under `docker-controller/build/image-scan/`. On final Stage 11.1 candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`, both exact platform scans completed with distinct image identities. Each returned 46 HIGH, 58 MEDIUM, 68 LOW, 16 UNKNOWN and zero CRITICAL findings, so the existing HIGH/CRITICAL policy failed. Do not deploy the candidate as production-approved; obtain supported fixes or explicit owner risk disposition and independent review first. See the [validation report](../docs/docker-controller/reports/audit/11-validation-remediation.md) for digests and evidence.
+
+```sh
+umask 077
+make check
+make image-oci
+make image-scan
+sha256sum docker-controller/build/k7-controller.oci
+```
+
+Review `metadata.json`, both platform reports, manifest/config digests, scanner version, vulnerability database version, SBOM and provenance before accepting the build. Script status 1 means the HIGH/CRITICAL policy threshold failed; status 2 means archive/input/scanner/output failure. GNU Make may return status 2 for either recipe failure, so read the script status in the metadata and the printed diagnostic. Do not suppress findings to obtain a passing scan. `IMAGE_ARCHIVE`, `IMAGE_SCAN_DIR`, and `TRIVY` may be overridden for isolated review; the default run must scan both platforms. This local workflow does not publish an image. The Stage 11 scan evidence is historical and does not replace a scan of the current candidate. [Validation remediation report](../docs/docker-controller/reports/audit/11-validation-remediation.md)
 
 ## Build and start
 

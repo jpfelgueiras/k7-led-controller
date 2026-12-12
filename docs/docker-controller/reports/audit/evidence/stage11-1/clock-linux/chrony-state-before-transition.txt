@@ -1,0 +1,33 @@
+● chrony.service - chrony, an NTP client/server
+     Loaded: loaded (/usr/lib/systemd/system/chrony.service; enabled; preset: enabled)
+     Active: active (running) since Sat 2026-12-12 16:00:35 UTC; 2h 18min ago
+ Invocation: a7ed23f82d9d4090849dccaff451121f
+       Docs: man:chronyd(8)
+             man:chronyc(1)
+             man:chrony.conf(5)
+    Process: 678 ExecStart=/usr/sbin/chronyd $DAEMON_OPTS (code=exited, status=0/SUCCESS)
+   Main PID: 713 (chronyd)
+      Tasks: 2 (limit: 9507)
+     Memory: 5.3M (peak: 6.1M)
+        CPU: 81ms
+Reference ID    : 8F140C02 (lg-lis.tejo.pro)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 18:14:15 2026
+System time     : 0.000084290 seconds fast of NTP time
+Last offset     : +0.000032663 seconds
+RMS offset      : 0.000042624 seconds
+Frequency       : 2.790 ppm fast
+Residual freq   : +0.002 ppm
+Skew            : 0.051 ppm
+Root delay      : 0.039575778 seconds
+Root dispersion : 0.000991932 seconds
+Update interval : 1033.6 seconds
+Leap status     : Normal
+MS Name/IP address         Stratum Poll Reach LastRx Last sample               
+===============================================================================
+^+ ntp2.tecnico.ulisboa.pt       2  10   377  1011   +143us[ +170us] +/-   29ms
+^* lg-lis.tejo.pro               2  10   377   316   +897us[ +930us] +/-   22ms
+^+ ntp02.oal.ul.pt               2  10   377   874   +677us[ +705us] +/-   29ms
+^+ ntp1.tecnico.ulisboa.pt       2  10   377  1005  +2451ns[  +29us] +/-   44ms
+clock sync related processes:     713 chronyd         /usr/sbin/chronyd -F 1
+    714 chronyd         /usr/sbin/chronyd -F 1

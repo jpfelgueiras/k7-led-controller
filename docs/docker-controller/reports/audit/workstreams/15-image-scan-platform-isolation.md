@@ -40,3 +40,7 @@ git diff --check
 ```
 
 The pre-fix and post-fix synthetic test output is retained in [the evidence directory](../evidence/stage11-1/image-scan-platform-isolation/). No real Trivy invocation or exact-archive scan was run in this worktree because the task prohibits touching the archive and the archive was not present here. The coordinator should rerun the exact archive with the candidate scanner and retain both platform reports and metadata. No image was published and no hardware was contacted.
+
+## Coordinator integration result
+
+Workstream 15 was integrated at candidate `8daee57846960dc84d6e6a4dd614b0ad30976c6b`. The exact final archive scan produced distinct verified AMD64 and ARM64 manifest/config identities and matching Trivy OS/architecture, confirming the isolation correction on the real Buildx output. This resolves C-39 for current-candidate platform identity. Both reports contain 46 HIGH findings and fail policy; neither is an execution error. Final reports and image identities are in `../evidence/stage11-1/image-scan-final-8daee58/`.

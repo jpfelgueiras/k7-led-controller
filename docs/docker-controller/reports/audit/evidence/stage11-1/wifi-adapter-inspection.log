@@ -1,0 +1,26 @@
+--- PCI identification ---
+01:00.0 Network controller [0280]: Realtek Semiconductor Co., Ltd. RTL8821CE 802.11ac PCIe Wireless Network Adapter [10ec:c821]
+	Subsystem: Realtek Semiconductor Co., Ltd. RTL8821CE 802.11ac PCIe Wireless Network Adapter [10ec:c821]
+--- sysfs identity and driver binding ---
+vendor=0x10ec
+device=0xc821
+subsystem_vendor=0x10ec
+subsystem_device=0xc821
+class=0x028000
+modalias=pci:v000010ECd0000C821sv000010ECsd0000C821bc02sc80i00
+driver symlink=none
+--- candidate module ---
+modinfo unavailable
+--- network interfaces ---
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             bc:24:11:a5:2e:fd <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          UP             8a:94:73:03:0f:b1 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+br-9e10196f3ca6  DOWN           fa:b7:45:27:b8:91 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+br-f018a4742953  DOWN           32:b5:7c:80:7f:65 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+vethc718568@if2  UP             42:82:c1:e8:6f:03 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             192.168.1.240/24 metric 100 fe80::be24:11ff:fea5:2efd/64 
+docker0          UP             172.17.0.1/16 fe80::8894:73ff:fe03:fb1/64 
+br-9e10196f3ca6  DOWN           172.18.0.1/16 
+br-f018a4742953  DOWN           172.19.0.1/16 
+vethc718568@if2  UP             fe80::4082:c1ff:fee8:6f03/64 

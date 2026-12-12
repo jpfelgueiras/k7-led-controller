@@ -1,0 +1,62 @@
+timestamp_utc=2026-12-12T19:17:19Z
+hostname=k7-controller
+kernel=6.12.121+deb13-amd64
+os=Debian GNU/Linux 13 (trixie) 13
+candidate=5f14baaa8b9625936c093d0b8e2e612957f54962
+## feature/docker-controller...origin/feature/docker-controller [ahead 7]
+?? docs/docker-controller/reports/audit/evidence/stage11-1/image-scan-final-5f14baa/
+
+repository integrity:
+
+resource state:
+ 19:19:01 up 27 min,  2 users,  load average: 1.66, 2.27, 2.60
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        63G   13G   48G  21% /
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       663Mi       4.8Gi       1.2Mi       2.6Gi       7.1Gi
+Swap:             0B          0B          0B
+
+processes:
+    823 dockerd         /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+   1196 docker-init     /sbin/docker-init -- /usr/bin/buildkitd-entrypoint --allow-insecure-entitlement=network.host
+   1219 buildkitd       /usr/bin/buildkitd --allow-insecure-entitlement=network.host
+   5895 grep            grep -E [g]o test|[m]ake|k7-controller|[d]ocker buildx|[t]rivy|buildkitd|dockerd
+
+docker:
+server=29.10.2 os=linux arch=amd64
+1f2259ca6e2e k7stage11-restore-k7-controller-1 Exited (0) 3 hours ago k7-controller:stage11-71bffdc4
+a872648a05e2 k7stage11-arm64-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+62527c3d9a6f k7stage11-standalone-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+93c49c42a3ff k7stage11-insecure-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+0dd4bf3b4218 k7stage11-proxy-k7-controller-1 Exited (0) 3 hours ago ca6148c42774
+34f3c84b271b buildx_buildkit_k7-validation0 Up 23 minutes moby/buildkit:buildx-stable-1
+
+clock:
+Timezone=Etc/UTC
+NTPSynchronized=yes
+TimeUSec=Sat 2026-12-12 19:19:16 UTC
+Reference ID    : C2752F2A (ntp02.oal.ul.pt)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 12 19:17:27 2026
+System time     : 0.000106796 seconds fast of NTP time
+Last offset     : +0.000031407 seconds
+RMS offset      : 0.000286838 seconds
+Frequency       : 2.244 ppm slow
+Residual freq   : +0.011 ppm
+Skew            : 0.355 ppm
+Root delay      : 0.019837854 seconds
+Root dispersion : 0.013251998 seconds
+Update interval : 129.5 seconds
+Leap status     : Normal
+
+network manager:
+DEVICE           TYPE      STATE                   CONNECTION 
+lo               loopback  connected (externally)  lo         
+wlp1s0           wifi      disconnected            --         
+br-9e10196f3ca6  bridge    unmanaged               --         
+br-f018a4742953  bridge    unmanaged               --         
+docker0          bridge    unmanaged               --         
+eth0             ethernet  unmanaged               --         
+veth2885d35      ethernet  unmanaged               --         
+
+wireless link state (read-only, no scan):

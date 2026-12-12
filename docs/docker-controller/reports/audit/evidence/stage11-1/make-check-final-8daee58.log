@@ -1,0 +1,20 @@
+candidate=8daee57846960dc84d6e6a4dd614b0ad30976c6b
+cd docker-controller && go vet ./...
+cd docker-controller && go test ./...
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	7.485s
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	(cached)
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	(cached)
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	(cached)
+python3 docker-controller/packaging_test.py
+mkdir -p docker-controller/build
+go -C docker-controller build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=dev -X main.revision=8daee57846960dc84d6e6a4dd614b0ad30976c6b" -o build/k7-controller ./cmd/k7-controller

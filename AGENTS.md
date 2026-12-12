@@ -925,21 +925,37 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 11 — native Linux and container acceptance validation.
+Current phase: Stage 11.1 — validation remediation and final Linux acceptance.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
 ESP32-derived automation. Tasks 01–09 and supplemental 01B are integrated into
-`feature/docker-controller`; Stage 10 remediation is recorded in
-`docs/docker-controller/reports/audit/09-remediation-results.md`. Stage 11
-validated the exact runtime candidate on a Debian 13.8 AMD64 VM, built and ran
-AMD64 and emulated ARM64 OCI images, exercised all three security modes, and
-passed `make check` and 12 Linux Playwright cases. The full race suite failed
-two tests, Trivy reported 57 HIGH findings per architecture, and the repository
-image-scan target did not accept its OCI archive. Native Wi-Fi/source/firewall
-and unsynchronized/error/recovery clock evidence remain incomplete. The
-application is not hardware verified and full ESP32 feature parity is not
-established.
+`feature/docker-controller`. The final Stage 11.1 runtime and validation-tools
+candidate is `8daee57846960dc84d6e6a4dd614b0ad30976c6b`. `make check`, fresh
+uncached unit and race suites, five repetitions of both corrected race tests,
+and all 12 Linux desktop/mobile browser cases passed on this candidate. See
+`docs/docker-controller/reports/audit/11-validation-remediation.md`.
+
+The final AMD64/ARM64 OCI archive built with SBOM/provenance and exact distinct
+platform identities. Exact Trivy scans completed, but each architecture has 46
+HIGH findings and zero CRITICAL findings; the configured policy therefore
+fails. C-37, C-38 and C-39 record historical scanner-evidence defects that are
+corrected and covered by the final scans. The report lists the remaining CVEs
+and required risk disposition. Do not treat scanner success as policy approval.
+
+On standard kernel `6.12.121+deb13-amd64`, the packaged non-root container
+observed an actual guest `STA_UNSYNC` transition, withheld time-dependent
+output without fabricating an off command, then returned to valid status and
+current-state reconciliation after restoration. The kernel masked attempts to
+set `STA_CLOCKERR`; application error/query states remain covered by injected
+tests. Simulator-only Linux veth validation passed route selection, management
+LAN coexistence, nftables fallback blocking, live link loss/recovery, schedule
+reconciliation and cleanup. The guest has RTL8821CE `[10ec:c821]` bound to
+`rtw_8821ce`; `wlp1s0` remains disconnected. The owner reports the physical
+lamp AP is visible. No association, lamp probe or lamp command was made.
+Physical Wi-Fi/lamp behavior remains unverified. Findings C-22 and C-35 remain
+open/partial as documented; all Gates A–E remain NO-GO and Stage 12 independent
+re-audit has not been performed.
 
 Current runtime decisions remain the 500ms connect timeout, 5s full-response
 timeout, bounded write/drain (drain is not ACK evidence), required specific
@@ -949,7 +965,7 @@ valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
 transient ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains a formal gate failure; Gates A–E remain NO-GO. The project owner approved D-1–D-7 and the remediation strategy. Stage 11 evidence is in `docs/docker-controller/reports/audit/10-stage11-native-linux.md`; it is based on runtime candidate `71bffdc4400a2fd7060f97be1631d573218cc884` and documents the exact OCI identifiers, test results, scan findings and limitations. The synchronized Linux `adjtimex` query works in the non-root image, but live invalid/error/recovery states remain unverified. Only the management Ethernet route was available; C-23's simulator Wi-Fi/source/firewall procedure remains open. No hardware communication is authorized. Lamp behavior and ACK semantics remain unverified.
+The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains the formal gate baseline. The project owner approved D-1–D-7 and the remediation strategy. Stage 11 remains historical evidence at `docs/docker-controller/reports/audit/10-stage11-native-linux.md`; Stage 11.1 final evidence and residual risks are in `docs/docker-controller/reports/audit/11-validation-remediation.md`. The simulator-only veth routing procedure passed, but does not establish physical Wi-Fi or lamp compatibility. Lamp behavior and ACK semantics remain unverified. No hardware communication is authorized.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed

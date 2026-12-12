@@ -1,0 +1,11 @@
+candidate=01e2b935b5dcbd821efad8665cd416e6726d7145
+efd740eb699ffd756a48385554ca4aef0e8a4c74af539ca8e56d4f6dac5dbd82  docker-controller/build/k7-controller.oci
+python3 docker-controller/scripts/image_scan.py \
+	--archive "docker-controller/build/k7-controller.oci" \
+	--output-dir "docker-controller/build/image-scan" \
+	--trivy "trivy"
+make_image_scan_exit=2
+docker-controller/build/image-scan/amd64.json 976789 bytes
+docker-controller/build/image-scan/metadata.json 4922 bytes
+f80f4629c00b13eae3ec90de8aca1ce1ed4108a656575bfa8a7608e9bdfd4c56  docker-controller/build/image-scan/amd64.json
+2f13c3a2fdc7f4bedc29273dc87177abfb6f92081f8bc3fa899368258d66df40  docker-controller/build/image-scan/metadata.json

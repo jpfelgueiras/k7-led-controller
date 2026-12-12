@@ -1,0 +1,18 @@
+candidate=01e2b935b5dcbd821efad8665cd416e6726d7145
+Go: go1.27.5
+Scanner: govulncheck@v1.11.0
+DB: https://vuln.go.dev
+DB updated: 2026-12-11 21:51:05 +0000 UTC
+
+govulncheck_exit=0
+Version: 0.77.0
+Vulnerability DB:
+  Version: 2
+  UpdatedAt: 2026-12-12 13:08:19.956909782 +0000 UTC
+  NextUpdate: 2026-12-13 13:08:19.956909531 +0000 UTC
+  DownloadedAt: 2026-12-12 15:52:21.136780777 +0000 UTC
+trivy_fs_exit=0
+docker-controller/build/go-dependency-scan/govulncheck.json 617957 bytes
+docker-controller/build/go-dependency-scan/trivy-fs.json 789 bytes
+248d2f0edd8ba678322ae988ee5eee60090513ff2f163d5d9a4e32f6c5a9d10b  docker-controller/build/go-dependency-scan/trivy-fs.json
+321cf01a7d3ffa4cf72c33c1cedb88bb086066474b9feff0a8523998cb0439ca  docker-controller/build/go-dependency-scan/govulncheck.json

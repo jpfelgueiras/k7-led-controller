@@ -1,0 +1,31 @@
+5e9d16c3cec99960854c260479cef53aa32856e4c6f308bef537697ed6937bc0  /tmp/k7-clock-transition-probe-final
+initial kernel read: read utc=2026-12-12T20:28:15.804943048Z state=0 status=0x0 err=<nil>
+chrony: active
+simulator command counts before transition: {'1008': 7, '1005': 7}
+panic: duration must be 1..30 seconds
+
+goroutine 1 [running]:
+main.main()
+	/Users/josepedrofelgueiras/noopsyche/k7-led-controller/docs/docker-controller/reports/audit/evidence/stage11-1/clock-linux/kernel_transition_probe.go:74 +0x685
+initial kernel read: read utc=2026-12-12T20:29:21.153041753Z state=0 status=0x0 err=<nil>
+chrony: active
+observed kernel transition: read utc=2026-12-12T20:29:21.18970302Z state=5 status=0x40 err=<nil>
+read-only kernel query during app observation: read utc=2026-12-12T20:29:29.211957533Z state=5 status=0x40 err=<nil>
+simulator command counts at confirmed-invalid observation start: {'1008': 8, '1005': 8}
+invalid-state sample 1 {"clock": {"fault": "host kernel reports that its clock is unsynchronized", "validity": "invalid"}, "output": {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "host kernel reports that its clock is unsynchronized", "clock_valid": false, "connection": "connected", "has_sent": true, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 30126, "source": "clock_fault", "target": null, "target_age_ms": 29128, "unknown": true}}
+invalid-state sample 2 {"clock": {"fault": "host kernel reports that its clock is unsynchronized", "validity": "invalid"}, "output": {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "host kernel reports that its clock is unsynchronized", "clock_valid": false, "connection": "connected", "has_sent": true, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 32129, "source": "clock_fault", "target": null, "target_age_ms": 31131, "unknown": true}}
+invalid-state sample 3 {"clock": {"fault": "host kernel reports that its clock is unsynchronized", "validity": "invalid"}, "output": {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "host kernel reports that its clock is unsynchronized", "clock_valid": false, "connection": "connected", "has_sent": true, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 34133, "source": "clock_fault", "target": null, "target_age_ms": 33136, "unknown": true}}
+invalid-state sample 4 {"clock": {"fault": "host kernel reports that its clock is unsynchronized", "validity": "invalid"}, "output": {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "host kernel reports that its clock is unsynchronized", "clock_valid": false, "connection": "connected", "has_sent": true, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 36139, "source": "clock_fault", "target": null, "target_age_ms": 35141, "unknown": true}}
+invalid-state sample 5 {"clock": {"fault": "host kernel reports that its clock is unsynchronized", "validity": "invalid"}, "output": {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "host kernel reports that its clock is unsynchronized", "clock_valid": false, "connection": "connected", "has_sent": true, "has_target": false, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 38143, "source": "clock_fault", "target": null, "target_age_ms": 37145, "unknown": true}}
+simulator command counts after invalid-state samples: {'1008': 8, '1005': 8}
+no output or schedule-write frames during confirmed-invalid polling window
+kernel state after invalid polling: read utc=2026-12-12T20:29:37.876279611Z state=5 status=0x40 err=<nil>
+probe completion: unsync utc=2026-12-12T20:29:21.188143926Z state=5 status=0x40 err=<nil>
+restored utc=2026-12-12T20:29:51.217949201Z state=0 status=0x0 err=<nil>
+restored kernel read: read utc=2026-12-12T20:29:51.242603916Z state=0 status=0x0 err=<nil>
+kernel status restored to synchronized flags
+yes
+recovered controller clock: {'validity': 'valid', 'last_validated_at': '2026-12-12T20:29:51.699263716Z'}
+recovered output: {"acknowledged": false, "actual": null, "actual_known": false, "attempt_status": "sent_unacknowledged", "clock_fault": "", "clock_valid": true, "connection": "connected", "has_sent": true, "has_target": true, "last_error": "", "last_write_ok": false, "sent": [15, 0, 0, 0, 0, 0], "sent_age_ms": 52261, "source": "auto", "target": [15, 0, 0, 0, 0, 0], "target_age_ms": 263, "unknown": true}
+simulator counts at invalid end / after recovery: {'1005': 8, '1008': 8} {'1008': 8, '1005': 8}
+recovery current target matches controller desired state; no ACK/actual output claimed

@@ -1,0 +1,10 @@
+UTC: 2026-12-12T18:11:05Z
+SOURCE: a019e71ce12cc713bc2e3b28d5f1bd416c535615
+GO: go version go1.27.5 linux/amd64
+COMMAND: umask 077; GOMAXPROCS=4 go test -count=1 -race -v ./tests/consumers -run ^TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked$
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:416: Post "http://127.0.0.1:32981/auth/login": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+--- FAIL: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (9.76s)
+FAIL
+FAIL	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	9.771s
+FAIL

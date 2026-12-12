@@ -1,0 +1,42 @@
+198.18.47.2 from 198.18.47.1 dev k7lab0 uid 1000 
+    cache 
+192.168.1.1 dev eth0 src 192.168.1.240 uid 1000 
+    cache 
+table inet k7_stage11 {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid 10001 ip daddr 198.18.47.2 tcp dport 8266 oifname "k7lab0" counter packets 0 bytes 0 accept
+		ip daddr 198.18.47.0/30 counter packets 0 bytes 0 drop
+		meta skuid 10001 ip daddr 192.168.4.1 tcp dport 8266 counter packets 0 bytes 0 drop
+		meta skuid 10001 oifname != "lo" counter packets 0 bytes 0 drop
+	}
+}
+LISTEN 0      5        198.18.47.2:8266       0.0.0.0:*    users:(("python3",pid=24038,fd=3))        
+network container healthcheck=healthy
+simulator connected; 24-row current schedule; no ACK/actual claim; frames= {'1008': 1, '1005': 1}
+live veth loss: disconnected, ready, latest master persisted; no simulator write reached peer 1 1
+no reconnect after veth link restored
+--- scoped cleanup ---
+--- restored management state ---
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             192.168.1.240/24 metric 100 fe80::be24:11ff:fea5:2efd/64 
+wlp1s0           DOWN           
+docker0          UP             172.17.0.1/16 fe80::9884:14ff:feb9:4182/64 
+br-9e10196f3ca6  DOWN           172.18.0.1/16 
+br-f018a4742953  DOWN           172.19.0.1/16 
+veth2885d35@if2  UP             fe80::84ce:a2ff:fef3:f295/64 
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.240 metric 100 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 
+172.18.0.0/16 dev br-9e10196f3ca6 proto kernel scope link src 172.18.0.1 linkdown 
+172.19.0.0/16 dev br-f018a4742953 proto kernel scope link src 172.19.0.1 linkdown 
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.240 metric 100 
+192.168.1.1 dev eth0 proto dhcp scope link src 192.168.1.240 metric 100 
+192.168.1.13 dev eth0 proto dhcp scope link src 192.168.1.240 metric 100 
+192.168.1.1 dev eth0 src 192.168.1.240 uid 1000 
+    cache 
+198.18.47.2 via 192.168.1.1 dev eth0 src 192.168.1.240 uid 1000 
+    cache 
+Error: No such file or directory
+list table inet k7_stage11
+                ^^^^^^^^^^
+buildx_buildkit_k7-validation0 Up 2 hours

@@ -1,0 +1,7 @@
+before: read utc=2026-12-12T18:21:02.258129494Z state=0 status=0x0 err=<nil>
+probe-1: read utc=2026-12-12T18:21:03.262447986Z state=5 status=0x40 err=<nil>
+probe-2: read utc=2026-12-12T18:21:05.266500588Z state=5 status=0x40 err=<nil>
+probe-3: read utc=2026-12-12T18:21:08.2705884Z state=5 status=0x40 err=<nil>
+unsynchronized utc=2026-12-12T18:21:02.279821933Z state=5 status=0x40 err=<nil>
+restored utc=2026-12-12T18:21:10.287964415Z state=0 status=0x0 err=<nil>
+after: read utc=2026-12-12T18:21:10.293140378Z state=0 status=0x0 err=<nil>
