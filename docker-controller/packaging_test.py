@@ -246,6 +246,21 @@ class ReleasePackagingTests(unittest.TestCase):
             "shared-ui/",
             "community-presets/index.json",
             "presets.json",
+            "MMDEBSTRAP_VERSION=1.5.7-1+deb13u1",
+            "DEBIAN_SNAPSHOT=20261212T000000Z",
+            "archive/debian-security/${DEBIAN_SNAPSHOT}",
+            "--setup-hook=",
+            "--variant=essential",
+            "--include=\"${root_packages}\"",
+            "--architectures=\"${TARGETARCH}\"",
+            "go run ./tools/runtime-sbom/main.go",
+            "runtime-inputs.spdx.json",
+            "ca-certificates.crt",
+            "/usr/share/zoneinfo",
+            "debian-runtime-packages.txt",
+            "dpkg-query --admindir=/rootfs/var/lib/dpkg",
+            "FROM scratch AS runtime",
+            "COPY --from=debian-rootfs /runtime-data/ /",
             "USER 10001:10001",
             "COPY --from=build --chown=10001:10001 /out/data/ /data/",
         ):
@@ -262,33 +277,18 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertTrue(IMAGE_SCAN_SCRIPT.is_file())
         self.assertIn('--archive "$(IMAGE_ARCHIVE)"', make)
         self.assertIn('--output-dir "$(IMAGE_SCAN_DIR)"', make)
-        runtime = text.split("FROM debian:13.8-slim", 1)[1]
-        runtime_commands = []
-        lines = runtime.splitlines()
-        index = 0
-        while index < len(lines):
-            line = lines[index].strip()
-            if not line.startswith("RUN "):
-                index += 1
-                continue
-            command = line[4:]
-            while command.rstrip().endswith("\\"):
-                command = command.rstrip()[:-1].rstrip()
-                index += 1
-                self.assertLess(index, len(lines), "runtime RUN continuation is incomplete")
-                command += " " + lines[index].strip()
-            runtime_commands.append(" ".join(command.split()))
-            index += 1
-        self.assertEqual(
-            runtime_commands,
-            [
-                "apt-get update && apt-get install -y --no-install-recommends --only-upgrade "
-                "libc-bin=2.41-12+deb13u6 libc6=2.41-12+deb13u6 "
-                "libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 "
-                "libzstd1=1.5.7+dfsg-1+deb13u1 && apt-get clean && rm -rf /var/lib/apt/lists/*"
-            ],
-            "runtime security upgrade must remain limited to the approved package versions and cleanup",
-        )
+        roots = (CONTROLLER / "runtime-package-roots.txt").read_text().splitlines()
+        self.assertEqual(roots, ["ca-certificates=20250419+deb13u1", "tzdata=2026f-0+deb13u1"])
+        runtime = text.split("FROM scratch AS runtime", 1)[1]
+        self.assertNotIn("apt-get", runtime)
+        self.assertNotIn("dpkg-query", runtime)
+        self.assertNotIn("/var/lib/dpkg", runtime)
+        self.assertNotIn("mmdebstrap", runtime)
+        self.assertNotIn("/rootfs/", runtime)
+        self.assertIn("COPY --from=build /out/runtime-inputs.spdx.json", runtime)
+        sbom_tool = (CONTROLLER / "tools/runtime-sbom/main.go").read_text()
+        self.assertIn('"SPDX-2.3"', sbom_tool)
+        self.assertIn("runtimeData", sbom_tool)
 
     def test_build_context_filters_tests_fixtures_and_secrets(self) -> None:
         text = IGNORE.read_text()
