@@ -1,0 +1,25 @@
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.278819875s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.268821708s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.55s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.276957875s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.240563917s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.52s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.237508167s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.238683708s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.48s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.261477667s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.238779083s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.50s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.243852458s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.252953833s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.50s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	23.788s
+real 24.90
+user 23.71
+sys 0.59

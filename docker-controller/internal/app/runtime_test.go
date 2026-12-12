@@ -49,6 +49,8 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.assets = assets
+	// Test auth setup performs two PBKDF2 derivations, so complete it before starting the bounded lamp probe.
+	handler := newAuthenticatedTestClient(t, app)
 	if err := app.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,6 @@ func TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("runtime did not start its lamp read")
 	}
-	handler := newAuthenticatedTestClient(t, app)
 	for _, test := range []struct {
 		path   string
 		status int

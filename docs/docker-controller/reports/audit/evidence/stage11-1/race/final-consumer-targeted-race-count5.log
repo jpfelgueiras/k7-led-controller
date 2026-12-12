@@ -1,0 +1,15 @@
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.49s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.51s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.50s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.50s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.51s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	23.752s
+real 24.52
+user 23.52
+sys 0.50

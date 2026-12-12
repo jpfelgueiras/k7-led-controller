@@ -360,7 +360,7 @@ func newAuthenticatedConsumerServer(t *testing.T, services api.Services, health 
 		server.Close()
 		t.Fatal(err)
 	}
-	client := &http.Client{Jar: jar, Timeout: 3 * time.Second}
+	client := &http.Client{Jar: jar}
 	login, err := http.NewRequest(http.MethodPost, server.URL+"/auth/login", strings.NewReader(`{"password":"test-only-password"}`))
 	if err != nil {
 		server.Close()
@@ -368,16 +368,23 @@ func newAuthenticatedConsumerServer(t *testing.T, services api.Services, health 
 	}
 	login.Header.Set("Content-Type", "application/json")
 	login.Header.Set("Origin", server.URL)
-	response, err := client.Do(login)
+	// Race logs show login setup can exceed the old 3s fixture deadline. Give only
+	// this 600k-round login a bounded context; API calls keep the 3s timeout and
+	// 1s responsiveness assertions.
+	loginCtx, cancelLogin := context.WithTimeout(login.Context(), 20*time.Second)
+	response, err := client.Do(login.WithContext(loginCtx))
 	if err != nil {
+		cancelLogin()
 		server.Close()
 		t.Fatal(err)
 	}
 	response.Body.Close()
+	cancelLogin()
 	if response.StatusCode != http.StatusOK {
 		server.Close()
 		t.Fatalf("test API login status=%d", response.StatusCode)
 	}
+	client.Timeout = 3 * time.Second
 	return server, client
 }
 
