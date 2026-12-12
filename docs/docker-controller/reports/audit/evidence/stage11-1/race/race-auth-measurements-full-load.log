@@ -1,0 +1,1198 @@
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/synchronized
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_unsynchronized
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_clock_error
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/sane_wall_time_but_kernel_query_unavailable
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/wall_time_before_accepted_range
+=== RUN   TestClockStatusRequiresSaneAndSynchronizedHostClock/zero_wall_time
+--- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/synchronized (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_unsynchronized (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/kernel_clock_error (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/sane_wall_time_but_kernel_query_unavailable (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/wall_time_before_accepted_range (0.00s)
+    --- PASS: TestClockStatusRequiresSaneAndSynchronizedHostClock/zero_wall_time (0.00s)
+=== RUN   TestSystemClockSatisfiesApplicationClockContracts
+--- PASS: TestSystemClockSatisfiesApplicationClockContracts (0.00s)
+=== RUN   TestDataDirForeignOwnerOverrideIsExplicitlyLogged
+--- PASS: TestDataDirForeignOwnerOverrideIsExplicitlyLogged (0.00s)
+=== RUN   TestProcessOfflineStartupPersistentScheduleAndGracefulRestart
+--- PASS: TestProcessOfflineStartupPersistentScheduleAndGracefulRestart (2.49s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/cmd/k7-controller	3.610s
+=== RUN   TestPreviewCancelRouteDispatchesLeaseGeneration
+--- PASS: TestPreviewCancelRouteDispatchesLeaseGeneration (2.38s)
+=== RUN   TestPreviewRouteReturnsDocumentedLeaseEnvelope
+--- PASS: TestPreviewRouteReturnsDocumentedLeaseEnvelope (0.00s)
+=== RUN   TestPBKDF2SHA256MatchesKnownVector
+--- PASS: TestPBKDF2SHA256MatchesKnownVector (0.00s)
+=== RUN   TestNewFailsClosedWithoutSecurityConfiguration
+--- PASS: TestNewFailsClosedWithoutSecurityConfiguration (0.00s)
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/standalone_without_TLS
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/trusted_proxy_without_TLS
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/trusted_proxy_without_CIDRs
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/invalid_proxy_CIDR
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_wildcard
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_unspecified
+=== RUN   TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_TLS
+--- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/standalone_without_TLS (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/trusted_proxy_without_TLS (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/trusted_proxy_without_CIDRs (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/invalid_proxy_CIDR (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_wildcard (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_unspecified (0.00s)
+    --- PASS: TestSecurityModesFailClosedOnInvalidTransportAndBindSettings/development_TLS (0.00s)
+=== RUN   TestHealthProbesUnauthenticatedInEveryConfiguredMode
+=== RUN   TestHealthProbesUnauthenticatedInEveryConfiguredMode/standalone
+=== RUN   TestHealthProbesUnauthenticatedInEveryConfiguredMode/trusted-proxy
+=== RUN   TestHealthProbesUnauthenticatedInEveryConfiguredMode/insecure-development
+--- PASS: TestHealthProbesUnauthenticatedInEveryConfiguredMode (0.00s)
+    --- PASS: TestHealthProbesUnauthenticatedInEveryConfiguredMode/standalone (0.00s)
+    --- PASS: TestHealthProbesUnauthenticatedInEveryConfiguredMode/trusted-proxy (0.00s)
+    --- PASS: TestHealthProbesUnauthenticatedInEveryConfiguredMode/insecure-development (0.00s)
+=== RUN   TestTrustedProxyHealthProbeAllowsLocalHostAndConfiguredHTTPSProxyOnly
+--- PASS: TestTrustedProxyHealthProbeAllowsLocalHostAndConfiguredHTTPSProxyOnly (0.00s)
+=== RUN   TestInsecureDevelopmentRejectsNonLoopbackPeerIncludingHealth
+--- PASS: TestInsecureDevelopmentRejectsNonLoopbackPeerIncludingHealth (0.00s)
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/config
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/master
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/preview
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/preview/cancel
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/hand
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/push
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/time
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/profiles
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/backup
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/start
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/stop
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/tick
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/feed/start
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/feed/stop
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/maintenance/start
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/maintenance/stop
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/siesta/schedule
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/acclimation/config
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/seasonal/config
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/start
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/stop
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/schedule
+=== RUN   TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/DELETE_/api/profiles/reef
+--- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/config (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/master (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/preview (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/preview/cancel (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/hand (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/push (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/time (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/profiles (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/backup (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/start (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/stop (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/ramp/tick (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/feed/start (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/feed/stop (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/maintenance/start (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/maintenance/stop (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/siesta/schedule (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/acclimation/config (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/seasonal/config (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/start (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/stop (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/POST_/api/lunar/schedule (0.00s)
+    --- PASS: TestEveryMutationRouteRequiresSessionAndAcceptsAuthorizedMutation/DELETE_/api/profiles/reef (0.00s)
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/valid
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/missing_origin
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/foreign_origin
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/duplicate_origin
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/missing_csrf
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/forged_csrf
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/duplicate_csrf
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/wrong_content_type
+=== RUN   TestOriginCSRFContentTypeAndSessionCookieRules/multiple_session_cookies
+--- PASS: TestOriginCSRFContentTypeAndSessionCookieRules (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/valid (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/missing_origin (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/foreign_origin (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/duplicate_origin (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/missing_csrf (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/forged_csrf (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/duplicate_csrf (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/wrong_content_type (0.00s)
+    --- PASS: TestOriginCSRFContentTypeAndSessionCookieRules/multiple_session_cookies (0.00s)
+=== RUN   TestLoginBootstrapUsesPBKDFVerifierAndSessionsRotateAndRevoke
+--- PASS: TestLoginBootstrapUsesPBKDFVerifierAndSessionsRotateAndRevoke (8.99s)
+=== RUN   TestExpiredSessionIsRejected
+--- PASS: TestExpiredSessionIsRejected (0.00s)
+=== RUN   TestStandaloneModeRejectsPlainHTTPRequests
+--- PASS: TestStandaloneModeRejectsPlainHTTPRequests (0.00s)
+=== RUN   TestLoginAuthenticationAttemptsAreRateLimitedAndRecover
+--- PASS: TestLoginAuthenticationAttemptsAreRateLimitedAndRecover (0.00s)
+=== RUN   TestGlobalLoginWorkBudgetBoundsConcurrentChecksAcrossSources
+--- PASS: TestGlobalLoginWorkBudgetBoundsConcurrentChecksAcrossSources (0.00s)
+=== RUN   TestGlobalLoginRateBudgetComposesWithSourceLimitAndRecovers
+--- PASS: TestGlobalLoginRateBudgetComposesWithSourceLimitAndRecovers (0.00s)
+=== RUN   TestTrustedProxyHeadersRequireConfiguredImmediatePeerAndNeverAuthenticate
+--- PASS: TestTrustedProxyHeadersRequireConfiguredImmediatePeerAndNeverAuthenticate (0.00s)
+=== RUN   TestMalformedAndOversizedJSONAreRejectedBeforeServices
+=== RUN   TestMalformedAndOversizedJSONAreRejectedBeforeServices/malformed
+=== RUN   TestMalformedAndOversizedJSONAreRejectedBeforeServices/oversized
+--- PASS: TestMalformedAndOversizedJSONAreRejectedBeforeServices (0.00s)
+    --- PASS: TestMalformedAndOversizedJSONAreRejectedBeforeServices/malformed (0.00s)
+    --- PASS: TestMalformedAndOversizedJSONAreRejectedBeforeServices/oversized (0.00s)
+=== RUN   TestConcurrentHandlerLimitBoundsServiceCallsAndLeavesHealthResponsive
+--- PASS: TestConcurrentHandlerLimitBoundsServiceCallsAndLeavesHealthResponsive (0.01s)
+=== RUN   TestRequestCancellationReleasesConcurrencySlot
+--- PASS: TestRequestCancellationReleasesConcurrencySlot (0.00s)
+=== RUN   TestSlowRequestBodyCancellationReleasesHandlerSlot
+--- PASS: TestSlowRequestBodyCancellationReleasesHandlerSlot (0.00s)
+=== RUN   TestJSONContentTypeAcceptsApplicationJSONParametersOnly
+--- PASS: TestJSONContentTypeAcceptsApplicationJSONParametersOnly (0.00s)
+=== RUN   TestRequestBodyLimitAllowsExactlyOneMiBAndRejectsLargerChunkedBody
+--- PASS: TestRequestBodyLimitAllowsExactlyOneMiBAndRejectsLargerChunkedBody (0.04s)
+=== RUN   TestPasswordHashVerifierFormatHasFixedSaltAndDerivedSizes
+--- PASS: TestPasswordHashVerifierFormatHasFixedSaltAndDerivedSizes (6.62s)
+=== RUN   TestTrustedProxyRequiresValidForwardingMetadataForMutations
+=== RUN   TestTrustedProxyRequiresValidForwardingMetadataForMutations/missing_forwarded_scheme
+=== RUN   TestTrustedProxyRequiresValidForwardingMetadataForMutations/http_forwarded_scheme
+=== RUN   TestTrustedProxyRequiresValidForwardingMetadataForMutations/duplicate_forwarded_host
+=== RUN   TestTrustedProxyRequiresValidForwardingMetadataForMutations/missing_forwarded_host
+--- PASS: TestTrustedProxyRequiresValidForwardingMetadataForMutations (0.00s)
+    --- PASS: TestTrustedProxyRequiresValidForwardingMetadataForMutations/missing_forwarded_scheme (0.00s)
+    --- PASS: TestTrustedProxyRequiresValidForwardingMetadataForMutations/http_forwarded_scheme (0.00s)
+    --- PASS: TestTrustedProxyRequiresValidForwardingMetadataForMutations/duplicate_forwarded_host (0.00s)
+    --- PASS: TestTrustedProxyRequiresValidForwardingMetadataForMutations/missing_forwarded_host (0.00s)
+=== RUN   TestAuthStateStoreFailureDoesNotStartAPI
+--- PASS: TestAuthStateStoreFailureDoesNotStartAPI (0.00s)
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/version
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/capabilities
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/devices
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/config
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/config
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/state
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/lamp/read
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/master
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/master
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/preview
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/preview/cancel
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/hand
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/push
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/time
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/presets
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/community-presets
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/profiles
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/profiles
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/backup
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/backup
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/ramp/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/start
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/stop
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/tick
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/feed/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/feed/start
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/feed/stop
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/maintenance/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/maintenance/start
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/maintenance/stop
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/siesta/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/siesta/schedule
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/acclimation/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/acclimation/config
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/seasonal/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/seasonal/config
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/lunar/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/start
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/stop
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/schedule
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/warnings/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/output/status
+=== RUN   TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/wifi/signal
+--- PASS: TestRouteMethodsMatchUIAndFirmwareContract (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/version (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/capabilities (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/devices (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/config (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/config (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/state (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/lamp/read (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/master (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/master (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/preview (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/preview/cancel (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/hand (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/push (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/time (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/presets (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/community-presets (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/profiles (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/profiles (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/backup (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/backup (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/ramp/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/start (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/stop (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/ramp/tick (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/feed/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/feed/start (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/feed/stop (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/maintenance/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/maintenance/start (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/maintenance/stop (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/siesta/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/siesta/schedule (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/acclimation/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/acclimation/config (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/seasonal/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/seasonal/config (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/lunar/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/start (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/stop (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/POST_/api/lunar/schedule (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/warnings/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/output/status (0.00s)
+    --- PASS: TestRouteMethodsMatchUIAndFirmwareContract/GET_/api/wifi/signal (0.00s)
+=== RUN   TestOfflineStateAndCapabilitiesStayAvailable
+--- PASS: TestOfflineStateAndCapabilitiesStayAvailable (0.00s)
+=== RUN   TestStableErrorMappingDoesNotExposeInternalDetails
+--- PASS: TestStableErrorMappingDoesNotExposeInternalDetails (0.00s)
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/version
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/capabilities
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/devices
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/config
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/config
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/state
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/lamp/read
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/master
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/master
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/preview
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/preview/cancel
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/hand
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/push
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/time
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/presets
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/community-presets
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/profiles
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/profiles
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/backup
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/backup
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/ramp/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/start
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/stop
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/tick
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/feed/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/feed/start
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/feed/stop
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/maintenance/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/maintenance/start
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/maintenance/stop
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/siesta/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/siesta/schedule
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/acclimation/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/acclimation/config
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/seasonal/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/seasonal/config
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/lunar/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/start
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/stop
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/schedule
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/warnings/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/output/status
+=== RUN   TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/wifi/signal
+--- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON (0.01s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/version (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/capabilities (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/devices (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/config (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/config (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/state (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/lamp/read (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/master (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/master (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/preview (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/preview/cancel (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/hand (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/push (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/time (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/presets (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/community-presets (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/profiles (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/profiles (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/backup (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/backup (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/ramp/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/start (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/stop (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/ramp/tick (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/feed/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/feed/start (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/feed/stop (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/maintenance/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/maintenance/start (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/maintenance/stop (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/siesta/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/siesta/schedule (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/acclimation/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/acclimation/config (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/seasonal/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/seasonal/config (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/lunar/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/start (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/stop (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/POST_/api/lunar/schedule (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/warnings/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/output/status (0.00s)
+    --- PASS: TestEveryRouteAcceptsItsContractMethodAndReturnsJSON/GET_/api/wifi/signal (0.00s)
+=== RUN   TestPayloadValidationMatchesSafetyLimits
+--- PASS: TestPayloadValidationMatchesSafetyLimits (0.00s)
+=== RUN   TestMalformedAndOversizedJSONAreRejected
+--- PASS: TestMalformedAndOversizedJSONAreRejected (0.00s)
+=== RUN   TestCanonicalDesktopMobileAndStaticAssetsResolve
+--- PASS: TestCanonicalDesktopMobileAndStaticAssetsResolve (0.00s)
+=== RUN   TestHealthEndpointsReturnExactSnapshotContracts
+=== RUN   TestHealthEndpointsReturnExactSnapshotContracts/GET_/health/live
+=== RUN   TestHealthEndpointsReturnExactSnapshotContracts/GET_/health/ready
+=== RUN   TestHealthEndpointsReturnExactSnapshotContracts/GET_/api/controller/status
+--- PASS: TestHealthEndpointsReturnExactSnapshotContracts (0.00s)
+    --- PASS: TestHealthEndpointsReturnExactSnapshotContracts/GET_/health/live (0.00s)
+    --- PASS: TestHealthEndpointsReturnExactSnapshotContracts/GET_/health/ready (0.00s)
+    --- PASS: TestHealthEndpointsReturnExactSnapshotContracts/GET_/api/controller/status (0.00s)
+=== RUN   TestHealthFailuresAndMissingProviderFailClosed
+--- PASS: TestHealthFailuresAndMissingProviderFailClosed (0.00s)
+=== RUN   TestControllerStatusUsesSharedLivenessValidation
+--- PASS: TestControllerStatusUsesSharedLivenessValidation (0.00s)
+=== RUN   TestControllerStatusRejectsInvalidSnapshots
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/unsupported_connection
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/negative_uptime
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/unknown_connection_after_attempt
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/unknown_connection_after_output_attempt
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/out_of_range_desired_channel
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/out_of_range_attempted_channel
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/attempt_time_without_attempted_output
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/attempted_output_without_attempt_time
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/acknowledgements_claimed_verified
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/acknowledged_channels_without_verified_ACK
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/acknowledged_timestamp_without_value
+=== RUN   TestControllerStatusRejectsInvalidSnapshots/known_output_without_verified_ACK
+--- PASS: TestControllerStatusRejectsInvalidSnapshots (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/unsupported_connection (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/negative_uptime (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/unknown_connection_after_attempt (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/unknown_connection_after_output_attempt (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/out_of_range_desired_channel (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/out_of_range_attempted_channel (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/attempt_time_without_attempted_output (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/attempted_output_without_attempt_time (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/acknowledgements_claimed_verified (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/acknowledged_channels_without_verified_ACK (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/acknowledged_timestamp_without_value (0.00s)
+    --- PASS: TestControllerStatusRejectsInvalidSnapshots/known_output_without_verified_ACK (0.00s)
+=== RUN   TestHealthEndpointsStayResponsiveWhileLampCommandIsBlocked
+--- PASS: TestHealthEndpointsStayResponsiveWhileLampCommandIsBlocked (0.00s)
+=== RUN   TestWiFiSignalIsExplicitlyUnavailable
+--- PASS: TestWiFiSignalIsExplicitlyUnavailable (0.00s)
+=== RUN   TestControllerStatusNeverReportsUnverifiedAcknowledgement
+--- PASS: TestControllerStatusNeverReportsUnverifiedAcknowledgement (0.00s)
+=== RUN   TestCapabilitiesPreserveFirmwareKeysAndUnsupportedFlags
+--- PASS: TestCapabilitiesPreserveFirmwareKeysAndUnsupportedFlags (0.00s)
+=== RUN   TestVersionEndpointReturnsSharedUIFields
+--- PASS: TestVersionEndpointReturnsSharedUIFields (0.00s)
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/master
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/state
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/ramp/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/feed/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/maintenance/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/siesta/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/acclimation/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/seasonal/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/lunar/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/warnings/status
+=== RUN   TestUIRouteResponseSchemasPassThroughServiceFields//api/output/status
+--- PASS: TestUIRouteResponseSchemasPassThroughServiceFields (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/master (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/state (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/ramp/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/feed/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/maintenance/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/siesta/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/acclimation/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/seasonal/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/lunar/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/warnings/status (0.00s)
+    --- PASS: TestUIRouteResponseSchemasPassThroughServiceFields//api/output/status (0.00s)
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/config
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/master
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/preview
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/hand
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/push
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/time
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/profiles
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/siesta/schedule
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/acclimation/config
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/seasonal/config
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/schedule
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/start
+=== RUN   TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/stop
+--- PASS: TestUIWritePayloadsReachTheMappedApplicationResource (0.01s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/config (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/master (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/preview (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/hand (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/push (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/time (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/profiles (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/siesta/schedule (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/acclimation/config (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/seasonal/config (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/schedule (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/start (0.00s)
+    --- PASS: TestUIWritePayloadsReachTheMappedApplicationResource//api/lunar/stop (0.00s)
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/config
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/master
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/siesta/schedule
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/acclimation/config
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/seasonal/config
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/lunar/schedule
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/profiles
+=== RUN   TestUIWriteResponseSchemasPassThroughApplicationResults//api/backup
+--- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/config (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/master (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/siesta/schedule (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/acclimation/config (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/seasonal/config (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/lunar/schedule (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/profiles (0.00s)
+    --- PASS: TestUIWriteResponseSchemasPassThroughApplicationResults//api/backup (0.00s)
+=== RUN   TestProfileDeleteEscapesNameAndBackupHeader
+--- PASS: TestProfileDeleteEscapesNameAndBackupHeader (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/api	19.219s
+=== RUN   TestAuditTransportWriteNeverClaimsAcknowledgement
+--- PASS: TestAuditTransportWriteNeverClaimsAcknowledgement (0.02s)
+=== RUN   TestAuditModelMismatchBlocksUntilExplicitReconciliation
+--- PASS: TestAuditModelMismatchBlocksUntilExplicitReconciliation (0.02s)
+=== RUN   TestAuditPersistenceFailurePreservesSnapshotAndReadiness
+--- PASS: TestAuditPersistenceFailurePreservesSnapshotAndReadiness (0.02s)
+=== RUN   TestAuditHealthReadsDoNotWaitForTransport
+--- PASS: TestAuditHealthReadsDoNotWaitForTransport (0.03s)
+=== RUN   TestAuditNewApplicationDefaultsToUnknownWithoutClockProvider
+--- PASS: TestAuditNewApplicationDefaultsToUnknownWithoutClockProvider (0.02s)
+=== RUN   TestAuditQueuedGenerationIsCapturedAndOutputReassertionIsBounded
+--- PASS: TestAuditQueuedGenerationIsCapturedAndOutputReassertionIsBounded (0.02s)
+=== RUN   TestAuditExpiredTimedModeUsesMonotonicDeadlineAndInvalidStartupSuspends
+--- PASS: TestAuditExpiredTimedModeUsesMonotonicDeadlineAndInvalidStartupSuspends (0.03s)
+=== RUN   TestAuditTimedModeSwitchResetsMonotonicDeadline
+--- PASS: TestAuditTimedModeSwitchResetsMonotonicDeadline (0.02s)
+=== RUN   TestAuditSuccessfulReconnectResetsReassertLimiterOnce
+--- PASS: TestAuditSuccessfulReconnectResetsReassertLimiterOnce (0.01s)
+=== RUN   TestAuditClockFaultWithholdsThenReevaluatesCurrentOutput
+--- PASS: TestAuditClockFaultWithholdsThenReevaluatesCurrentOutput (0.02s)
+=== RUN   TestAuditMissingClockProviderIsVisibleUnknown
+--- PASS: TestAuditMissingClockProviderIsVisibleUnknown (0.02s)
+=== RUN   TestAuditPreviewBoundsEligibilityAndCancellation
+--- PASS: TestAuditPreviewBoundsEligibilityAndCancellation (0.02s)
+=== RUN   TestAuditPreviewCannotRacePersistedTimedModeTransition
+--- PASS: TestAuditPreviewCannotRacePersistedTimedModeTransition (0.02s)
+=== RUN   TestAuditStaleLunarActiveIsClearedOutsideEligibility
+--- PASS: TestAuditStaleLunarActiveIsClearedOutsideEligibility (0.01s)
+=== RUN   TestAuditIncompleteLampReadReconcilesSavedSchedule
+--- PASS: TestAuditIncompleteLampReadReconcilesSavedSchedule (1.01s)
+=== RUN   TestAuditProductionTransportReconcilesAfterReconnect
+--- PASS: TestAuditProductionTransportReconcilesAfterReconnect (3.02s)
+=== RUN   TestOfflineStartupIsLiveAndPreservesIncompleteLampSchedule
+--- PASS: TestOfflineStartupIsLiveAndPreservesIncompleteLampSchedule (1.21s)
+=== RUN   TestFreshInstallDoesNotSendInventedScheduleOutput
+--- PASS: TestFreshInstallDoesNotSendInventedScheduleOutput (1.21s)
+=== RUN   TestHealthProviderSnapshotsDoNotWaitForBlockedLampOperation
+--- PASS: TestHealthProviderSnapshotsDoNotWaitForBlockedLampOperation (1.01s)
+=== RUN   TestExpiredTimedModeIsClearedAndPersistedOnStartup
+--- PASS: TestExpiredTimedModeIsClearedAndPersistedOnStartup (0.01s)
+=== RUN   TestReconcilerDiscardsSupersededQueuedOutput
+--- PASS: TestReconcilerDiscardsSupersededQueuedOutput (1.03s)
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead
+    runtime_test.go:55: race-reliability measurement: app authenticated fixture setup=4.519496041s
+2026/12/12 18:07:22 INFO controller application started version=dev lamp_host=192.168.4.1
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile
+=== RUN   TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css
+2026/12/12 18:07:23 INFO lamp connection restored name=""
+--- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead (5.53s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/live (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//health/ready (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/controller/status (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/state (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/capabilities (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//api/community-presets (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead// (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//?view=mobile (0.00s)
+    --- PASS: TestAssembledHTTPHealthStateAndAssetsDuringBlockedLampRead//static/vendor/site.css (0.00s)
+=== RUN   TestGracefulShutdownMarksReadinessAndLivenessDown
+--- PASS: TestGracefulShutdownMarksReadinessAndLivenessDown (0.01s)
+=== RUN   TestExpiredTimedModeStartupDoesNotReplayStaleOutput
+--- PASS: TestExpiredTimedModeStartupDoesNotReplayStaleOutput (1.21s)
+=== RUN   TestActiveTimedModeExpiryIsPersistedAndReconciled
+--- PASS: TestActiveTimedModeExpiryIsPersistedAndReconciled (2.02s)
+=== RUN   TestRestoreMigratesESP32BackupState
+--- PASS: TestRestoreMigratesESP32BackupState (0.01s)
+=== RUN   TestRestoreRejectsCrossModelBackupBeforePersistence
+--- PASS: TestRestoreRejectsCrossModelBackupBeforePersistence (0.01s)
+=== RUN   TestRestoreMigratesPCBridgeSchemaOneBackup
+--- PASS: TestRestoreMigratesPCBridgeSchemaOneBackup (0.01s)
+=== RUN   TestRestoreRejectsIncompleteBackupWithoutChangingSavedSchedule
+--- PASS: TestRestoreRejectsIncompleteBackupWithoutChangingSavedSchedule (0.01s)
+=== RUN   TestStateAndBackupEncodeManualChannelsAsJSONNumbers
+=== RUN   TestStateAndBackupEncodeManualChannelsAsJSONNumbers/state
+=== RUN   TestStateAndBackupEncodeManualChannelsAsJSONNumbers/backup
+--- PASS: TestStateAndBackupEncodeManualChannelsAsJSONNumbers (0.01s)
+    --- PASS: TestStateAndBackupEncodeManualChannelsAsJSONNumbers/state (0.00s)
+    --- PASS: TestStateAndBackupEncodeManualChannelsAsJSONNumbers/backup (0.00s)
+=== RUN   TestBackupExportsFirmwareStateFields
+--- PASS: TestBackupExportsFirmwareStateFields (0.01s)
+=== RUN   TestLunarStatusIncludesSharedUIPhaseAndWindowFields
+--- PASS: TestLunarStatusIncludesSharedUIPhaseAndWindowFields (0.01s)
+=== RUN   TestOutputStatusEncodesChannelArraysAndUnknownState
+--- PASS: TestOutputStatusEncodesChannelArraysAndUnknownState (0.01s)
+=== RUN   TestESP32BackupRestoreRunsLunarOneShot
+=== RUN   TestESP32BackupRestoreRunsLunarOneShot/active_true
+=== RUN   TestESP32BackupRestoreRunsLunarOneShot/active_false
+--- PASS: TestESP32BackupRestoreRunsLunarOneShot (0.02s)
+    --- PASS: TestESP32BackupRestoreRunsLunarOneShot/active_true (0.01s)
+    --- PASS: TestESP32BackupRestoreRunsLunarOneShot/active_false (0.01s)
+=== RUN   TestClockSyncRequiresTrustedTimeAndUsesCommandOwner
+2026/12/12 18:07:26 INFO controller application started version=dev lamp_host=192.168.4.1
+2026/12/12 18:07:27 INFO lamp connection restored name=""
+--- PASS: TestClockSyncRequiresTrustedTimeAndUsesCommandOwner (1.06s)
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/lunar
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/seasonal
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/siesta
+=== RUN   TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/acclimation
+--- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock (0.01s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/lunar (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/seasonal (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/siesta (0.00s)
+    --- PASS: TestServiceTimeDependentStatusIsUnavailableWithoutTrustedClock/acclimation (0.00s)
+=== RUN   TestAutomationInputCarriesValidatedClockStatus
+--- PASS: TestAutomationInputCarriesValidatedClockStatus (0.01s)
+=== RUN   TestServiceRejectsInvalidMiniChannelsAndModelChangeWithoutReconciliation
+--- PASS: TestServiceRejectsInvalidMiniChannelsAndModelChangeWithoutReconciliation (0.01s)
+=== RUN   TestProfileQuotasAndModelValidationRejectBeforePersistence
+=== RUN   TestProfileQuotasAndModelValidationRejectBeforePersistence/UTF-8_name_length
+=== RUN   TestProfileQuotasAndModelValidationRejectBeforePersistence/model-specific_channels
+=== RUN   TestProfileQuotasAndModelValidationRejectBeforePersistence/profile_count
+--- PASS: TestProfileQuotasAndModelValidationRejectBeforePersistence (0.03s)
+    --- PASS: TestProfileQuotasAndModelValidationRejectBeforePersistence/UTF-8_name_length (0.01s)
+    --- PASS: TestProfileQuotasAndModelValidationRejectBeforePersistence/model-specific_channels (0.01s)
+    --- PASS: TestProfileQuotasAndModelValidationRejectBeforePersistence/profile_count (0.01s)
+=== RUN   TestPersistenceFailureIsNotReportedAsInvalidInput
+--- PASS: TestPersistenceFailureIsNotReportedAsInvalidInput (0.01s)
+=== RUN   TestRepeatedTimedModeStartDoesNotExtendExpiry
+--- PASS: TestRepeatedTimedModeStartDoesNotExtendExpiry (0.01s)
+=== RUN   TestTimedModeStatusReportsSuspensionWithoutWallClockCountdown
+--- PASS: TestTimedModeStatusReportsSuspensionWithoutWallClockCountdown (0.00s)
+=== RUN   TestOutputDesiredTargetCanBeKnownWhileLampOutputIsUnknown
+--- PASS: TestOutputDesiredTargetCanBeKnownWhileLampOutputIsUnknown (0.01s)
+=== RUN   TestPreviewServiceReturnsLeaseAndDelegatesCancellation
+--- PASS: TestPreviewServiceReturnsLeaseAndDelegatesCancellation (0.01s)
+=== RUN   TestStalePreviewCancellationDoesNotCancelNewerLease
+--- PASS: TestStalePreviewCancellationDoesNotCancelNewerLease (0.01s)
+=== RUN   TestEmptyLegacyProfileScheduleRemainsAccepted
+--- PASS: TestEmptyLegacyProfileScheduleRemainsAccepted (0.01s)
+=== RUN   TestApplicationReconcilesThroughProductionTransportAndRecovers
+--- PASS: TestApplicationReconcilesThroughProductionTransportAndRecovers (2.02s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/app	21.930s
+=== RUN   TestInterpolationHourlyWrapAndRounding
+--- PASS: TestInterpolationHourlyWrapAndRounding (0.00s)
+=== RUN   TestInterpolationIncludesSeconds
+--- PASS: TestInterpolationIncludesSeconds (0.00s)
+=== RUN   TestEvaluateScheduleShiftAcclimationSiestaMasterAndLunarOrder
+--- PASS: TestEvaluateScheduleShiftAcclimationSiestaMasterAndLunarOrder (0.00s)
+=== RUN   TestFeedAndMaintenanceProfilesAndMaster
+--- PASS: TestFeedAndMaintenanceProfilesAndMaster (0.00s)
+=== RUN   TestManualOutputUsesMasterBrightness
+--- PASS: TestManualOutputUsesMasterBrightness (0.00s)
+=== RUN   TestTimedModeExpiryRestoresScheduleAndSetsNextEvaluation
+--- PASS: TestTimedModeExpiryRestoresScheduleAndSetsNextEvaluation (0.00s)
+=== RUN   TestFutureTimedModeAndSiestaBoundaryScheduleEvaluation
+--- PASS: TestFutureTimedModeAndSiestaBoundaryScheduleEvaluation (0.00s)
+=== RUN   TestSiestaAllowedWindowUsesFirmware15MinuteScan
+--- PASS: TestSiestaAllowedWindowUsesFirmware15MinuteScan (0.00s)
+=== RUN   TestLunarPhaseAndOverlay
+--- PASS: TestLunarPhaseAndOverlay (0.00s)
+=== RUN   TestLunarStatusMatchesESP32PhaseAndEffectiveWindow
+--- PASS: TestLunarStatusMatchesESP32PhaseAndEffectiveWindow (0.00s)
+=== RUN   TestTrackedLunarWindowClampsToNightAndWraps
+--- PASS: TestTrackedLunarWindowClampsToNightAndWraps (0.00s)
+=== RUN   TestSeasonalAcclimationTimezoneAndDST
+--- PASS: TestSeasonalAcclimationTimezoneAndDST (0.00s)
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/summer_anchor
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/leap_day
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/day_after_leap_day
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/leap_year_end
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/non_leap_year_end
+=== RUN   TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/Lisbon_daylight-saving_local_date
+--- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/summer_anchor (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/leap_day (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/day_after_leap_day (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/leap_year_end (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/non_leap_year_end (0.00s)
+    --- PASS: TestSeasonalShiftMatchesESP32LocalDayAcrossCalendarBoundaries/Lisbon_daylight-saving_local_date (0.00s)
+=== RUN   TestSeasonalShiftStatusUsesEvaluationCalculation
+--- PASS: TestSeasonalShiftStatusUsesEvaluationCalculation (0.00s)
+=== RUN   TestSeasonalShiftRequiresSaneInstantAndReturnsNoFallback
+--- PASS: TestSeasonalShiftRequiresSaneInstantAndReturnsNoFallback (0.00s)
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/no_obvious_issue
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/no_true_darkness_and_long_day
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/short_day
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/long_peak
+=== RUN   TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/reduced_output_before_siesta_and_lunar
+--- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived (0.00s)
+    --- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/no_obvious_issue (0.00s)
+    --- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/no_true_darkness_and_long_day (0.00s)
+    --- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/short_day (0.00s)
+    --- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/long_peak (0.00s)
+    --- PASS: TestESP32ScheduleWarningsAreDeterministicAndSourceDerived/reduced_output_before_siesta_and_lunar (0.00s)
+=== RUN   TestNextEvaluationUsesLocalHourForFractionalTimezone
+--- PASS: TestNextEvaluationUsesLocalHourForFractionalTimezone (0.00s)
+=== RUN   TestEvaluateRejectsInvalidRuntimeAndIsDeterministic
+--- PASS: TestEvaluateRejectsInvalidRuntimeAndIsDeterministic (0.00s)
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock/unknown
+=== RUN   TestEvaluateWithholdsOutputForUnknownAndInvalidClock/invalid
+--- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock (0.00s)
+    --- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock/unknown (0.00s)
+    --- PASS: TestEvaluateWithholdsOutputForUnknownAndInvalidClock/invalid (0.00s)
+=== RUN   TestEvaluateRejectsNonsensicalInstantEvenWhenClockClaimsValid
+--- PASS: TestEvaluateRejectsNonsensicalInstantEvenWhenClockClaimsValid (0.00s)
+=== RUN   TestEvaluateResumesCurrentOutputWhenClockBecomesValid
+--- PASS: TestEvaluateResumesCurrentOutputWhenClockBecomesValid (0.00s)
+=== RUN   TestManualAutomaticLunarSchedulesMinuteEntryAndExitChecks
+--- PASS: TestManualAutomaticLunarSchedulesMinuteEntryAndExitChecks (0.00s)
+=== RUN   TestManualAutomaticLunarStopOverrideSuppressesMinuteChecks
+--- PASS: TestManualAutomaticLunarStopOverrideSuppressesMinuteChecks (0.00s)
+=== RUN   TestSmoothRampAndLunarNextEvaluation
+--- PASS: TestSmoothRampAndLunarNextEvaluation (0.00s)
+=== RUN   TestActiveTimedModeIntensityBoundaries
+=== RUN   TestActiveTimedModeIntensityBoundaries/feed/intensity-0
+=== RUN   TestActiveTimedModeIntensityBoundaries/feed/intensity-1
+=== RUN   TestActiveTimedModeIntensityBoundaries/feed/intensity-100
+=== RUN   TestActiveTimedModeIntensityBoundaries/feed/intensity-101
+=== RUN   TestActiveTimedModeIntensityBoundaries/maintenance/intensity-0
+=== RUN   TestActiveTimedModeIntensityBoundaries/maintenance/intensity-1
+=== RUN   TestActiveTimedModeIntensityBoundaries/maintenance/intensity-100
+=== RUN   TestActiveTimedModeIntensityBoundaries/maintenance/intensity-101
+--- PASS: TestActiveTimedModeIntensityBoundaries (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/feed/intensity-0 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/feed/intensity-1 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/feed/intensity-100 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/feed/intensity-101 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/maintenance/intensity-0 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/maintenance/intensity-1 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/maintenance/intensity-100 (0.00s)
+    --- PASS: TestActiveTimedModeIntensityBoundaries/maintenance/intensity-101 (0.00s)
+=== RUN   TestExpiredAndFutureTimedModesRemainBoundaryDriven
+=== RUN   TestExpiredAndFutureTimedModesRemainBoundaryDriven/expired
+=== RUN   TestExpiredAndFutureTimedModesRemainBoundaryDriven/future
+--- PASS: TestExpiredAndFutureTimedModesRemainBoundaryDriven (0.00s)
+    --- PASS: TestExpiredAndFutureTimedModesRemainBoundaryDriven/expired (0.00s)
+    --- PASS: TestExpiredAndFutureTimedModesRemainBoundaryDriven/future (0.00s)
+=== RUN   TestLunarActivationGatesAndModePrecedence
+=== RUN   TestLunarActivationGatesAndModePrecedence/automatic_enable
+=== RUN   TestLunarActivationGatesAndModePrecedence/manual_activation_while_config_disabled
+=== RUN   TestLunarActivationGatesAndModePrecedence/automatic_stop_override
+=== RUN   TestLunarActivationGatesAndModePrecedence/outside_lunar_window
+=== RUN   TestLunarActivationGatesAndModePrecedence/schedule_threshold
+=== RUN   TestLunarActivationGatesAndModePrecedence/manual_output_without_lunar_activation
+=== RUN   TestLunarActivationGatesAndModePrecedence/manual_output_replaced_while_lunar_active
+=== RUN   TestLunarActivationGatesAndModePrecedence/ramp_overlay_while_automatic_config_disabled
+=== RUN   TestLunarActivationGatesAndModePrecedence/feed_suppresses_steady_lunar
+=== RUN   TestLunarActivationGatesAndModePrecedence/maintenance_suppresses_steady_lunar
+--- PASS: TestLunarActivationGatesAndModePrecedence (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/automatic_enable (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/manual_activation_while_config_disabled (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/automatic_stop_override (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/outside_lunar_window (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/schedule_threshold (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/manual_output_without_lunar_activation (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/manual_output_replaced_while_lunar_active (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/ramp_overlay_while_automatic_config_disabled (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/feed_suppresses_steady_lunar (0.00s)
+    --- PASS: TestLunarActivationGatesAndModePrecedence/maintenance_suppresses_steady_lunar (0.00s)
+=== RUN   TestLunarAPIActionsAreSingleEvaluations
+--- PASS: TestLunarAPIActionsAreSingleEvaluations (0.00s)
+=== RUN   TestLegacyRuntimeJSONDefaultsLunarActiveToFalse
+--- PASS: TestLegacyRuntimeJSONDefaultsLunarActiveToFalse (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/automation	1.095s
+=== RUN   TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair
+=== RUN   TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/missing_cert
+=== RUN   TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/missing_key
+=== RUN   TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/unreadable_cert_path
+=== RUN   TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/unreadable_key_path
+--- PASS: TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair (0.02s)
+    --- PASS: TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/missing_cert (0.00s)
+    --- PASS: TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/missing_key (0.00s)
+    --- PASS: TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/unreadable_cert_path (0.00s)
+    --- PASS: TestSecurityConfigStandaloneDefaultsAndRequiresReadablePrivatePair/unreadable_key_path (0.00s)
+=== RUN   TestSecurityConfigRequiresPrivateTLSKeyPermissions
+--- PASS: TestSecurityConfigRequiresPrivateTLSKeyPermissions (0.00s)
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/single
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/masked
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/multiple
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject__
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_not-a-cidr
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_127.0.0.1
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_127.0.0.1/32,
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_::/0
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_0.0.0.0/0
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_224.0.0.0/4
+=== RUN   TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_::ffff:192.168.1.1/128
+--- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/single (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/masked (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/multiple (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_ (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject__ (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_not-a-cidr (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_127.0.0.1 (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_127.0.0.1/32, (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_::/0 (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_0.0.0.0/0 (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_224.0.0.0/4 (0.00s)
+    --- PASS: TestSecurityConfigTrustedProxyRequiresSpecificValidCIDRs/reject_::ffff:192.168.1.1/128 (0.00s)
+=== RUN   TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS
+=== RUN   TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS/loopback_127.0.0.1
+=== RUN   TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS/loopback_::1
+--- PASS: TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS (0.01s)
+    --- PASS: TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS/loopback_127.0.0.1 (0.00s)
+    --- PASS: TestSecurityConfigInsecureDevelopmentRequiresLoopbackAndNoTLS/loopback_::1 (0.00s)
+=== RUN   TestSecurityConfigAdminPasswordIsOnlyAFilePathAndMustBeAbsolute
+--- PASS: TestSecurityConfigAdminPasswordIsOnlyAFilePathAndMustBeAbsolute (0.02s)
+=== RUN   TestSecurityConfigDoesNotRequireTLSOrInspectProxyCIDRsOutsideTheirMode
+--- PASS: TestSecurityConfigDoesNotRequireTLSOrInspectProxyCIDRsOutsideTheirMode (0.00s)
+=== RUN   TestParseDefaultsAndHTTPBind
+--- PASS: TestParseDefaultsAndHTTPBind (0.00s)
+=== RUN   TestParseConfiguredValues
+--- PASS: TestParseConfiguredValues (0.01s)
+=== RUN   TestParseRejectsInvalidConfiguration
+=== RUN   TestParseRejectsInvalidConfiguration/missing_HTTP_host
+=== RUN   TestParseRejectsInvalidConfiguration/bad_timezone
+=== RUN   TestParseRejectsInvalidConfiguration/bad_lamp_IP
+=== RUN   TestParseRejectsInvalidConfiguration/unspecified_lamp_IP
+=== RUN   TestParseRejectsInvalidConfiguration/multicast_lamp_IP
+=== RUN   TestParseRejectsInvalidConfiguration/broadcast_lamp_IP
+=== RUN   TestParseRejectsInvalidConfiguration/bad_lamp_port
+=== RUN   TestParseRejectsInvalidConfiguration/bad_bind_IP
+=== RUN   TestParseRejectsInvalidConfiguration/zero_timeout
+=== RUN   TestParseRejectsInvalidConfiguration/bad_HTTP_host
+=== RUN   TestParseRejectsInvalidConfiguration/broadcast_HTTP_host
+=== RUN   TestParseRejectsInvalidConfiguration/bad_HTTP_port
+=== RUN   TestParseRejectsInvalidConfiguration/relative_data_dir
+=== RUN   TestParseRejectsInvalidConfiguration/bad_log_level
+--- PASS: TestParseRejectsInvalidConfiguration (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/missing_HTTP_host (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_timezone (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_lamp_IP (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/unspecified_lamp_IP (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/multicast_lamp_IP (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/broadcast_lamp_IP (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_lamp_port (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_bind_IP (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/zero_timeout (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_HTTP_host (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/broadcast_HTTP_host (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_HTTP_port (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/relative_data_dir (0.00s)
+    --- PASS: TestParseRejectsInvalidConfiguration/bad_log_level (0.00s)
+=== RUN   TestPrepareDataDirCreatesWritableDirectory
+--- PASS: TestPrepareDataDirCreatesWritableDirectory (0.04s)
+=== RUN   TestPrepareDataDirRejectsUnsafeModeAndSymlink
+--- PASS: TestPrepareDataDirRejectsUnsafeModeAndSymlink (0.02s)
+=== RUN   TestPrepareDataDirOwnerAndOverridePolicy
+    config_test.go:172: foreign-owner chown coverage requires root
+--- SKIP: TestPrepareDataDirOwnerAndOverridePolicy (0.02s)
+=== RUN   TestPrepareDataDirRejectsUnwritableExistingDirectory
+--- PASS: TestPrepareDataDirRejectsUnwritableExistingDirectory (0.00s)
+=== RUN   TestParseDataDirForeignOwnerOverrideIsStrictBoolean
+--- PASS: TestParseDataDirForeignOwnerOverrideIsStrictBoolean (0.03s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/config	1.268s
+?   	github.com/bitbarista/k7-led-controller/docker-controller/internal/contracts	[no test files]
+=== RUN   TestChannelsValidateSupportedRange
+--- PASS: TestChannelsValidateSupportedRange (0.00s)
+=== RUN   TestScheduleValidateRequiresOrderedPoints
+--- PASS: TestScheduleValidateRequiresOrderedPoints (0.00s)
+=== RUN   TestDeviceModelValidate
+--- PASS: TestDeviceModelValidate (0.00s)
+=== RUN   TestControllerConfigValidateSupportsFirmwareMasterRange
+--- PASS: TestControllerConfigValidateSupportsFirmwareMasterRange (0.00s)
+=== RUN   TestControllerConfigValidateEnforcesFirmwareModeRanges
+--- PASS: TestControllerConfigValidateEnforcesFirmwareModeRanges (0.00s)
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-4
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-4
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-5
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-5
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-6
+=== RUN   TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-6
+--- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-4 (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-4 (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-5 (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-5 (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/schedule-channel-6 (0.00s)
+    --- PASS: TestModelSpecificValidationRejectsMiniUnusedScheduleAndManualChannels/manual-channel-6 (0.00s)
+=== RUN   TestModelSpecificValidationPreservesAllProChannels
+--- PASS: TestModelSpecificValidationPreservesAllProChannels (0.00s)
+=== RUN   TestMiniLegacyChannelLimitsRemainRangeValidAndCompatible
+--- PASS: TestMiniLegacyChannelLimitsRemainRangeValidAndCompatible (0.00s)
+=== RUN   TestRuntimeStateLunarActiveIsAdditiveAndIndependent
+--- PASS: TestRuntimeStateLunarActiveIsAdditiveAndIndependent (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/domain	1.095s
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_open
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_pre-sync
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/file_write
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/disk_full
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/file_sync
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/rename
+=== RUN   TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_sync_after_rename_rollback
+--- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess (0.11s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_open (0.00s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_pre-sync (0.00s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/file_write (0.01s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/disk_full (0.01s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/file_sync (0.01s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/rename (0.03s)
+    --- PASS: TestAtomicReplaceFaultsNeverReportDurableSuccess/directory_sync_after_rename_rollback (0.05s)
+=== RUN   TestAtomicReplaceDirectorySyncFailureWithoutPriorRestoresAbsence
+--- PASS: TestAtomicReplaceDirectorySyncFailureWithoutPriorRestoresAbsence (0.02s)
+=== RUN   TestAtomicReplaceRollbackFailureIsReported
+--- PASS: TestAtomicReplaceRollbackFailureIsReported (0.03s)
+=== RUN   TestFileStoreRejectsUnsafeExistingFile
+=== RUN   TestFileStoreRejectsUnsafeExistingFile/-rw-r--r--
+=== RUN   TestFileStoreRejectsUnsafeExistingFile/-rw-rw----
+--- PASS: TestFileStoreRejectsUnsafeExistingFile (0.01s)
+    --- PASS: TestFileStoreRejectsUnsafeExistingFile/-rw-r--r-- (0.00s)
+    --- PASS: TestFileStoreRejectsUnsafeExistingFile/-rw-rw---- (0.00s)
+=== RUN   TestAuthStateStoreRoundTripPrivateFileAndRestart
+--- PASS: TestAuthStateStoreRoundTripPrivateFileAndRestart (0.02s)
+=== RUN   TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema
+=== RUN   TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/plaintext
+=== RUN   TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/wrong_iteration_count
+=== RUN   TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/short_key
+=== RUN   TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/future_schema
+--- PASS: TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema (0.01s)
+    --- PASS: TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/plaintext (0.00s)
+    --- PASS: TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/wrong_iteration_count (0.00s)
+    --- PASS: TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/short_key (0.00s)
+    --- PASS: TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema/future_schema (0.00s)
+=== RUN   TestAuthStateStoreFailedSavePreservesPreviousState
+--- PASS: TestAuthStateStoreFailedSavePreservesPreviousState (0.05s)
+=== RUN   TestAuthStateSchemaContainsOnlyAllowedFields
+--- PASS: TestAuthStateSchemaContainsOnlyAllowedFields (0.00s)
+=== RUN   TestFileStoreAtomicRoundTripAndPrivatePermissions
+--- PASS: TestFileStoreAtomicRoundTripAndPrivatePermissions (0.02s)
+=== RUN   TestFileStoreMigratesLegacySnapshotAndRuntimeManualOutput
+--- PASS: TestFileStoreMigratesLegacySnapshotAndRuntimeManualOutput (0.01s)
+=== RUN   TestFileStoreRejectsFutureSchemaAndInvalidSnapshot
+=== RUN   TestFileStoreRejectsFutureSchemaAndInvalidSnapshot/future_schema
+=== RUN   TestFileStoreRejectsFutureSchemaAndInvalidSnapshot/invalid_schedule
+--- PASS: TestFileStoreRejectsFutureSchemaAndInvalidSnapshot (0.01s)
+    --- PASS: TestFileStoreRejectsFutureSchemaAndInvalidSnapshot/future_schema (0.01s)
+    --- PASS: TestFileStoreRejectsFutureSchemaAndInvalidSnapshot/invalid_schedule (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/persistence	1.387s
+=== RUN   TestSharedCommandFrameVectors
+=== RUN   TestSharedCommandFrameVectors/sync_time
+=== RUN   TestSharedCommandFrameVectors/set_mode_auto
+=== RUN   TestSharedCommandFrameVectors/set_manual
+=== RUN   TestSharedCommandFrameVectors/preview
+=== RUN   TestSharedCommandFrameVectors/push_schedule
+=== RUN   TestSharedCommandFrameVectors/read_state
+--- PASS: TestSharedCommandFrameVectors (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/sync_time (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/set_mode_auto (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/set_manual (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/preview (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/push_schedule (0.00s)
+    --- PASS: TestSharedCommandFrameVectors/read_state (0.00s)
+=== RUN   TestSharedUTCAndCompleteScheduleVectors
+--- PASS: TestSharedUTCAndCompleteScheduleVectors (0.00s)
+=== RUN   TestSharedReadResponseVectors
+=== RUN   TestSharedReadResponseVectors/rows_0
+=== RUN   TestSharedReadResponseVectors/rows_1
+=== RUN   TestSharedReadResponseVectors/rows_23
+=== RUN   TestSharedReadResponseVectors/rows_24
+--- PASS: TestSharedReadResponseVectors (0.00s)
+    --- PASS: TestSharedReadResponseVectors/rows_0 (0.00s)
+    --- PASS: TestSharedReadResponseVectors/rows_1 (0.00s)
+    --- PASS: TestSharedReadResponseVectors/rows_23 (0.00s)
+    --- PASS: TestSharedReadResponseVectors/rows_24 (0.00s)
+=== RUN   TestSharedMalformedResponseVectors
+=== RUN   TestSharedMalformedResponseVectors/truncated_header
+=== RUN   TestSharedMalformedResponseVectors/truncated_schedule_row
+=== RUN   TestSharedMalformedResponseVectors/bad_response_magic
+=== RUN   TestSharedMalformedResponseVectors/bad_terminator
+=== RUN   TestSharedMalformedResponseVectors/row_count_above_24
+--- PASS: TestSharedMalformedResponseVectors (0.00s)
+    --- PASS: TestSharedMalformedResponseVectors/truncated_header (0.00s)
+    --- PASS: TestSharedMalformedResponseVectors/truncated_schedule_row (0.00s)
+    --- PASS: TestSharedMalformedResponseVectors/bad_response_magic (0.00s)
+    --- PASS: TestSharedMalformedResponseVectors/bad_terminator (0.00s)
+    --- PASS: TestSharedMalformedResponseVectors/row_count_above_24 (0.00s)
+=== RUN   TestFrameEncodingPreservesWireOrder
+--- PASS: TestFrameEncodingPreservesWireOrder (0.00s)
+=== RUN   TestDecodeStateAndRejectMalformedFrames
+=== RUN   TestDecodeStateAndRejectMalformedFrames/oversized_count
+=== RUN   TestDecodeStateAndRejectMalformedFrames/channel_bounds
+=== RUN   TestDecodeStateAndRejectMalformedFrames/row_time
+=== RUN   TestDecodeStateAndRejectMalformedFrames/oversized_name
+=== RUN   TestDecodeStateAndRejectMalformedFrames/unknown_model
+=== RUN   TestDecodeStateAndRejectMalformedFrames/magic
+=== RUN   TestDecodeStateAndRejectMalformedFrames/terminator
+=== RUN   TestDecodeStateAndRejectMalformedFrames/truncated_terminator
+--- PASS: TestDecodeStateAndRejectMalformedFrames (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/oversized_count (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/channel_bounds (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/row_time (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/oversized_name (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/unknown_model (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/magic (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/terminator (0.00s)
+    --- PASS: TestDecodeStateAndRejectMalformedFrames/truncated_terminator (0.00s)
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/#00
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/r
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrrr
+=== RUN   TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrrrr
+--- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/#00 (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/r (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrrr (0.00s)
+    --- PASS: TestDecodeStateAcceptsEveryBoundedScheduleRowCount/rrrrrrrrrrrrrrrrrrrrrrrr (0.00s)
+=== RUN   TestDecodeStateAcceptsVariableBoundedModelNameLengths
+--- PASS: TestDecodeStateAcceptsVariableBoundedModelNameLengths (0.00s)
+=== RUN   TestReadStateHandlesFragmentedTCPResponse
+--- PASS: TestReadStateHandlesFragmentedTCPResponse (0.01s)
+=== RUN   TestReadStateDoesNotInterpretUnverifiedEchoBytes
+=== RUN   TestReadStateDoesNotInterpretUnverifiedEchoBytes/no_echo
+=== RUN   TestReadStateDoesNotInterpretUnverifiedEchoBytes/unmarked_echo
+=== RUN   TestReadStateDoesNotInterpretUnverifiedEchoBytes/marker-like_echo
+=== RUN   TestReadStateDoesNotInterpretUnverifiedEchoBytes/embedded_marker
+--- PASS: TestReadStateDoesNotInterpretUnverifiedEchoBytes (0.00s)
+    --- PASS: TestReadStateDoesNotInterpretUnverifiedEchoBytes/no_echo (0.00s)
+    --- PASS: TestReadStateDoesNotInterpretUnverifiedEchoBytes/unmarked_echo (0.00s)
+    --- PASS: TestReadStateDoesNotInterpretUnverifiedEchoBytes/marker-like_echo (0.00s)
+    --- PASS: TestReadStateDoesNotInterpretUnverifiedEchoBytes/embedded_marker (0.00s)
+=== RUN   TestReadStateRejectsOversizedResponsePrefix
+--- PASS: TestReadStateRejectsOversizedResponsePrefix (0.00s)
+=== RUN   TestReadStateCancellationReleasesCommandOwner
+--- PASS: TestReadStateCancellationReleasesCommandOwner (0.00s)
+=== RUN   TestReadStateDeadlineCancellationIsNotOverwritten
+--- PASS: TestReadStateDeadlineCancellationIsNotOverwritten (0.03s)
+=== RUN   TestReadStateReturnsIncompleteScheduleWithoutBlockingStatus
+--- PASS: TestReadStateReturnsIncompleteScheduleWithoutBlockingStatus (0.00s)
+=== RUN   TestCanceledQueuedCommandDoesNotReachLamp
+--- PASS: TestCanceledQueuedCommandDoesNotReachLamp (0.07s)
+=== RUN   TestReadStateDeadlineReturnsOfflineError
+--- PASS: TestReadStateDeadlineReturnsOfflineError (0.02s)
+=== RUN   TestClockAndSchedulePayloadsUseUTC
+--- PASS: TestClockAndSchedulePayloadsUseUTC (0.00s)
+=== RUN   TestConcurrentCommandsAreSerializedAndReportNoAckConfidence
+--- PASS: TestConcurrentCommandsAreSerializedAndReportNoAckConfidence (0.00s)
+=== RUN   TestPushScheduleUsesSingleAttemptAndScheduleCommand
+--- PASS: TestPushScheduleUsesSingleAttemptAndScheduleCommand (0.00s)
+=== RUN   TestConfigValidation
+--- PASS: TestConfigValidation (0.00s)
+=== RUN   TestStatusSnapshotDoesNotExposeMutableTimestamps
+--- PASS: TestStatusSnapshotDoesNotExposeMutableTimestamps (0.00s)
+=== RUN   TestWriteDeadlineAndSourceBindError
+--- PASS: TestWriteDeadlineAndSourceBindError (0.02s)
+=== RUN   TestRetryBoundedAndStatusOffline
+--- PASS: TestRetryBoundedAndStatusOffline (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/internal/transport	1.262s
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/mini-midnight-start
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/mini-last-minute
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/pro-midnight-start
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/pro-last-minute
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/mini-schedule-shift-and-acclimation
+=== RUN   TestProductionEvaluatorConsumesAuditParityCorpus/pro-siesta-master-lunar-order
+--- PASS: TestProductionEvaluatorConsumesAuditParityCorpus (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/mini-midnight-start (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/mini-last-minute (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/pro-midnight-start (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/pro-last-minute (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/mini-schedule-shift-and-acclimation (0.00s)
+    --- PASS: TestProductionEvaluatorConsumesAuditParityCorpus/pro-siesta-master-lunar-order (0.00s)
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/standalone-without-tls
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/standalone-https
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/trusted-proxy
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/trusted-proxy-missing-peer-list
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/development-loopback
+=== RUN   TestAPIApprovedSecurityModesFailClosedAndProtectMutations/development-lan-bind
+--- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations (6.88s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/standalone-without-tls (0.00s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/standalone-https (2.38s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/trusted-proxy (2.26s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/trusted-proxy-missing-peer-list (0.00s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/development-loopback (2.24s)
+    --- PASS: TestAPIApprovedSecurityModesFailClosedAndProtectMutations/development-lan-bind (0.00s)
+=== RUN   TestProductionTransportCancellationDoesNotPromoteAttemptToAcknowledgement
+--- PASS: TestProductionTransportCancellationDoesNotPromoteAttemptToAcknowledgement (0.15s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/audit	8.140s
+=== RUN   TestProductionTransportConsumesSimulatorSchedules
+=== RUN   TestProductionTransportConsumesSimulatorSchedules/rows-0
+=== RUN   TestProductionTransportConsumesSimulatorSchedules/rows-1
+=== RUN   TestProductionTransportConsumesSimulatorSchedules/rows-23
+=== RUN   TestProductionTransportConsumesSimulatorSchedules/rows-24
+--- PASS: TestProductionTransportConsumesSimulatorSchedules (0.00s)
+    --- PASS: TestProductionTransportConsumesSimulatorSchedules/rows-0 (0.00s)
+    --- PASS: TestProductionTransportConsumesSimulatorSchedules/rows-1 (0.00s)
+    --- PASS: TestProductionTransportConsumesSimulatorSchedules/rows-23 (0.00s)
+    --- PASS: TestProductionTransportConsumesSimulatorSchedules/rows-24 (0.00s)
+=== RUN   TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames
+=== RUN   TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/count-25
+=== RUN   TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/bad-magic
+=== RUN   TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/bad-terminator
+=== RUN   TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/disconnect-mid-body
+--- PASS: TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames (0.00s)
+    --- PASS: TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/count-25 (0.00s)
+    --- PASS: TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/bad-magic (0.00s)
+    --- PASS: TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/bad-terminator (0.00s)
+    --- PASS: TestProductionTransportRejectsOversizedAndMalformedSimulatorFrames/disconnect-mid-body (0.00s)
+=== RUN   TestProductionTransportRecoversAfterSimulatorDisconnect
+--- PASS: TestProductionTransportRecoversAfterSimulatorDisconnect (0.00s)
+=== RUN   TestProductionAutomationConsumesESP32GoldenFixtures
+=== RUN   TestProductionAutomationConsumesESP32GoldenFixtures/interpolation-half-hour
+=== RUN   TestProductionAutomationConsumesESP32GoldenFixtures/schedule-shift-acclimation
+=== RUN   TestProductionAutomationConsumesESP32GoldenFixtures/siesta-master-lunar-order-pro
+--- PASS: TestProductionAutomationConsumesESP32GoldenFixtures (0.00s)
+    --- PASS: TestProductionAutomationConsumesESP32GoldenFixtures/interpolation-half-hour (0.00s)
+    --- PASS: TestProductionAutomationConsumesESP32GoldenFixtures/schedule-shift-acclimation (0.00s)
+    --- PASS: TestProductionAutomationConsumesESP32GoldenFixtures/siesta-master-lunar-order-pro (0.00s)
+=== RUN   TestProductionAutomationLunarOneShotAndSchedulerState
+--- PASS: TestProductionAutomationLunarOneShotAndSchedulerState (0.00s)
+=== RUN   TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 bootstrap fixture=2.38007875s
+    consumers_test.go:425: race-reliability measurement: consumer PBKDF2 login verification=2.283396167s
+--- PASS: TestProductionAPIStaysResponsiveWhileRealTransportIsBlocked (4.67s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/consumers	5.791s
+=== RUN   TestGoldenFixtureProvenance
+--- PASS: TestGoldenFixtureProvenance (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/parity	1.066s
+=== RUN   TestReadAllModes
+=== RUN   TestReadAllModes/successful_state
+=== RUN   TestReadAllModes/delayed_state
+=== RUN   TestReadAllModes/fragmented_state
+=== RUN   TestReadAllModes/bad_magic
+=== RUN   TestReadAllModes/bad_terminator
+=== RUN   TestReadAllModes/bad_length
+=== RUN   TestReadAllModes/mid-response_disconnect
+--- PASS: TestReadAllModes (0.05s)
+    --- PASS: TestReadAllModes/successful_state (0.00s)
+    --- PASS: TestReadAllModes/delayed_state (0.02s)
+    --- PASS: TestReadAllModes/fragmented_state (0.03s)
+    --- PASS: TestReadAllModes/bad_magic (0.00s)
+    --- PASS: TestReadAllModes/bad_terminator (0.00s)
+    --- PASS: TestReadAllModes/bad_length (0.00s)
+    --- PASS: TestReadAllModes/mid-response_disconnect (0.00s)
+=== RUN   TestReadResponseSupportsAdvertisedScheduleCounts
+=== RUN   TestReadResponseSupportsAdvertisedScheduleCounts/rows_0
+=== RUN   TestReadResponseSupportsAdvertisedScheduleCounts/rows_1
+=== RUN   TestReadResponseSupportsAdvertisedScheduleCounts/rows_23
+=== RUN   TestReadResponseSupportsAdvertisedScheduleCounts/rows_24
+--- PASS: TestReadResponseSupportsAdvertisedScheduleCounts (0.00s)
+    --- PASS: TestReadResponseSupportsAdvertisedScheduleCounts/rows_0 (0.00s)
+    --- PASS: TestReadResponseSupportsAdvertisedScheduleCounts/rows_1 (0.00s)
+    --- PASS: TestReadResponseSupportsAdvertisedScheduleCounts/rows_23 (0.00s)
+    --- PASS: TestReadResponseSupportsAdvertisedScheduleCounts/rows_24 (0.00s)
+=== RUN   TestStartRejectsMoreThanTwentyFourScheduleRows
+--- PASS: TestStartRejectsMoreThanTwentyFourScheduleRows (0.00s)
+=== RUN   TestSilentTimeoutAndClose
+--- PASS: TestSilentTimeoutAndClose (0.02s)
+=== RUN   TestRefusalAndRecovery
+--- PASS: TestRefusalAndRecovery (0.00s)
+=== RUN   TestResponseUnknownCommandsDoNotInventACK
+--- PASS: TestResponseUnknownCommandsDoNotInventACK (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/simulator	1.130s
+=== RUN   TestStaticHealthProviderReturnsOfflineSnapshotsWithoutLampDependency
+--- PASS: TestStaticHealthProviderReturnsOfflineSnapshotsWithoutLampDependency (0.00s)
+PASS
+ok  	github.com/bitbarista/k7-led-controller/docker-controller/tests/testsupport	1.062s
+real 22.32
+user 38.20
+sys 1.55
