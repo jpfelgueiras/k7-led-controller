@@ -4,6 +4,8 @@
 **Result:** **NOT READY / NO-GO**
 **Scope:** Gate A readiness. D1 and D3 software validations are complete on the exact RC3 image. D1 passed `STA_UNSYNC` suppression/restoration and current output reconciliation on recovered records; its raw API JSON and later kernel sample were lost and are disclosed. D3 passed a full 60.012-second isolated simulator outage spanning a nonzero Siesta transition, followed by current-value 10 reconciliation. The outage started nine seconds before the boundary rather than the nominal 30 seconds. The mock does not ACK and output remains unknown. VM 114 was restored to `baseline-isolated` and reverified. C-35 remains partial; no physical validation occurred; Gate A remains NO-GO.
 
+**A0 handoff:** See the [physical readiness, one-shot procedure and runner blocker](31-stage13-layered-physical-validation-proposal.md) and [consolidated owner checkpoint](21-stage13-owner-decisions.md#gate-a-immediate-owner-checkpoint). Current Gate A criteria and NO-GO decision still apply.
+
 ## Baseline and evidence status
 
 - Runtime candidate remains source `e801e7317f529deeb7a394838575a44f3ba3fa4f`; RC3 archive and platform identities are preserved in Stage 12 evidence. No rebuild or artifact mutation occurred.

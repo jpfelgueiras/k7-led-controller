@@ -90,3 +90,16 @@ The owner selected the bounded guest-only method described above for D1/D3. This
 | Risk acceptance / criterion change | None |
 | Gate status | Gates A–E remain NO-GO |
 | Artifact status | RC3 preserved; no rebuild, publication or replacement |
+
+## Gate A immediate owner checkpoint
+
+All decisions below are pending. The [A0 procedure and runner contract](31-stage13-layered-physical-validation-proposal.md) describe the proposed controls. Keep the existing bench conditions for all other cases.
+
+| ID | Decision and recommendation | Why | Approval enables | Deferral means | Blocks |
+|---|---|---|---|---|---|
+| A0-H | Approve the minimum read-only sidecar implementation and isolated verification (2–3 hours). | The existing probe sends the correct literal but lacks physical mode gating, route isolation, interruption cleanup and failure evidence. | Implement and verify the runner against synthetic peers. No lamp access. | Keep the D15-A0 execution decision pending. | A0 |
+| D15-A0-S | Approve the A0-only in-place amendment and isolation design. Use one attentive owner with independent cutoff and one allowlisted read. Defer optical/multi-person/isolated-bench requirements and unknown V4 firmware/map for this read. | The known command is a state read while RC3 stays stopped. Remaining immediate risks are wrong target, unintended traffic, and temporary AP/OEM contention. | Review the filled private sheet against the amended A0 criteria. | Existing formal bench conditions remain, so the proposed installed-lamp procedure cannot run. | A0 in place |
+| C-35-A0 | Approve the written A0-only disposition. Keep C-35 partial and explicitly revisit it for any RC3-driven physical test. | A0 has no clock-dependent or output-changing path and uses monotonic bounds. | Apply the A0 exception after other entry checks pass. | Current Gate A clock criterion continues to block this proposed A0. | A0 formal entry, separately A2 and later gates |
+| D15-A0 | Once A0-H is verified and the other A0 decisions are recorded, separately approve the filled run sheet, one VM 111 association, one read and cleanup during an exact supervised window. | Physical target, SSID/BSSID, credential path if required, source/subnet, pre-test OEM state, cutoff/recovery, reviewed runner revision and run conditions must be pinned. | Execute only the specified A0 window, including temporary VM isolation and cleanup. | No physical association or TCP activity. | A0 execution |
+
+At this checkpoint, authorize **A0-H** first. The owner may record **D15-A0-S** and **C-35-A0** in the same response. Reserve **D15-A0** for the verified runner and completed run sheet. If temporary service inhibition is needed after reviewing startup triggers, include the exact reversible changes in that sheet. D15-A1 and D15-A2 require separate case approvals after their prerequisites are verified. No decision above grants D16 or advances a gate.
