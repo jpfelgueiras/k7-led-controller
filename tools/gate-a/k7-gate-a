@@ -1,0 +1,638 @@
+#!/usr/bin/env python3
+"""Gate A0: one fixed K7 state read with a bounded Linux association."""
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
+
+HERE = Path(__file__).resolve().parent
+PROBE = HERE / "../../docs/docker-controller/reports/audit/stage13-support/read-only-k7-probe.py"
+if (HERE / "read-only-k7-probe.py").is_file():  # Reviewed standalone deployment.
+    PROBE = HERE / "read-only-k7-probe.py"
+spec = importlib.util.spec_from_file_location("k7_read_only", PROBE)
+probe = importlib.util.module_from_spec(spec)
+sys.dont_write_bytecode = True
+spec.loader.exec_module(probe)
+
+HOST, PORT = "192.168.4.1", 8266
+UNIT = "k7-gate-a0.service"
+PHYSICAL_ROOT = Path("/var/lib/k7-gate-a")
+POLICY = "D15-A0"
+CHECKPOINTS = ("baseline", "post-associate", "post-query", "restored")
+RESULTS = ("PASS", "FAIL", "UNCERTAIN", "ABORT")
+TOOLS = {
+    "ip": "/usr/sbin/ip", "iw": "/usr/sbin/iw", "nft": "/usr/sbin/nft",
+    "nmcli": "/usr/bin/nmcli", "tcpdump": "/usr/bin/tcpdump",
+    "systemctl": "/usr/bin/systemctl", "systemd-run": "/usr/bin/systemd-run",
+    "resolvectl": "/usr/bin/resolvectl", "docker": "/usr/bin/docker",
+    "ss": "/usr/bin/ss", "ps": "/usr/bin/ps",
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def command(*args, deadline=None, limit=3, stdin=None, check=True):
+    if deadline is not None:
+        limit = min(limit, deadline - time.monotonic())
+    if limit <= 0:
+        raise TimeoutError("operation deadline reached")
+    return subprocess.run(
+        [TOOLS[args[0]], *args[1:]], input=stdin, text=True, capture_output=True,
+        timeout=limit, check=check, env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"},
+    )
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def write_new(path, value):
+    fd, pending = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as out:
+            json.dump(value, out, sort_keys=True)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        os.link(pending, path)
+        sync_directory(path.parent)
+    finally:
+        os.unlink(pending)
+
+
+def event(run, name, **details):
+    line = json.dumps({"utc": utc(), "monotonic": time.monotonic(), "event": name,
+                       **details}, sort_keys=True).encode() + b"\n"
+    fd = os.open(run / "events.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "ab", buffering=0) as out:
+        require(out.write(line) == len(line), "short evidence write")
+        os.fsync(out.fileno())
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def private(path, directory=False):
+    require(path.is_absolute() and path.resolve() == path
+            and re.fullmatch(r"/[A-Za-z0-9_./-]+", str(path)), "use a canonical, shell-safe absolute path")
+    st = path.stat()
+    require(st.st_uid == os.geteuid() and st.st_mode & 0o777 == (0o700 if directory else 0o600)
+            and (path.is_dir() if directory else path.is_file()), f"wrong owner, type or mode: {path}")
+    if os.geteuid() == 0:
+        for parent in path.parents:
+            st = parent.stat()
+            require(st.st_uid == 0 and not st.st_mode & 0o022, f"untrusted parent: {parent}")
+    return path
+
+
+def require_physical_host():
+    require(sys.platform == "linux" and os.geteuid() == 0, "physical mode requires reviewed root deployment on Linux")
+    for path in (Path(__file__).resolve(), PROBE.resolve()):
+        for component in (path, *path.parents):
+            st = component.stat()
+            require(st.st_uid == 0 and not st.st_mode & 0o022, f"untrusted deployment path: {component}")
+
+
+def validate_sheet(sheet, check_window=True):
+    fields = {"approved", "approval_ref", "expires_utc", "machine_id", "boot_id",
+              "wifi", "ifindex", "management", "ssid", "bssid", "source", "host", "port",
+              "security", "password_file", "operator", "baseline", "recovery",
+              "startup_review", "source_revision", "runner_sha256", "probe_sha256"}
+    require(isinstance(sheet, dict) and set(sheet) == fields, "incorrect A0 sheet schema")
+    require(sheet["approved"] == POLICY, "missing explicit D15-A0 approval")
+    for key in ("approval_ref", "operator", "baseline", "recovery", "startup_review"):
+        require(isinstance(sheet[key], str) and sheet[key].strip() and len(sheet[key]) <= 2048,
+                f"missing or invalid {key}")
+    require(sheet["host"] == HOST and type(sheet["port"]) is int and sheet["port"] == PORT,
+            "only the fixed A0 endpoint is allowed")
+    require(re.fullmatch(r"[a-zA-Z0-9_-]{1,15}", sheet["wifi"])
+            and re.fullmatch(r"[a-zA-Z0-9_-]{1,15}", sheet["management"])
+            and sheet["wifi"] != sheet["management"], "invalid dedicated/management interfaces")
+    require(type(sheet["ifindex"]) is int and sheet["ifindex"] > 0, "invalid interface index")
+    bssid = sheet["bssid"]
+    require(re.fullmatch(r"(?:[a-f0-9]{2}:){5}[a-f0-9]{2}", bssid)
+            and not int(bssid[:2], 16) & 1 and int(bssid.replace(":", ""), 16), "invalid unicast BSSID")
+    require(isinstance(sheet["ssid"], str) and 1 <= len(sheet["ssid"].encode()) <= 32
+            and sheet["ssid"].isprintable() and not sheet["ssid"].startswith("-"), "invalid SSID")
+    source = ipaddress.IPv4Interface(sheet["source"])
+    require(source.network == ipaddress.IPv4Network("192.168.4.0/24")
+            and source.ip not in (ipaddress.IPv4Address(HOST), source.network.network_address,
+                                  source.network.broadcast_address), "invalid dedicated static source")
+    require(sheet["security"] in ("open", "wpa-psk"), "unsupported AP security")
+    if sheet["security"] == "wpa-psk":
+        private(Path(sheet["password_file"]))
+    else:
+        require(sheet["password_file"] is None, "unexpected password file")
+    require(re.fullmatch(r"[0-9a-f]{40}", sheet["source_revision"]), "invalid source revision")
+    require(sheet["runner_sha256"] == digest(Path(__file__)) and sheet["probe_sha256"] == digest(PROBE),
+            "deployed code does not match approval")
+    if check_window:
+        expires = datetime.fromisoformat(sheet["expires_utc"])
+        require(expires.utcoffset() is not None
+                and 0 < (expires - datetime.now(timezone.utc)).total_seconds() <= 1800,
+                "approval expired or expiry is more than 30 minutes away")
+
+
+def ready_host(sheet, deadline=None):
+    require(Path("/etc/machine-id").read_text().strip() == sheet["machine_id"]
+            and Path("/proc/sys/kernel/random/boot_id").read_text().strip() == sheet["boot_id"],
+            "approval does not match guest and boot")
+    wifi = sheet["wifi"]
+    device = Path("/sys/class/net") / wifi
+    require((device / "ifindex").read_text().strip() == str(sheet["ifindex"])
+            and (device / "phy80211").exists()
+            and (device / "device/driver").resolve().name == "rtw_8821ce"
+            and not (device / "master").exists(), "approved dedicated adapter is unavailable")
+    controllers = command("ps", "-eo", "comm=", deadline=deadline).stdout.split()
+    require(not any(name.startswith(("k7-controller", "k7-simulator", "nonzero-k7")) for name in controllers),
+            "controller or simulator process active")
+    listeners = command("ss", "-Htan", deadline=deadline).stdout
+    require(not re.search(r":8266(?:\s|$)", listeners), "unexpected TCP/8266 socket")
+    docker = command("docker", "--host", "unix:///var/run/docker.sock", "ps", "--format",
+                     "{{.Names}} {{.Image}}", deadline=deadline).stdout.splitlines()
+    require(all(re.fullmatch(r"buildx_buildkit_[\w.-]+ moby/buildkit:[\w.-]+", line) for line in docker),
+            "unexpected running container")
+    restart = command("docker", "--host", "unix:///var/run/docker.sock", "ps", "-a", "--format",
+                      "{{.Names}} {{.Status}} {{.Image}}", deadline=deadline).stdout.splitlines()
+    return {"containers": restart, "lamp_sockets": False, "controller_processes": False}
+
+
+def iw_link(wifi, deadline=None):
+    return command("iw", "dev", wifi, "link", deadline=deadline).stdout
+
+
+def routes(*args, deadline=None):
+    return json.loads(command("ip", "-j", *args, deadline=deadline).stdout)
+
+
+def management(sheet, deadline=None):
+    links = routes("link", "show", "dev", sheet["management"], deadline=deadline)
+    require(len(links) == 1 and "LOWER_UP" in links[0]["flags"], "management interface is down")
+    v4 = routes("-4", "route", "show", "default", deadline=deadline)
+    require(v4 and all(route.get("dev") == sheet["management"] for route in v4),
+            "IPv4 default route is not confined to management")
+    return {
+        "default_v4": v4, "default_v6": routes("-6", "route", "show", "default", deadline=deadline),
+        "dns": command("resolvectl", "dns", deadline=deadline).stdout,
+        "domains": command("resolvectl", "domain", deadline=deadline).stdout,
+        "resolver_file": Path("/etc/resolv.conf").read_text(),
+    }
+
+
+def preflight(sheet, deadline=None):
+    validate_sheet(sheet)
+    inventory = ready_host(sheet, deadline)
+    wifi = sheet["wifi"]
+    require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi must start disconnected")
+    connection = command("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", wifi,
+                         deadline=deadline).stdout.strip()
+    require(connection in ("", "--"), "dedicated interface already has an active profile")
+    profiles = command("nmcli", "-t", "-f", "TYPE", "connection", "show", deadline=deadline).stdout
+    require(not any(line in ("wifi", "802-11-wireless") for line in profiles.splitlines()),
+            "existing Wi-Fi profiles need review before A0")
+    tables = command("nft", "list", "tables", deadline=deadline).stdout
+    require(" k7a0_" not in tables, "existing A0 guard requires cleanup")
+    subnet = ipaddress.IPv4Interface(sheet["source"]).network
+    for route in routes("-4", "route", "show", "table", "all", deadline=deadline):
+        destination = route.get("dst", "default")
+        if destination != "default":
+            require(not subnet.overlaps(ipaddress.IPv4Network(destination)), "lamp subnet overlaps existing route")
+    require(not any(entry.get("addr_info") for entry in routes("-4", "addr", "show", "dev", wifi, deadline=deadline)),
+            "Wi-Fi already has an IPv4 address")
+    return {"management": management(sheet, deadline), "inventory": inventory,
+            "wifi": "disconnected", "profiles": profiles.splitlines(),
+            "wifi_up": "UP" in routes("link", "show", "dev", wifi, deadline=deadline)[0]["flags"],
+            "route_before_guard": routes("-4", "route", "get", HOST, deadline=deadline)}
+
+
+def guard_rules(table, wifi, source, host=HOST, port=PORT):
+    address = ipaddress.IPv4Interface(source)
+    return f"""
+table inet {table} {{
+  set permits {{ type mark; flags timeout; }}
+  chain outbound {{
+    type filter hook output priority -150; policy accept;
+    oifname "{wifi}" ip saddr {address.ip} ip daddr {host} tcp dport {port} meta skuid 0 meta mark @permits ct mark set meta mark accept
+    oifname "{wifi}" counter drop
+    ip daddr {address.network} counter drop
+  }}
+  chain inbound {{
+    type filter hook input priority -150; policy accept;
+    iifname "{wifi}" ip saddr {host} ip daddr {address.ip} tcp sport {port} ct state established ct mark @permits accept
+    iifname "{wifi}" counter drop
+  }}
+  chain forwarded {{
+    type filter hook forward priority -150; policy accept;
+    iifname "{wifi}" counter drop
+    oifname "{wifi}" counter drop
+    ip daddr {address.network} counter drop
+  }}
+}}
+"""
+
+
+def socket_query(host, port, run, source=None, wifi=None, mark=None):
+    require(probe.REQUEST == b"\xaa\xa5\x10\x08\xbb", "READ_ALL literal changed")
+    write_new(run / "attempt.json", {"utc": utc(), "host": host, "port": port, "allowed_frame": probe.REQUEST.hex()})
+    deadline = time.monotonic() + 6
+    stream = bytearray()
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conn:
+        if wifi:
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, wifi.encode() + b"\0")
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, struct.pack("=I", mark))
+            conn.bind((source, 0))
+        conn.settimeout(min(0.5, max(0.001, deadline - time.monotonic())))
+        conn.connect((host, port))
+        event(run, "tcp_connected", local=conn.getsockname())
+        conn.settimeout(min(0.5, max(0.001, deadline - time.monotonic())))
+        event(run, "send_intent", frame=probe.REQUEST.hex())
+        conn.sendall(probe.REQUEST)
+        response_deadline = min(deadline, time.monotonic() + 5)
+        event(run, "send_completed", frame=probe.REQUEST.hex())
+        while len(stream) < probe.MAX_READ:
+            remaining = response_deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("READ_ALL response deadline")
+            conn.settimeout(remaining)
+            chunk = conn.recv(min(64, probe.MAX_READ - len(stream)))
+            require(chunk, "peer closed before complete state frame")
+            event(run, "receive", hex=chunk.hex())
+            stream.extend(chunk)
+            frame = probe.get_state_frame(stream)
+            if frame is not None:
+                decoded = probe.decode_state(frame, bytes(stream))
+                require(decoded["model_family"].startswith("K7 Pro "), "response does not identify a generic K7 Pro")
+                write_new(run / "state.json", decoded)
+                return
+    raise ValueError("no complete frame within the response receive bound")
+
+
+def status_gate(run, checkpoint, deadline):
+    write_new(run / f"await-{checkpoint}.json", {"utc": utc()})
+    cutoff = min(deadline, time.monotonic() + 35)
+    while time.monotonic() < cutoff:
+        require(not (run / "abort.json").exists(), "run was aborted")
+        observation = run / f"{checkpoint}.json"
+        if observation.exists():
+            result = read_json(observation)["result"]
+            require(result == "PASS", f"{checkpoint}: {result}")
+            return
+        time.sleep(0.2)
+    raise TimeoutError(f"{checkpoint} was not confirmed")
+
+
+def observe(run, checkpoint, result, note):
+    require((run / f"await-{checkpoint}.json").exists(), "checkpoint is not open")
+    if checkpoint in ("post-associate", "post-query"):
+        require(command("systemctl", "is-active", UNIT, check=False).stdout.strip() == "active"
+                and not (run / "cleanup-start.json").exists(), "live checkpoint expired")
+    require(note.strip() and len(note) <= 2048, "give the operator observation")
+    write_new(run / f"{checkpoint}.json", {"utc": utc(), "result": result, "observation": note})
+
+
+def table_for(run):
+    return "k7a0_" + uuid.UUID(run.name).hex
+
+
+def physical_route(sheet, run, deadline, mark=None):
+    wifi = sheet["wifi"]
+    source = str(ipaddress.IPv4Interface(sheet["source"]).ip)
+    link = iw_link(wifi, deadline)
+    require(re.search(r"^Connected to " + re.escape(sheet["bssid"]) + r"\b", link)
+            and re.search(r"^\s*SSID: " + re.escape(sheet["ssid"]) + r"$", link, re.M),
+            "association is not the approved BSSID and SSID")
+    active = command("nmcli", "-t", "-f", "UUID,DEVICE", "connection", "show", "--active",
+                     deadline=deadline).stdout.splitlines()
+    require(f"{run.name}:{wifi}" in active, "approved temporary profile is not active")
+    require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
+            "management default routes or DNS changed")
+    lookups = []
+    variants = [(), ("from", source)]
+    if mark is not None:
+        variants.append(("from", source, "mark", str(mark)))
+    for options in variants:
+        lookup = routes("-4", "route", "get", HOST, *options, deadline=deadline)
+        require(len(lookup) == 1 and lookup[0].get("dev") == wifi and not lookup[0].get("gateway")
+                and lookup[0].get("prefsrc", lookup[0].get("from")) == source, "unsafe lamp route or source")
+        lookups.append(lookup)
+    event(run, "route_verified", link=link, lookups=lookups)
+
+
+def checked_guard(table, rules=None, deadline=None):
+    current = command("nft", "-s", "list", "table", "inet", table, deadline=deadline).stdout
+    if rules is not None:
+        require(current == rules, "A0 isolation rules changed")
+    return current
+
+
+def join(sheet, run, deadline):
+    wifi = sheet["wifi"]
+    options = [
+        "connection", "add", "type", "wifi", "ifname", wifi, "con-name", f"k7-a0-{run.name}",
+        "save", "no", "autoconnect", "no", "ssid", sheet["ssid"], "--",
+        "connection.uuid", run.name, "802-11-wireless.bssid", sheet["bssid"],
+        "ipv4.method", "manual", "ipv4.addresses", sheet["source"], "ipv4.never-default", "yes",
+        "ipv4.ignore-auto-dns", "yes", "ipv6.method", "disabled",
+    ]
+    if sheet["security"] == "wpa-psk":
+        options += ["802-11-wireless-security.key-mgmt", "wpa-psk",
+                    "802-11-wireless-security.psk-flags", "2"]
+    write_new(run / "join-intent.json", {"utc": utc()})
+    command("nmcli", *options, deadline=deadline)
+    options = ["--wait", "15", "connection", "up", "uuid", run.name, "ifname", wifi]
+    if sheet["password_file"]:
+        options += ["passwd-file", sheet["password_file"]]
+    command("nmcli", *options, deadline=deadline, limit=16)
+
+
+def capture_ready(run, wifi, stack):
+    log = stack.enter_context((run / "capture.log").open("xb"))
+    packet_file = stack.enter_context((run / "traffic.pcap").open("xb"))
+    capture = subprocess.Popen([TOOLS["tcpdump"], "-Z", "root", "-p", "-i", wifi, "-s", "0", "--immediate-mode", "-c", "4096", "-U", "-w", "-"],
+                               stdout=packet_file, stderr=log,
+                               env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"})
+    def stop_capture():
+        if capture.poll() is None:
+            capture.send_signal(signal.SIGINT)
+            try:
+                capture.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                capture.kill()
+                capture.wait()
+    stack.callback(stop_capture)
+    for _ in range(20):
+        if capture.poll() is not None:
+            break
+        pcap = run / "traffic.pcap"
+        if pcap.exists() and pcap.stat().st_size >= 24 and "listening on " in (run / "capture.log").read_text():
+            return capture
+        time.sleep(0.1)
+    raise RuntimeError("packet capture did not start")
+
+
+def sync_capture(run):
+    with (run / "traffic.pcap").open("rb") as pcap:
+        os.fsync(pcap.fileno())
+
+
+def service_context():
+    require(f"/{UNIT}" in Path("/proc/self/cgroup").read_text(), "physical worker requires the bounded A0 unit")
+
+
+def cleanup(run, sheet):
+    if (run / "cleanup.json").exists():
+        return
+    if not (run / "cleanup-start.json").exists():
+        write_new(run / "cleanup-start.json", {"utc": utc()})
+    wifi, table = sheet["wifi"], table_for(run)
+    deadline = time.monotonic() + 7
+    try:
+        if (run / "join-intent.json").exists():
+            # Cut the physical link before relying on D-Bus or touching the guard.
+            command("ip", "link", "set", "dev", wifi, "down", deadline=deadline, limit=1)
+            event(run, "link_cutoff")
+            try:
+                command("nmcli", "--wait", "2", "connection", "down", "uuid", run.name,
+                        limit=2.5, deadline=deadline, check=False)
+            except subprocess.TimeoutExpired:
+                event(run, "profile_down_timed_out")
+            command("nmcli", "--wait", "1", "connection", "delete", "uuid", run.name,
+                    limit=1.5, deadline=deadline, check=False)
+            require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi did not disconnect")
+            profiles = command("nmcli", "-g", "UUID", "connection", "show", deadline=deadline).stdout.splitlines()
+            require(run.name not in profiles, "temporary profile still exists")
+            if (run / "preflight.json").exists():
+                wifi_up = "UP" in routes("link", "show", "dev", wifi, deadline=deadline)[0]["flags"]
+                if wifi_up != read_json(run / "preflight.json")["wifi_up"]:
+                    state = "up" if not wifi_up else "down"
+                    command("ip", "link", "set", "dev", wifi, state, deadline=deadline, limit=1)
+                require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi reconnected during cleanup")
+            require(not any(route.get("dev") == wifi for route in
+                            routes("-4", "route", "show", "table", "all", deadline=deadline)),
+                    "dedicated Wi-Fi still has a route")
+        if (run / "guard-intent.json").exists():
+            if f"table inet {table}\n" in command("nft", "list", "tables", deadline=deadline).stdout:
+                event(run, "guard_final", rules=command("nft", "list", "table", "inet", table, deadline=deadline).stdout)
+                command("nft", "delete", "table", "inet", table, deadline=deadline)
+        if (run / "preflight.json").exists():
+            require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
+                    "management routes or DNS differ after cleanup")
+        write_new(run / "cleanup.json", {"utc": utc(), "result": "pass"})
+        write_new(run / "await-restored.json", {"utc": utc()})
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        event(run, "cleanup_failed", error=error_text(exc))
+        raise
+
+
+def worker(run, sheet):
+    service_context()
+    deadline = time.monotonic() + 90  # Reserve time for VM-local teardown before systemd's ceiling.
+    with contextlib.ExitStack() as stack:
+        try:
+            require(not (run / "abort.json").exists(), "run was aborted")
+            require(read_json(run / "baseline.json")["result"] == "PASS", "positive baseline required")
+            write_new(run / "preflight.json", preflight(sheet, deadline))
+            table = table_for(run)
+            write_new(run / "guard-intent.json", {"utc": utc(), "table": table})
+            command("nft", "-f", "-", stdin=guard_rules(table, sheet["wifi"], sheet["source"]), deadline=deadline)
+            expected = checked_guard(table, deadline=deadline)
+            event(run, "guard_installed", rules=expected)
+            capture = capture_ready(run, sheet["wifi"], stack)
+            require(not (run / "abort.json").exists(), "run was aborted")
+            join(sheet, run, deadline)
+            physical_route(sheet, run, deadline)
+            sync_capture(run)
+            status_gate(run, "post-associate", deadline - 12)
+            validate_sheet(sheet)
+            ready_host(sheet, deadline)
+            require(capture.poll() is None, "capture stopped before query")
+            require(time.monotonic() < deadline - 9, "insufficient query time remaining")
+            mark = secrets.randbelow(0x7ffffffe) + 1
+            physical_route(sheet, run, deadline, mark)
+            checked_guard(table, expected, deadline)
+            require(not (run / "abort.json").exists(), "run was aborted")
+            command("nft", "-f", "-", stdin=f"add element inet {table} permits {{ {mark} timeout 7s }}",
+                    deadline=deadline)
+            try:
+                socket_query(HOST, PORT, run, str(ipaddress.IPv4Interface(sheet["source"]).ip), sheet["wifi"], mark)
+            finally:
+                command("nft", "flush", "set", "inet", table, "permits", deadline=deadline)
+            sync_capture(run)
+            require(capture.poll() is None, "capture stopped during query")
+            status_gate(run, "post-query", deadline)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            event(run, "worker_failed", error=error_text(exc))
+            raise
+        finally:
+            cleanup(run, sheet)
+    require(not (run / "abort.json").exists(), "run was aborted")
+    sync_capture(run)
+    stats = (run / "capture.log").read_text()
+    count = re.search(r"^(\d+) packets? captured$", stats, re.M)
+    require(count and 0 < int(count[1]) < 4096 and re.search(r"^0 packets dropped by kernel$", stats, re.M),
+            "capture loss, packet limit, or missing final statistics")
+    write_new(run / "worker-pass.json", {"utc": utc(), "capture_sha256": digest(run / "traffic.pcap")})
+
+
+def error_text(exc):
+    if isinstance(exc, subprocess.CalledProcessError):
+        return f"{Path(exc.cmd[0]).name} exited {exc.returncode}: {(exc.stderr or '')[:1000]}"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"{Path(exc.cmd[0]).name} timed out"
+    return str(exc)
+
+
+def prepare(root, sheet_path):
+    sheet = read_json(private(sheet_path))
+    preflight(sheet)
+    approval = hashlib.sha256(sheet["approval_ref"].strip().encode()).hexdigest()
+    run = root / str(uuid.uuid4())
+    write_new(root / f"approval-{approval}.json", {"run": run.name, "utc": utc()})
+    run.mkdir(mode=0o700)
+    sync_directory(root)
+    write_new(run / "sheet.json", sheet)
+    event(run, "prepared", phase="A0", mode="physical-read", case="read-all",
+          command=probe.REQUEST.hex(), harness=sheet["source_revision"],
+          rc3_reference="e801e7317f529deeb7a394838575a44f3ba3fa4f (stopped)")
+    write_new(run / "await-baseline.json", {"utc": utc()})
+    return run
+
+
+def start(run, sheet):
+    validate_sheet(sheet)
+    require(not (run / "abort.json").exists(), "run was aborted")
+    require(read_json(run / "baseline.json")["result"] == "PASS", "positive baseline required")
+    require(command("systemctl", "show", "-p", "LoadState", "--value", UNIT).stdout.strip() == "not-found",
+            "previous A0 unit still loaded; inspect before proceeding")
+    write_new(run / "start-consumed.json", {"utc": utc()})
+    runner = str(Path(__file__).resolve())
+    python = "/usr/bin/python3"
+    cleanup_cmd = f"{python} -I -B {runner} physical-read --root {run.parent} _stop {run.name}"
+    try:
+        command("systemd-run", "--quiet", "--no-block", "--collect", f"--unit={UNIT}", "--service-type=exec",
+                "-p", "RuntimeMaxSec=100s", "-p", "TimeoutStopSec=8s", "-p", "UMask=0077",
+                "-p", "KillMode=control-group", "-p", f"ExecStopPost={cleanup_cmd}",
+                python, "-I", "-B", runner, "physical-read", "--root", str(run.parent), "_worker", run.name)
+    except (OSError, subprocess.SubprocessError) as exc:
+        event(run, "launch_failed", error=error_text(exc))
+        raise
+
+
+def show(run):
+    for name in ("baseline", "post-associate", "post-query", "restored"):
+        if (run / f"await-{name}.json").exists():
+            path = run / f"{name}.json"
+            print(f"{name}: {read_json(path)['result'] if path.exists() else 'awaiting observation'}")
+    for name in ("attempt", "state", "cleanup", "worker-pass", "abort"):
+        if (run / f"{name}.json").exists():
+            print(f"{name}: recorded")
+    if (run / "events.jsonl").exists():
+        for line in (run / "events.jsonl").read_text().splitlines():
+            entry = json.loads(line)
+            if entry["event"] in ("launch_failed", "worker_failed", "cleanup_failed", "unit_stop"):
+                print(entry["utc"], entry["event"], entry.get("error", entry.get("result")))
+    print("Physical pass requires review of capture and operator observations.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    modes.add_parser("plan")
+    simulation = modes.add_parser("simulate", allow_abbrev=False)
+    simulation.add_argument("--root", required=True, type=Path)
+    simulation.add_argument("--port", required=True, type=int)
+    physical = modes.add_parser("physical-read", allow_abbrev=False)
+    physical.add_argument("--root", required=True, type=Path)
+    actions = physical.add_subparsers(dest="action", required=True)
+    actions.add_parser("prepare", allow_abbrev=False).add_argument("--sheet", required=True, type=Path)
+    for action in ("observe", "start", "status", "abort", "_worker", "_stop"):
+        sub = actions.add_parser(action, allow_abbrev=False)
+        sub.add_argument("run", type=uuid.UUID)
+        if action == "observe":
+            sub.add_argument("checkpoint", choices=CHECKPOINTS)
+            sub.add_argument("result", choices=RESULTS)
+            sub.add_argument("note")
+    args = parser.parse_args()
+    if args.mode == "plan":
+        print(f"A0: one READ_ALL {probe.REQUEST.hex()} to {HOST}:{PORT}; physical mode needs D15-A0.")
+        return
+    os.umask(0o077)
+    root = private(args.root, directory=True)
+    if args.mode == "simulate":
+        require(1 <= args.port <= 65535, "invalid fixture port")
+        run = root / str(uuid.uuid4())
+        run.mkdir(mode=0o700)
+        sync_directory(root)
+        print(run.name, flush=True)
+        event(run, "prepared", phase="A0", mode="simulate", case="read-all")
+        try:
+            socket_query("127.0.0.1", args.port, run)
+            event(run, "simulation_complete", result="pass")
+        except (OSError, ValueError) as exc:
+            event(run, "simulation_complete", result="fail", error=error_text(exc))
+            raise
+        return
+    require_physical_host()
+    require(root == PHYSICAL_ROOT, f"physical evidence root must be {PHYSICAL_ROOT}")
+    if args.action == "prepare":
+        print(prepare(root, args.sheet).name)
+        return
+    run = private(root / str(args.run), directory=True)
+    sheet = read_json(run / "sheet.json")
+    if args.action == "start":
+        start(run, sheet)
+    elif args.action == "observe":
+        observe(run, args.checkpoint, args.result, args.note)
+    elif args.action == "status":
+        show(run)
+    elif args.action == "abort":
+        if not (run / "abort.json").exists():
+            write_new(run / "abort.json", {"utc": utc()})
+        unit_run = command("systemctl", "show", "-p", "ExecStart", "--value", UNIT, check=False).stdout
+        if str(run.name) in unit_run:
+            command("systemctl", "stop", "--no-block", UNIT)
+    elif args.action == "_worker":
+        worker(run, sheet)
+    else:
+        service_context()
+        event(run, "unit_stop", result=os.environ.get("SERVICE_RESULT"), exit_status=os.environ.get("EXIT_STATUS"))
+        cleanup(run, sheet)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, TypeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"A0: {error_text(exc)}", file=sys.stderr)
+        sys.exit(1)
