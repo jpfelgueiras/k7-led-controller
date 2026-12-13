@@ -698,9 +698,9 @@ Preserve the upstream MIT licence and copyright notices.
 
 ## 14. Git Workflow
 
-The original repository must remain configured as `upstream`.
-
-The user's fork must remain configured as `origin`.
+Keep the original repository configured as `upstream` and the user's fork as
+`origin`. Before a push, verify that `origin` points to the user's fork and
+never push to `upstream`.
 
 Use the repository's existing default branch for upstream
 synchronisation.
@@ -713,7 +713,8 @@ Use isolated Git worktrees and topic branches for approved parallel
 workstreams. Start each from the approved `feature/docker-controller`
 baseline. Do not use the default branch for feature work.
 
-Keep commits small, focused and reviewable.
+Keep commits small, focused and reviewable. Commit completed coherent units
+incrementally, then push meaningful checkpoints to `origin`.
 
 Use descriptive commit messages, preferably following
 Conventional Commits.
@@ -726,21 +727,34 @@ Examples:
     test(docker): validate schedule calculations
     fix(docker): recover from lamp disconnection
 
+Before pushing:
+
+- Inventory all local branches and corresponding remote heads.
+- Review outgoing histories for credentials, secrets, sensitive
+  infrastructure details and large binary artifacts.
+- Run a dry-run push of all local branches.
+- Push all reviewed branches with `git push origin --all` and verify that
+  remote heads match the corresponding local heads.
+- Stop if a remote branch has diverged; do not force or rewrite history.
+
+The owner has authorized pushes of all local branches and their histories to
+the fork. Preserve this authorization in later sessions and use incremental
+commits and pushes. Report the commit SHA, pushed branches, blocked branches
+and any sensitive information identified.
+
 Do not:
 
 - Force push.
 - Rewrite published history.
 - Delete branches.
-- Push directly to the default branch.
 - Automatically merge pull requests.
 - Publish container images.
 - Create releases.
+- Open upstream pull requests.
+- Commit credentials, private keys, temporary secrets or OCI archives.
 
-These actions require explicit user approval.
-
-Do not commit or push changes unless requested.
-
-Preserve existing uncommitted user changes.
+Do not merge branches or publish releases, images or pull requests without
+separate authorization. Preserve existing uncommitted user changes.
 
 ## 15. Development Roadmap
 
