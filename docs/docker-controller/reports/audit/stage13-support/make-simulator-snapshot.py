@@ -32,7 +32,7 @@ def main():
         "schedule_known": True,
         "manual_channels": [0, 0, 0, 0, 0, 0],
         "config": {
-            "device": "pro",
+            "device": "k7pro",
             "schedule": schedule,
             "schedule_shift_minutes": 0,
             "master_brightness": 100,
