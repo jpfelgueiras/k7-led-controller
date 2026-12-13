@@ -1,0 +1,123 @@
+{
+  "archive": {
+    "indexSha256": "ab626f7ae3e0608a9deb70d7d717d6ec96a44ea3ee1ee8ec1775f7fcdeefebd9",
+    "path": "/home/k7dev/k7-validation-evidence/stage11-2-distroless-df139e2-20261213T0924Z/k7-controller.oci",
+    "sha256": "3a5983154121ffe50b6b757d08d5fc41a47b6993cdbb1ff83e9d23ad19378b63"
+  },
+  "databaseUpdate": {
+    "command": [
+      "trivy",
+      "image",
+      "--download-db-only"
+    ],
+    "exitCode": 0,
+    "stderr": "2026-12-13T16:32:56Z\tINFO\t[vulndb] Need to update DB\n2026-12-13T16:32:56Z\tINFO\t[vulndb] Downloading vulnerability DB...\n2026-12-13T16:32:56Z\tINFO\t[vulndb] Downloading artifact...\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n1.71 MiB / 148.05 MiB [>_____________________________________________________________] 1.15% ? p/s ?20.43 MiB / 148.05 MiB [-------->___________________________________________________] 13.80% ? p/s ?40.71 MiB / 148.05 MiB [---------------->___________________________________________] 27.50% ? p/s ?53.07 MiB / 148.05 MiB [---------------->______________________________] 35.85% 85.69 MiB p/s ETA 1s64.95 MiB / 148.05 MiB [-------------------->__________________________] 43.87% 85.69 MiB p/s ETA 0s78.11 MiB / 148.05 MiB [------------------------>______________________] 52.76% 85.69 MiB p/s ETA 0s90.83 MiB / 148.05 MiB [---------------------------->__________________] 61.35% 84.22 MiB p/s ETA 0s103.69 MiB / 148.05 MiB [-------------------------------->_____________] 70.04% 84.22 MiB p/s ETA 0s116.52 MiB / 148.05 MiB [------------------------------------>_________] 78.70% 84.22 MiB p/s ETA 0s129.36 MiB / 148.05 MiB [---------------------------------------->_____] 87.38% 82.93 MiB p/s ETA 0s142.21 MiB / 148.05 MiB [-------------------------------------------->_] 96.05% 82.93 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 82.93 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 79.59 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 79.59 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 79.59 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 74.46 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 74.46 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 74.46 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 69.65 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 69.65 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 69.65 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 65.16 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 65.16 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 65.16 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 60.95 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 60.95 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 60.95 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 57.02 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 57.02 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 57.02 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 53.34 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 53.34 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 53.34 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 49.90 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 49.90 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 49.90 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-------------------------------------------->] 100.00% 46.68 MiB p/s ETA 0s148.05 MiB / 148.05 MiB [-----------------------------------------------] 100.00% 20.50 MiB p/s 7.4s2026-12-13T16:33:04Z\tINFO\t[vulndb] Artifact successfully downloaded\trepo=\"mirror.gcr.io/aquasec/trivy-db:2\"\n"
+  },
+  "finishedAtUTC": "2026-12-13T16:33:04+00:00",
+  "platforms": {
+    "linux/amd64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/amd64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:f507ddf085bcf6035231ab19ee58c2e566f9c965cd217a3e7f2eef9b1cbf46bf",
+      "findingCounts": {},
+      "manifestDigest": "sha256:2f484f4147c046c5a4fde697aaab2aa5a900d963b31944e260a31cb4383414b9",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {},
+      "report": "amd64.json",
+      "reportSha256": "7b77d33048a8032d1322e86f8e49a1d2b57e9d24b094f7a3b652b40b7b2c50fc",
+      "requestedPlatform": {
+        "architecture": "amd64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "amd64",
+        "artifactName": "/tmp/image-scan-layout-5783gcgw/platform-linux-amd64",
+        "artifactType": "container_image",
+        "imageID": "sha256:f507ddf085bcf6035231ab19ee58c2e566f9c965cd217a3e7f2eef9b1cbf46bf",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "passed",
+      "stderr": "2026-12-13T16:33:04Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-13T16:33:04Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-13T16:33:04Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-13T16:33:04Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-13T16:33:04Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-13T16:33:04Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=6\n2026-12-13T16:33:04Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-13T16:33:04Z\tINFO\t[gobinary] Detecting vulnerabilities...\n"
+    },
+    "linux/arm64": {
+      "command": [
+        "trivy",
+        "image",
+        "--input",
+        "<single-platform-oci-layout>",
+        "--platform",
+        "linux/arm64",
+        "--format",
+        "json",
+        "--exit-code",
+        "0",
+        "--skip-db-update"
+      ],
+      "configDigest": "sha256:075d8185d533b6db25054614bef64d385897afab90377f09494d28a677d29b02",
+      "findingCounts": {},
+      "manifestDigest": "sha256:a96b8f8cbd7bbfd37e1637bea7d6ae1f8e859dbc433e83bcb663595f44f71d02",
+      "manifestMediaType": "application/vnd.oci.image.manifest.v1+json",
+      "policyFindings": {},
+      "report": "arm64.json",
+      "reportSha256": "19ccb3ae298d7641254b1d8694e978b028f1565bf373ac67c4e74e6a1be86553",
+      "requestedPlatform": {
+        "architecture": "arm64",
+        "os": "linux"
+      },
+      "resolvedImage": {
+        "architecture": "arm64",
+        "artifactName": "/tmp/image-scan-layout-5783gcgw/platform-linux-arm64",
+        "artifactType": "container_image",
+        "imageID": "sha256:075d8185d533b6db25054614bef64d385897afab90377f09494d28a677d29b02",
+        "os": "linux",
+        "variant": null
+      },
+      "scannerExitCode": 0,
+      "status": "passed",
+      "stderr": "2026-12-13T16:33:04Z\tINFO\t[vuln] Vulnerability scanning is enabled\n2026-12-13T16:33:04Z\tINFO\t[secret] Secret scanning is enabled\n2026-12-13T16:33:04Z\tINFO\t[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning\n2026-12-13T16:33:04Z\tINFO\t[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection\n2026-12-13T16:33:04Z\tINFO\tDetected OS\tfamily=\"debian\" version=\"13.8\"\n2026-12-13T16:33:04Z\tINFO\t[debian] Detecting vulnerabilities...\tos_version=\"13\" pkg_num=6\n2026-12-13T16:33:04Z\tINFO\tNumber of language-specific files\tnum=1\n2026-12-13T16:33:04Z\tINFO\t[gobinary] Detecting vulnerabilities...\n"
+    }
+  },
+  "policy": {
+    "rule": "any HIGH or CRITICAL vulnerability fails",
+    "severityThreshold": [
+      "HIGH",
+      "CRITICAL"
+    ]
+  },
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.77.0",
+    "versionOutput": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-13 13:00:50.366494876 +0000 UTC\n  NextUpdate: 2026-12-14 13:00:50.366494448 +0000 UTC\n  DownloadedAt: 2026-12-13 16:33:04.235345411 +0000 UTC"
+  },
+  "schemaVersion": 1,
+  "startedAtUTC": "2026-12-13T16:32:56+00:00",
+  "status": "passed",
+  "versionProbe": {
+    "command": [
+      "trivy",
+      "--version"
+    ],
+    "exitCode": 0,
+    "output": "Version: 0.77.0\nVulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-13 13:00:50.366494876 +0000 UTC\n  NextUpdate: 2026-12-14 13:00:50.366494448 +0000 UTC\n  DownloadedAt: 2026-12-13 16:33:04.235345411 +0000 UTC"
+  },
+  "vulnerabilityDatabase": {
+    "downloadedAt": "2026-12-13 16:33:04.235345411 +0000 UTC",
+    "nextUpdate": "2026-12-14 13:00:50.366494448 +0000 UTC",
+    "updatedAt": "2026-12-13 13:00:50.366494876 +0000 UTC",
+    "version": "2",
+    "versionOutput": "Vulnerability DB:\n  Version: 2\n  UpdatedAt: 2026-12-13 13:00:50.366494876 +0000 UTC\n  NextUpdate: 2026-12-14 13:00:50.366494448 +0000 UTC\n  DownloadedAt: 2026-12-13 16:33:04.235345411 +0000 UTC"
+  }
+}
