@@ -1,0 +1,4 @@
+start=2026-12-13T09:45:58+00:00
+command=sudo -n python3 trusted-proxy-check-v2.py (assert direct forged identity remains 401)
+exit=0
+end=2026-12-13T09:45:59+00:00

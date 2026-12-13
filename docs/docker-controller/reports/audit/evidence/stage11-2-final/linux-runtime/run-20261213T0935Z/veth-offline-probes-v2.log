@@ -1,0 +1,29 @@
+2026-12-13T09:50:40+00:00
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 13 Dec 2026 09:50:40 GMT
+Content-Length: 61
+
+{"status":"live","version":"11.2.0-rc3","uptime_seconds":18}
+
+live_rc=0
+HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Sun, 13 Dec 2026 09:50:40 GMT
+Content-Length: 97
+
+{"status":"ready","checks":{"configuration":"ready","persistence":"ready","automation":"ready"}}
+
+ready_rc=0
+unauth_status=401
+route=198.18.47.2 from 198.18.47.1 dev k7lab0 uid 10001 
+    cache 
+table inet k7_stage11_2_rc3 {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid 10001 ip daddr 198.18.47.2 tcp dport 8266 oifname "k7lab0" counter packets 10 bytes 600 accept
+		ip daddr 198.18.47.0/30 counter packets 0 bytes 0 drop
+		meta skuid 10001 ip daddr 192.168.4.1 tcp dport 8266 counter packets 0 bytes 0 drop
+		meta skuid 10001 oifname != "lo" counter packets 0 bytes 0 drop
+	}
+}

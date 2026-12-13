@@ -1,0 +1,3 @@
+start=2026-12-13T10:04:50+00:00
+command=find run-20261213T0935Z -type f -print0 | sort -z | sudo -n xargs -0 sha256sum; sha256sum validation-report.md
+run-files=0 report=0 end=2026-12-13T10:04:50+00:00

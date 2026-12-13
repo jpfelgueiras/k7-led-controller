@@ -1,0 +1,2 @@
+attempt=1 curl_rc=7 http=000
+attempt=2 curl_rc=0 http=200

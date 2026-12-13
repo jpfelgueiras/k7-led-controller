@@ -1,0 +1,4 @@
+start=2026-12-13T09:54:28+00:00
+command=sudo -n python3 veth-api-check.py after simulator relay restart
+exit=0
+end=2026-12-13T09:54:28+00:00

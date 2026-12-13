@@ -1,0 +1,18 @@
+2026-12-13T09:50:22.958843458Z time=2026-12-13T09:50:22.958Z level=INFO msg="controller application started" version=11.2.0-rc3 lamp_host=198.18.47.2
+2026-12-13T09:50:22.958899377Z time=2026-12-13T09:50:22.958Z level=INFO msg="HTTP server listening" address=127.0.0.1:18082 version=11.2.0-rc3 revision=e801e7317f529deeb7a394838575a44f3ba3fa4f security_mode=standalone
+2026-12-13T09:50:24.061485741Z time=2026-12-13T09:50:24.061Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: connect: connection refused"
+2026-12-13T09:50:24.570171505Z 2026/12/13 09:50:24 http: TLS handshake error from 127.0.0.1:47992: EOF
+2026-12-13T09:50:24.585233938Z 2026/12/13 09:50:24 http: TLS handshake error from 127.0.0.1:48004: EOF
+2026-12-13T09:50:25.062024156Z time=2026-12-13T09:50:25.061Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: connect: connection refused"
+2026-12-13T09:50:28.061281425Z time=2026-12-13T09:50:28.060Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: connect: connection refused"
+2026-12-13T09:50:32.062576404Z time=2026-12-13T09:50:32.062Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: connect: connection refused"
+2026-12-13T09:50:40.062550924Z time=2026-12-13T09:50:40.061Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: connect: connection refused"
+2026-12-13T09:50:55.979091465Z time=2026-12-13T09:50:55.978Z level=INFO msg="lamp connection restored" name=K7Mini
+2026-12-13T09:51:58.060790675Z time=2026-12-13T09:51:58.060Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:51:59.163338293Z time=2026-12-13T09:51:59.163Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:00.265895955Z time=2026-12-13T09:52:00.265Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:01.368567367Z time=2026-12-13T09:52:01.368Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:06.062760255Z time=2026-12-13T09:52:06.062Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:15.062326095Z time=2026-12-13T09:52:15.061Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:17.996687185Z time=2026-12-13T09:52:17.996Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 198.18.47.2:8266 (source 198.18.47.1): dial tcp 198.18.47.1:0->198.18.47.2:8266: i/o timeout"
+2026-12-13T09:52:30.961050935Z time=2026-12-13T09:52:30.960Z level=INFO msg="lamp connection restored" name=K7Mini

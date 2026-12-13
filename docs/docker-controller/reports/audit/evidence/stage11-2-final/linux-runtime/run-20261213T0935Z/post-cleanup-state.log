@@ -1,0 +1,48 @@
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             192.168.1.82/24 metric 100 fe80::be24:11ff:fea5:2efd/64 
+wlp1s0           DOWN           
+br-9e10196f3ca6  DOWN           172.18.0.1/16 
+docker0          UP             172.17.0.1/16 fe80::a446:64ff:fe33:56b6/64 
+br-f018a4742953  DOWN           172.19.0.1/16 
+vethc3d5a09@if2  UP             fe80::80fd:c7ff:fee4:87cd/64 
+br-fb07260ab4a4  DOWN           172.30.77.1/29 fe80::bc62:91ff:fe04:7ac3/64 
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.82 metric 100 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 
+172.18.0.0/16 dev br-9e10196f3ca6 proto kernel scope link src 172.18.0.1 linkdown 
+172.19.0.0/16 dev br-f018a4742953 proto kernel scope link src 172.19.0.1 linkdown 
+172.30.77.0/29 dev br-fb07260ab4a4 proto kernel scope link src 172.30.77.1 linkdown 
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.82 metric 100 
+192.168.1.1 dev eth0 proto dhcp scope link src 192.168.1.82 metric 100 
+192.168.1.13 dev eth0 proto dhcp scope link src 192.168.1.82 metric 100 
+192.168.1.1 dev eth0 src 192.168.1.82 uid 1000 
+    cache 
+198.18.47.2 via 192.168.1.1 dev eth0 src 192.168.1.82 uid 1000 
+    cache 
+table ip nat
+table ip filter
+table ip6 nat
+table ip6 filter
+table ip raw
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      4096         0.0.0.0:5355      0.0.0.0:*          
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*          
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+LISTEN 0      4096            [::]:5355         [::]:*          
+LISTEN 0      128             [::]:22           [::]:*          
+CONTAINER ID                                                       IMAGE                      COMMAND                          CREATED          STATUS                      PORTS     NAMES
+a369ae5f23e36509cb7f7a481b9ab8f98422feb873e5e56b6669ccce8ccc93b7   k7-controller:11.2.0-rc3   "/usr/local/bin/k7-controller"   16 minutes ago   Exited (0) 13 minutes ago             k7s112rc3-amd64-20261213
+NETWORK ID     NAME                     DRIVER    SCOPE
+7d28cdff63f9   bridge                   bridge    local
+95930feabefe   host                     host      local
+f018a4742953   k7-simulator             bridge    local
+fb07260ab4a4   k7s112rc3-net-20261213   bridge    local
+0e2bd1654fa6   none                     null      local
+9e10196f3ca6   validation_default       bridge    local
+DRIVER    VOLUME NAME
+local     buildx_buildkit_k7-validation0_state
+local     f81235d5b22dfa604a56f55109ebed9df063db0aa394fcd9af37c5bfa68da2ce
+local     k7s112-data
+local     k7s112-secrets
+local     k7s112rc3-data-20261213
+local     k7s112rc3-sim-data-20261213

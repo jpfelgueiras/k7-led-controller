@@ -1,0 +1,5 @@
+start_utc=2026-12-13T10:35:51Z
+hostname=k7-controller
+os=debian 13
+worktree_commit=c118ee1424313f462799f5cb5bce4142a702cf6d
+worktree_status=docker_server=29.10.2

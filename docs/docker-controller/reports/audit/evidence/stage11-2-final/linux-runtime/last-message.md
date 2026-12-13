@@ -1,0 +1,7 @@
+Stage 11.2 Linux validation is complete for the exact RC3 image. The report and verified checksum manifest are [validation-report.md](/home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/validation-report.md) and [checksums-final-release.sha256](/home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/checksums-final-release.sha256). Raw logs, traces, command records, failures, and the final host snapshot are under `run-20261213T0935Z`.
+
+- The candidate archive, index, and AMD64/ARM64 manifest and config digests matched. The browser suite passed 12/12 twice. AMD64 runtime, HTTPS/auth/CSRF, health, and graceful-restart persistence passed. ARM64 ran under QEMU; login exceeded the harness’s 5-second deadline twice, then succeeded with a 30-second diagnostic deadline.
+- Trusted-proxy checks and the documented simulator-only veth loss/recovery and fallback-blocking checks passed. The host route was restored, `wlp1s0` remained down, temporary networking was removed, and the worktrees are clean.
+- The initial empty-volume mounts appeared as 0755 after Docker copy-up. A focused follow-up retained 0750 with a preinitialized nonempty volume. C-35 remains partial; physical Wi-Fi, lamp behavior, and ACK semantics remain unverified.
+
+No Gate approval or Stage 12 start is authorized.

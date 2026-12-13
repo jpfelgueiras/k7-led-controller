@@ -1,0 +1,15 @@
+start=2026-12-13T09:49:46+00:00
+sudo ip netns add k7-sim
+sudo ip link add k7lab0 type veth peer name sim0
+sudo ip link set sim0 netns k7-sim
+sudo ip address add 198.18.47.1/30 dev k7lab0
+sudo ip link set k7lab0 up
+sudo ip -n k7-sim address add 198.18.47.2/30 dev sim0
+sudo ip -n k7-sim link set lo up
+sudo ip -n k7-sim link set sim0 up
+sudo nft add table inet k7_stage11_2_rc3
+sudo nft 'add chain inet k7_stage11_2_rc3 output { type filter hook output priority filter; policy accept; }'
+sudo nft add rule inet k7_stage11_2_rc3 output meta skuid 10001 ip daddr 198.18.47.2 tcp dport 8266 oifname "k7lab0" counter accept
+sudo nft add rule inet k7_stage11_2_rc3 output ip daddr 198.18.47.0/30 counter drop
+sudo nft add rule inet k7_stage11_2_rc3 output meta skuid 10001 ip daddr 192.168.4.1 tcp dport 8266 counter drop
+sudo nft add rule inet k7_stage11_2_rc3 output meta skuid 10001 oifname != "lo" counter drop

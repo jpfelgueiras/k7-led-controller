@@ -1,0 +1,5 @@
+start=2026-12-13T09:35:19+00:00
+command=npm ci --ignore-scripts --no-audit --no-fund
+exit=0
+end=2026-12-13T09:35:20+00:00
+bf65c4a9332131459b96522362443d1146fb6305f2998b6d7e6c9fb6f1c2456d  /home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/run-20261213T0935Z/browser-deps.log

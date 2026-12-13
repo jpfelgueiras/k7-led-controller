@@ -1,0 +1,5 @@
+start=2026-12-13T09:35:27+00:00
+command=PLAYWRIGHT_BROWSERS_PATH=/home/k7dev/k7-led-controller/docker-controller/tests/browser/.browsers node ./node_modules/@playwright/test/cli.js test
+exit=0
+end=2026-12-13T09:36:09+00:00
+0a11804d457b629c23810479a3a55e9131c5c0eec98703d3c111ca2b6056e752  /home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/run-20261213T0935Z/browser-suite.log

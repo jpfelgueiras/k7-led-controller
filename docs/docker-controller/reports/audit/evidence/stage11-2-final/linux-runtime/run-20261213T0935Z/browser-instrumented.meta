@@ -1,0 +1,4 @@
+start=2026-12-13T09:46:44+00:00
+command=PLAYWRIGHT_BROWSERS_PATH=/home/k7dev/k7-led-controller/docker-controller/tests/browser/.browsers NODE_OPTIONS=--require=controller-stderr-preload.cjs playwright test --trace on --output=<run>/browser-results
+exit=0
+end=2026-12-13T09:47:35+00:00

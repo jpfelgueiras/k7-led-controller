@@ -1,0 +1,3 @@
+timezone_startup_probe=FAIL
+end_utc=2026-12-13T10:36:22Z
+test_rc=1

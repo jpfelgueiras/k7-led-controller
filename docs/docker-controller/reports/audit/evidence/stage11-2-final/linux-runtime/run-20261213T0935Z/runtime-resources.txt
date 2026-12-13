@@ -1,0 +1,5 @@
+Container amd64: k7s112rc3-amd64-20261213
+Container arm64: k7s112rc3-arm64-20261213
+Network: k7s112rc3-net-20261213 (internal, 172.30.77.0/29)
+Volume: k7s112rc3-data-20261213
+Secret/cert files: run-20261213T0935Z/runtime/

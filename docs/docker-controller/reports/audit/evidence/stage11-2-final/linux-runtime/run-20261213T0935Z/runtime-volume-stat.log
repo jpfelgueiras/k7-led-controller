@@ -1,0 +1,4 @@
+volume-owner=10001:10001 mode=750 type=directory
+/home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/run-20261213T0935Z/runtime/tls.crt owner=10001:10001 mode=400 type=regular file
+/home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/run-20261213T0935Z/runtime/tls.key owner=10001:10001 mode=400 type=regular file
+/home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/run-20261213T0935Z/runtime/admin-password owner=10001:10001 mode=400 type=regular file

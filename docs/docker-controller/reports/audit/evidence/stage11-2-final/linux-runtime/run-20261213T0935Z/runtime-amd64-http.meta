@@ -1,0 +1,4 @@
+start=2026-12-13T09:39:25+00:00
+command=sudo -n python3 runtime-check.py runtime-ca.crt admin-password (secret not emitted)
+exit=1
+end=2026-12-13T09:39:26+00:00

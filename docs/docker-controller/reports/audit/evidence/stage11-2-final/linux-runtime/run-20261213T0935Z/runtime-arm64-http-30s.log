@@ -1,0 +1,3 @@
+login_status 200 cookies [('__Host-k7_session', True, True, 'Lax')]
+state_status 200 marker stage11-runtime schedule_rows 24 schedule_known True
+status_code 200 lamp disconnected output_unknown True clock {'validity': 'valid', 'last_validated_at': '2026-12-13T09:42:55.27564834Z'}

@@ -1,0 +1,7 @@
+proxy-live 200
+unauth-with-forged-identity 401
+login 200 csrf_present True cookie_flags [('__Host-k7_session', True, True, 'Lax')]
+invalid-csrf 403
+valid-csrf 200
+auth-status 200 security {'mode': 'trusted-proxy', 'authentication_enabled': True, 'tls_active': True} lamp disconnected unknown True
+direct-backend-forged-identity 401

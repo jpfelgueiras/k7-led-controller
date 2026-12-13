@@ -925,57 +925,14 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 11.2 — final Distroless runtime validation.
+Current phase: **Stage 11.2 complete for the approved Distroless RC3 candidate; Stage 12 independent re-audit is GO to begin but has not started.** Acceptance gates A–E remain NO-GO. Stage 12 readiness is not a gate approval, hardware authorization, release, or deployment approval.
 
-Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
-controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
-ESP32-derived automation. The approved runtime candidate is the statically
-compiled Go controller on official Google Distroless Static Debian 13
-`nonroot`, pinned to base index digest
-`sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5`.
-Runtime source commit `e801e7317f529deeb7a394838575a44f3ba3fa4f` and image
-version `11.2.0-rc3` are under validation on branch
-`stage11-2-distroless-prototype`. The Debian validation VM is
-`k7dev@192.168.1.82` (`k7-controller`); `192.168.1.240` is historical only.
-See `docs/docker-controller/remote-validation-workflow.md` for the verified
-bundle and detached-worktree workflow.
+The selected runtime source candidate is `e801e7317f529deeb7a394838575a44f3ba3fa4f` on `stage11-2-distroless-prototype`, using official `gcr.io/distroless/static-debian13:nonroot` pinned to index digest `sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5`. Exact AMD64 and ARM64 images were built with SPDX SBOM and SLSA provenance. Trivy 0.77.0 found six Debian 13.8 packages and two Go records on each platform, with zero findings at every severity under DB v2 updated `2026-12-12 13:08:19 UTC`. Exact identities, attestations and reports are indexed in `docs/docker-controller/reports/audit/evidence/stage11-2-final/`.
 
-The exact AMD64 and ARM64 RC3 image scans passed the unchanged policy with zero
-HIGH and zero CRITICAL findings. Trivy detected Debian 13.8 package inventory
-and Go packages on both exact images. BuildKit SPDX and SLSA provenance
-attestations are retained under
-`docs/docker-controller/reports/audit/evidence/stage11-2-final/`. `make check`,
-fresh uncached unit and race suites, and packaging tests passed for the
-unchanged runtime source. Browser and packaged-runtime validation remains
-incomplete; see
-`docs/docker-controller/reports/audit/12-container-security-remediation.md`.
-Do not treat the security scan as a functional validation or gate approval.
+The existing Debian VM is `k7dev@192.168.1.82` (`k7-controller`); `192.168.1.240` is historical. Its persistent Git repository and verified detached worktrees were checked with `git fsck --full --strict`. The exact RC3 Linux validation completed on Debian 13.8 / kernel `6.12.121+deb13-amd64` / Docker 29.10.2. Linux Chromium passed 12/12 desktop and mobile cases twice. Hardened AMD64 and QEMU ARM64 runtime checks, standalone HTTPS, authentication/session/CSRF, offline health/readiness, persistence/restart, trusted-proxy checks, focused deterministic clock tests, and simulator-only veth routing/loss/recovery were recorded in `docs/docker-controller/reports/audit/evidence/stage11-2-final/linux-runtime/README.md`.
 
-Stage 11.1 packaged clock evidence observed an actual guest `STA_UNSYNC`
-transition and safe reconciliation; the kernel masked attempts to set
-`STA_CLOCKERR`, which remains covered only by injected tests. C-35 stays
-partial. Stage 11.1 simulator-only veth evidence applies to its exact candidate
-and does not establish RC3 runtime behavior or physical Wi-Fi compatibility.
-The guest's physical Wi-Fi adapter remains disconnected; no physical lamp AP
-association, probe or command is authorized. All Gates A–E remain NO-GO and
-Stage 12 is not authorized to start.
+Residual limits remain explicit: the earlier browser logout timeout did not recur and its cause is unknown; QEMU ARM64 login exceeded a 5-second harness bound but succeeded within 30 seconds; an empty Docker named volume appeared mode 0755 after first-mount copy-up (files remained 0600) while a preinitialized volume retained 0750; veth reconciliation used a zero-valued schedule; no packaged DST-boundary transition was induced; and RC3 did not undergo genuine kernel clock fault injection. A focused exact-image startup with explicit `TZ=Europe/Lisbon` succeeded through the production `time.LoadLocation` path, and the unchanged Go suite covers deterministic DST calculations. C-35 remains partial. Physical AP association, lamp commands, lamp acknowledgement semantics, and physical Wi-Fi behavior remain unverified. Historical unexpected `origin` tracking-ref update attribution remains unresolved. The VM reboot actor and cause of prior Docker API slowness were not established; neither issue recurred in final validation.
 
-Runtime decisions remain the 500ms connect timeout, 5s full-response timeout,
-bounded write/drain (drain is not ACK evidence), required specific unicast
-`HTTP_HOST`, persistent `/data`, UID/GID 10001, and lamp-independent health.
-Incomplete lamp schedules are rejected without replacing the last valid
-persisted schedule. `LunarActive` and `LunarStopped` remain distinct; transient
-ESP32 task/API races are documented in
-`docs/docker-controller/decisions/lunar-precedence.md`.
+Stage 11.1 reports and evidence remain historical and unchanged. RC1 data-only scanner results and RC2 Debian closure findings remain preserved; RC2's 38 HIGH findings are not findings for the selected RC3 image. The consolidated assessment is `docs/docker-controller/reports/audit/12-container-security-remediation.md`, and the independent review plan is `docs/docker-controller/reports/audit/13-stage12-independent-audit-plan.md`.
 
-The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7`
-remains the formal gate baseline. Stage 11 and 11.1 remain historical evidence
-in their existing audit reports. The earlier data-only and Debian package
-closure candidates, commits and scan evidence are preserved; their scanner
-results do not supersede the selected RC3 candidate. Hardware behavior and
-lamp ACK semantics remain unverified.
-
-Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
-backwards compatible. Do not claim hardware verification or confirmed
-lamp acknowledgements without evidence. Hardware testing still requires
-explicit user approval.
+No physical lamp access, GitHub push, image publication, destructive storage cleanup, or unapproved infrastructure change occurred. Do not automatically start Stage 12 or alter Gates A–E. Hardware validation still requires explicit owner approval.

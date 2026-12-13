@@ -1,0 +1,8 @@
+stop-start begin=2026-12-13T09:40:06+00:00
+Flag --time has been deprecated, use --timeout instead
+k7s112rc3-amd64-20261213
+stop-exit=0 stopped=2026-12-13T09:40:06+00:00
+k7s112rc3-amd64-20261213
+start-exit=0 started=2026-12-13T09:40:07+00:00
+post-restart-health-exit=0 time=2026-12-13T09:40:07+00:00
+post-restart-https-exit=0 time=2026-12-13T09:40:07+00:00

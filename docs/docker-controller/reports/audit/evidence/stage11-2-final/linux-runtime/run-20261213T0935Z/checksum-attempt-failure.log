@@ -1,0 +1,4 @@
+Attempted command: find run-20261213T0935Z -type f -print0 | sort -z | xargs -0 sha256sum
+Observed failure: sha256sum could not read five temporary runtime credential/certificate files owned by container UID 10001 with mode 0400. The output file checksums.sha256 is an incomplete first-attempt manifest and is retained as a failed result. No credential contents were read or exposed.
+Timestamp: 2026-12-13T10:01 UTC (the failed tool call returned between 10:00 and 10:02 UTC).
+Corrective command uses sudo only for checksum reads, with no file content output.

@@ -1,0 +1,33 @@
+
+Running 12 tests using 1 worker
+
+(node:6002) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   1 [desktop] › acceptance.spec.js:62:3 › k7mini caps and visibility stay local until the exact schedule is pushed (5.2s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   2 [desktop] › acceptance.spec.js:62:3 › k7pro caps and visibility stay local until the exact schedule is pushed (4.9s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   3 [desktop] › acceptance.spec.js:114:1 › offline output, protected mutations, bounded Preview and logout (3.6s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   4 [desktop] › acceptance.spec.js:160:1 › mocked sent output remains pending and unverified (2.5s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   5 [desktop] › acceptance.spec.js:176:3 › Cancel Preview after mocked lease arrival sends the exact generation (2.9s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   6 [desktop] › acceptance.spec.js:176:3 › Cancel Preview before mocked lease arrival sends the exact generation (2.9s)
+(node:6304) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   7 [mobile] › acceptance.spec.js:62:3 › k7mini caps and visibility stay local until the exact schedule is pushed (5.2s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   8 [mobile] › acceptance.spec.js:62:3 › k7pro caps and visibility stay local until the exact schedule is pushed (7.2s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓   9 [mobile] › acceptance.spec.js:114:1 › offline output, protected mutations, bounded Preview and logout (3.4s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓  10 [mobile] › acceptance.spec.js:160:1 › mocked sent output remains pending and unverified (2.5s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓  11 [mobile] › acceptance.spec.js:176:3 › Cancel Preview after mocked lease arrival sends the exact generation (2.7s)
+[CONTROLLER-STDERR] WARNING: INSECURE DEVELOPMENT MODE: loopback-only HTTP is active; application authentication remains enabled
+  ✓  12 [mobile] › acceptance.spec.js:176:3 › Cancel Preview before mocked lease arrival sends the exact generation (2.7s)
+
+  12 passed (50.4s)

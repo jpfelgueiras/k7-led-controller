@@ -1,0 +1,8 @@
+start=2026-12-13T09:41:46+00:00
+command=docker compose -p k7s112rc3arm64 -f compose-arm64.yaml up -d (QEMU ARM64)
+ Container k7s112rc3-arm64-20261213 Creating 
+ Container k7s112rc3-arm64-20261213 Created 
+ Container k7s112rc3-arm64-20261213 Starting 
+ Container k7s112rc3-arm64-20261213 Started 
+id=114ba409f7812b3e7c01ba1b15ae529b61edaf52df092f8ce12891e893c8d60e status=running health={"FailingStreak":0,"Log":[],"Status":"starting"} platform=linux image=sha256:11901e8c4c7510b19d9643c3ae218103a2c657eab1ccfccd5ee219b67ef1f795
+stopamd=0 armup=0 health=0 http=1 end=2026-12-13T09:41:56+00:00

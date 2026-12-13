@@ -1,0 +1,5 @@
+start=2026-12-13T09:37:50+00:00
+command=docker run --detach --name k7s112rc3-amd64-20261213 --platform linux/amd64 --network k7s112rc3-net-20261213 --ip 172.30.77.2 --user 10001:10001 --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,noexec,nosuid,size=16m,mode=1777 --mount volume:/data --mount tls/admin-password file secrets --healthcheck executable --env standalone lamp=127.0.0.1:1
+exit=0
+end=2026-12-13T09:37:50+00:00
+container_id=3c356243afb5daf40a833dc690903a5485663a44e43e57d0e24e90deeecc2e66

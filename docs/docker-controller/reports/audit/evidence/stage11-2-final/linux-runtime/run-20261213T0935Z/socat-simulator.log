@@ -1,0 +1,41 @@
+2026/12/13 09:54:18 socat[7674] N listening on AF=2 198.18.47.2:8266
+2026/12/13 09:54:28 socat[7674] N accepting connection from AF=2 198.18.47.1:48991 on AF=2 198.18.47.2:8266
+2026/12/13 09:54:28 socat[7674] N forked off child process 7706
+2026/12/13 09:54:28 socat[7674] N listening on AF=2 198.18.47.2:8266
+2026/12/13 09:54:28 socat[7706] N opening connection to 127.0.0.1:45423
+2026/12/13 09:54:28 socat[7706] N opening connection to AF=2 127.0.0.1:45423
+2026/12/13 09:54:28 socat[7706] N successfully connected from local address AF=2 127.0.0.1:59610
+2026/12/13 09:54:28 socat[7706] N successfully connected to 127.0.0.1:45423
+2026/12/13 09:54:28 socat[7706] N starting data transfer loop with FDs [6,6] and [5,5]
+2026/12/13 09:54:28 socat[7706] N socket 2 (fd 5) is at EOF
+2026/12/13 09:54:28 socat[7706] N socket 1 (fd 6) is at EOF
+2026/12/13 09:54:28 socat[7706] N exiting with status 0
+2026/12/13 09:54:28 socat[7674] N childdied(): handling signal 17
+2026/12/13 09:54:31 socat[7674] N accepting connection from AF=2 198.18.47.1:49419 on AF=2 198.18.47.2:8266
+2026/12/13 09:54:31 socat[7674] N forked off child process 7722
+2026/12/13 09:54:31 socat[7674] N listening on AF=2 198.18.47.2:8266
+2026/12/13 09:54:31 socat[7722] N opening connection to 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7722] N opening connection to AF=2 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7722] N successfully connected from local address AF=2 127.0.0.1:59614
+2026/12/13 09:54:31 socat[7722] N successfully connected to 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7722] N starting data transfer loop with FDs [6,6] and [5,5]
+2026/12/13 09:54:31 socat[7722] N socket 2 (fd 5) is at EOF
+2026/12/13 09:54:31 socat[7722] N socket 1 (fd 6) is at EOF
+2026/12/13 09:54:31 socat[7722] N exiting with status 0
+2026/12/13 09:54:31 socat[7674] N accepting connection from AF=2 198.18.47.1:60707 on AF=2 198.18.47.2:8266
+2026/12/13 09:54:31 socat[7674] N forked off child process 7723
+2026/12/13 09:54:31 socat[7674] N childdied(): handling signal 17
+2026/12/13 09:54:31 socat[7674] N listening on AF=2 198.18.47.2:8266
+2026/12/13 09:54:31 socat[7723] N opening connection to 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7723] N opening connection to AF=2 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7723] N successfully connected from local address AF=2 127.0.0.1:59626
+2026/12/13 09:54:31 socat[7723] N successfully connected to 127.0.0.1:45423
+2026/12/13 09:54:31 socat[7723] N starting data transfer loop with FDs [6,6] and [5,5]
+2026/12/13 09:54:31 socat[7723] N socket 2 (fd 5) is at EOF
+2026/12/13 09:54:31 socat[7723] N socket 1 (fd 6) is at EOF
+2026/12/13 09:54:31 socat[7723] N exiting with status 0
+2026/12/13 09:54:31 socat[7674] N childdied(): handling signal 17
+2026/12/13 09:55:24 socat[7674] N socat_signal(): handling signal 2
+2026/12/13 09:55:24 socat[7674] N exiting on signal 2
+2026/12/13 09:55:24 socat[7674] N socat_signal(): finishing signal 2
+2026/12/13 09:55:24 socat[7674] N exit(130)

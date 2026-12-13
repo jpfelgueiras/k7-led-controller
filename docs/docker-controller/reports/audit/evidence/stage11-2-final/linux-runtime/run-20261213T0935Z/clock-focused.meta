@@ -1,0 +1,4 @@
+start=2026-12-13T09:43:43+00:00
+command=go test ./cmd/k7-controller -run "TestClockStatus|TestSystemClock|TestReadKernelClock" -count=1 -v
+exit=0
+end=2026-12-13T09:43:45+00:00

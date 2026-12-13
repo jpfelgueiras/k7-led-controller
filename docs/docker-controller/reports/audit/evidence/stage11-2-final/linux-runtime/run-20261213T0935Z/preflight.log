@@ -1,0 +1,93 @@
+2026-12-13T09:35:06+00:00
+cwd=/home/k7dev/k7-validation-worktrees/stage11-2-distroless-c118ee1
+c118ee1424313f462799f5cb5bce4142a702cf6d
+e801e7317f529deeb7a394838575a44f3ba3fa4f
+ Static hostname: k7-controller
+       Icon name: computer-vm
+         Chassis: vm 🖴
+      Machine ID: 3f25f3e0a59b47dcb769f600d11b59fc
+         Boot ID: 129b5b00cc514a3a94da72b6756be3cd
+  Virtualization: kvm
+Operating System: Debian GNU/Linux 13 (trixie)
+          Kernel: Linux 6.12.121+deb13-amd64
+    Architecture: x86-64
+ Hardware Vendor: QEMU
+  Hardware Model: Standard PC _Q35 + ICH9, 2009_
+Firmware Version: rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org
+   Firmware Date: Tue 2014-04-01
+    Firmware Age: 12y 8month 1w 5d
+Client: Docker Engine - Community
+ Version:    29.10.2
+ Context:    default
+ Debug Mode: false
+ Plugins:
+  buildx: Docker Buildx (Docker Inc.)
+    Version:  v0.39.1
+    Path:     /usr/libexec/docker/cli-plugins/docker-buildx
+  compose: Docker Compose (Docker Inc.)
+    Version:  v5.8.1
+    Path:     /usr/libexec/docker/cli-plugins/docker-compose
+
+Server:
+ Containers: 6
+  Running: 1
+  Paused: 0
+  Stopped: 5
+ Images: 15
+ Server Version: 29.10.2
+ Storage Driver: overlayfs
+  driver-type: io.containerd.snapshotter.v1
+ Logging Driver: local
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+  /var/run/cdi
+ Swarm: inactive
+ Runtimes: io.containerd.runc.v2 runc
+ Default Runtime: runc
+ Init Binary: docker-init
+ containerd version: 4c315d1b6e22360ebab31214e9e4302f503988df
+ runc version: v1.5.3-0-g46365c62
+ init version: de40ad0
+ Security Options:
+  apparmor
+   Profile: default
+  seccomp
+   Profile: builtin
+  cgroupns
+ Kernel Version: 6.12.121+deb13-amd64
+ Operating System: Debian GNU/Linux 13 (trixie)
+ OSType: linux
+ Architecture: x86_64
+ CPUs: 4
+ Total Memory: 7.761GiB
+ Name: k7-controller
+ ID: 58c37809-ec5a-489b-8c6b-ea701ff02e7d
+ Docker Root Dir: /var/lib/docker
+ Debug Mode: false
+ Experimental: false
+ Insecure Registries:
+  127.0.0.0/8
+  ::1/128
+ Live Restore Enabled: false
+ Firewall Backend: iptables
+  EnableUserlandProxy: true
+  UserlandProxyPath: /usr/bin/docker-proxy
+
+NAME/NODE            DRIVER/ENDPOINT                   STATUS    BUILDKIT   PLATFORMS
+k7-validation*       docker-container                                       
+ \_ k7-validation0    \_ unix:///var/run/docker.sock   running   v0.35.2    linux/amd64 (+3), linux/arm64, linux/arm (+2), linux/ppc64le, (7 more)
+default              docker                                                 
+ \_ default           \_ default                       running   v0.35.2    linux/amd64 (+3), linux/arm64, linux/arm (+2), linux/ppc64le, (6 more)
+CONTAINER ID                                                       IMAGE                                                                     COMMAND                                                                     CREATED        STATUS                    PORTS     NAMES
+1f2259ca6e2e400e9b0ae9457d5777b508fb9600c4986a19cc93045dce020bd1   k7-controller:stage11-71bffdc4                                            "/usr/local/bin/k7-controller"                                              17 hours ago   Exited (0) 17 hours ago             k7stage11-restore-k7-controller-1
+a872648a05e2d675b29f753cce02d40da2b6909503e2f0e53778a34e942c8e01   sha256:ca6148c42774e5f5e574a42e2893fdaab20f28f7ebeafd8156e93b3d677ce6d3   "/usr/local/bin/k7-controller"                                              17 hours ago   Exited (0) 17 hours ago             k7stage11-arm64-k7-controller-1
+62527c3d9a6f6daaf2f6188ca8b77c48c5f7b7f9057b9bad17d1b022d1ecae7f   sha256:ca6148c42774e5f5e574a42e2893fdaab20f28f7ebeafd8156e93b3d677ce6d3   "/usr/local/bin/k7-controller"                                              17 hours ago   Exited (0) 17 hours ago             k7stage11-standalone-k7-controller-1
+93c49c42a3ff33bb6facdeb9e427516639e23784cde433eb51e9d9bdceedfc52   sha256:ca6148c42774e5f5e574a42e2893fdaab20f28f7ebeafd8156e93b3d677ce6d3   "/usr/local/bin/k7-controller"                                              17 hours ago   Exited (0) 17 hours ago             k7stage11-insecure-k7-controller-1
+0dd4bf3b4218c3330cffd3a80551024cb10ebd0b4f26d465252a52f08c30d302   sha256:ca6148c42774e5f5e574a42e2893fdaab20f28f7ebeafd8156e93b3d677ce6d3   "/usr/local/bin/k7-controller"                                              17 hours ago   Exited (0) 17 hours ago             k7stage11-proxy-k7-controller-1
+34f3c84b271bf78c9787f39e5a70c10792e580273f08c666cfc6fb36fedf81c7   moby/buildkit:buildx-stable-1                                             "/usr/bin/buildkitd-entrypoint --allow-insecure-entitlement=network.host"   18 hours ago   Up 24 minutes                       buildx_buildkit_k7-validation0

@@ -1,0 +1,4 @@
+start=2026-12-13T09:51:15+00:00
+command=sudo -n python3 veth-api-check.py (fresh authorized loopback fixture only)
+exit=0
+end=2026-12-13T09:51:16+00:00

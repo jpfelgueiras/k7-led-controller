@@ -1,0 +1,3 @@
+path=/tmp/k7-stage11-2-tzprobe-corrected2-20261213T103740Z/data owner=10001:10001 mode=750
+stat: cannot statx '/tmp/k7-stage11-2-tzprobe-corrected2-20261213T103740Z/secrets/admin-password': Permission denied
+temporary bootstrap secret removed; value not logged

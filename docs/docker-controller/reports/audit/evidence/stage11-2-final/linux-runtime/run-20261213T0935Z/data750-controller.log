@@ -1,0 +1,3 @@
+2026-12-13T09:59:48.112490938Z time=2026-12-13T09:59:48.112Z level=INFO msg="controller application started" version=11.2.0-rc3 lamp_host=127.0.0.1
+2026-12-13T09:59:48.112570583Z time=2026-12-13T09:59:48.112Z level=INFO msg="HTTP server listening" address=127.0.0.1:18083 version=11.2.0-rc3 revision=e801e7317f529deeb7a394838575a44f3ba3fa4f security_mode=standalone
+2026-12-13T09:59:49.214418638Z time=2026-12-13T09:59:49.213Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect 127.0.0.1:1 (source 127.0.0.1): dial tcp 127.0.0.1:0->127.0.0.1:1: connect: connection refused"

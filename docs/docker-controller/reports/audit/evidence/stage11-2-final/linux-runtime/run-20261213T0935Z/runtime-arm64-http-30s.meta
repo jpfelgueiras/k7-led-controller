@@ -1,0 +1,4 @@
+start=2026-12-13T09:42:48+00:00
+command=sudo -n python3 runtime-read-only-30s.py; 30s diagnostic request deadline; no response assertions weakened
+exit=0
+end=2026-12-13T09:42:56+00:00

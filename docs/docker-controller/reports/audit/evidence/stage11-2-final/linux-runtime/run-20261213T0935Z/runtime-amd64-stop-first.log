@@ -1,0 +1,4 @@
+Flag --time has been deprecated, use --timeout instead
+k7s112rc3-amd64-20261213
+k7s112rc3-amd64-20261213
+stop=0 rm=0 time=2026-12-13T09:39:04+00:00

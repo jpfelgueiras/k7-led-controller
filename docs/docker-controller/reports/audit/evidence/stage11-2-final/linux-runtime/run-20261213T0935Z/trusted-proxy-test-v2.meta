@@ -1,0 +1,4 @@
+start=2026-12-13T09:45:45+00:00
+command=sudo -n python3 trusted-proxy-check.py (proxy foreground session active)
+exit=2
+end=2026-12-13T09:45:46+00:00

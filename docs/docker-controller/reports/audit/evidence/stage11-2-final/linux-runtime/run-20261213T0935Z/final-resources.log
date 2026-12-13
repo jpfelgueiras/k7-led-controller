@@ -1,0 +1,40 @@
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+NETWORK ID     NAME                 DRIVER    SCOPE
+7d28cdff63f9   bridge               bridge    local
+95930feabefe   host                 host      local
+f018a4742953   k7-simulator         bridge    local
+0e2bd1654fa6   none                 null      local
+9e10196f3ca6   validation_default   bridge    local
+DRIVER    VOLUME NAME
+local     buildx_buildkit_k7-validation0_state
+local     f81235d5b22dfa604a56f55109ebed9df063db0aa394fcd9af37c5bfa68da2ce
+local     k7s112-data
+local     k7s112-secrets
+local     k7s112rc3-data-20261213
+local     k7s112rc3-sim-data-20261213
+[
+    {
+        "CreatedAt": "2026-12-13T09:37:26Z",
+        "Driver": "local",
+        "Labels": {
+            "validation.run": "stage11-2-linux-c118ee1"
+        },
+        "Mountpoint": "/var/lib/docker/volumes/k7s112rc3-data-20261213/_data",
+        "Name": "k7s112rc3-data-20261213",
+        "Options": null,
+        "Scope": "local"
+    },
+    {
+        "CreatedAt": "2026-12-13T09:49:14Z",
+        "Driver": "local",
+        "Labels": {
+            "validation.run": "stage11-2-linux-c118ee1"
+        },
+        "Mountpoint": "/var/lib/docker/volumes/k7s112rc3-sim-data-20261213/_data",
+        "Name": "k7s112rc3-sim-data-20261213",
+        "Options": null,
+        "Scope": "local"
+    }
+]
+amd64 config=sha256:2f484f4147c046c5a4fde697aaab2aa5a900d963b31944e260a31cb4383414b9
+arm64 config=sha256:a96b8f8cbd7bbfd37e1637bea7d6ae1f8e859dbc433e83bcb663595f44f71d02

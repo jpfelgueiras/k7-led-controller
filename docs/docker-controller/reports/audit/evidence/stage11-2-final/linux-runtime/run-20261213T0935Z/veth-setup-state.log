@@ -1,0 +1,32 @@
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             192.168.1.82/24 metric 100 fe80::be24:11ff:fea5:2efd/64 
+wlp1s0           DOWN           
+br-9e10196f3ca6  DOWN           172.18.0.1/16 
+docker0          UP             172.17.0.1/16 fe80::a446:64ff:fe33:56b6/64 
+br-f018a4742953  DOWN           172.19.0.1/16 
+vethc3d5a09@if2  UP             fe80::80fd:c7ff:fee4:87cd/64 
+br-fb07260ab4a4  DOWN           172.30.77.1/29 fe80::bc62:91ff:fe04:7ac3/64 
+k7lab0@if19      UP             198.18.47.1/30 fe80::486e:37ff:fe3b:2bc7/64 
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.82 metric 100 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 
+172.18.0.0/16 dev br-9e10196f3ca6 proto kernel scope link src 172.18.0.1 linkdown 
+172.19.0.0/16 dev br-f018a4742953 proto kernel scope link src 172.19.0.1 linkdown 
+172.30.77.0/29 dev br-fb07260ab4a4 proto kernel scope link src 172.30.77.1 linkdown 
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.82 metric 100 
+192.168.1.1 dev eth0 proto dhcp scope link src 192.168.1.82 metric 100 
+192.168.1.13 dev eth0 proto dhcp scope link src 192.168.1.82 metric 100 
+198.18.47.0/30 dev k7lab0 proto kernel scope link src 198.18.47.1 
+198.18.47.2 from 198.18.47.1 dev k7lab0 uid 10001 
+    cache 
+192.168.1.1 dev eth0 src 192.168.1.82 uid 1000 
+    cache 
+198.18.47.0/30 dev sim0 proto kernel scope link src 198.18.47.2 
+table inet k7_stage11_2_rc3 {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid 10001 ip daddr 198.18.47.2 tcp dport 8266 oifname "k7lab0" counter packets 0 bytes 0 accept
+		ip daddr 198.18.47.0/30 counter packets 0 bytes 0 drop
+		meta skuid 10001 ip daddr 192.168.4.1 tcp dport 8266 counter packets 0 bytes 0 drop
+		meta skuid 10001 oifname != "lo" counter packets 0 bytes 0 drop
+	}
+}

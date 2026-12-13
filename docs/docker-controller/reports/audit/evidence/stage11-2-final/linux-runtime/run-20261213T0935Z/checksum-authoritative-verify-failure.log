@@ -1,0 +1,2 @@
+Command attempted: sudo -n sha256sum -c --quiet /home/k7dev/k7-validation-evidence/stage11-2-linux-c118ee1.GACsIr/checksums-authoritative.sha256
+Result: exit 1. The manifest entries are relative to the evidence root, but this first verification was launched from the repository worktree, so it could not open those relative paths. This was a verifier working-directory error, not a checksum mismatch. The same manifest is retained; the final verification is rerun from its evidence root.
