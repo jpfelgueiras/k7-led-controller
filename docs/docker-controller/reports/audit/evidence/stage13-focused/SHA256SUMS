@@ -1,0 +1,10 @@
+4d9f174adac7d945f07c2823c22750fe9a1e60caf980578ecdee6e3ba5c678d6  ./README.md
+6c27dc2c735942d36e76227d54f7fb8bf561804bb5622eb1ab0770a28c1370ff  ./d1-preflight/README.md
+151ad334331ff026db967445e93de43a31c0a2dede337e341986ca2db2cc5c8e  ./d1-preflight/SHA256SUMS
+eec8b43701afbb387d3ae2808941ea7f6833d8d4b43cd5ddad6d06bd582f80bf  ./d1-preflight/SHA256SUMS.sidecar
+6b4c032fd48b063e4d2674b2e6f202266faaed6569ade1f5186d53729dec2259  ./d1-preflight/archive-identity.txt
+f95becc007e273e85566e7ed2126c0fec7ebe43307f85564bcb1537f50aa0a98  ./d1-preflight/docker-container-list.txt
+34ccac461c475c84e6690b65bafc622a40489421a5099ee8e81817eeeb9734be  ./d1-preflight/docker-image-list.txt
+256bb2ca0aa4f338a9dae8ba21efb387e99018b4a61b63a87b16495e3a3b6d09  ./d1-preflight/environment-observations.md
+bd0f6d749b17f85decbf187d062b5eaabfafc5be0ac277c9de36902173fb759a  ./d1-preflight/kernel-status.jsonl
+d452ccd05d273e509bf9dadfc476b9dc978fa7a21c2d3e2dfdc1b7bc0b438108  ./d1-preflight/rollback-and-postrestore.txt

@@ -1,0 +1,11 @@
+qm shutdown 114 --timeout 120: exit 0
+qm status 114: status: stopped
+qm rollback 114 baseline-isolated: exit 0
+qm start 114: exit 0
+qm status 114: status: running
+qm listsnapshot 114: baseline-isolated current
+qm agent 114 ping: exit 0
+guest test ! -e /opt/k7-stage13: exit 0 (helper no longer present)
+guest Docker image list: header only (no image loaded)
+guest default IPv4 route: none
+guest RC3 archive SHA-256: 3a5983154121ffe50b6b757d08d5fc41a47b6993cdbb1ff83e9d23ad19378b63

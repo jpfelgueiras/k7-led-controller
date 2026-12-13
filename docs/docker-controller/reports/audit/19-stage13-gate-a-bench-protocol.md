@@ -2,6 +2,8 @@
 
 **State:** Draft operating procedure. It is not approval to connect, power or communicate with a lamp. Stage 13 planning performed no physical contact. Gate A remains NO-GO until its entry criteria pass and the owner separately authorizes a completed, test-specific version of this protocol.
 
+**Owner resource update:** The intended lamp is a Noopsyche K7 Pro V4, owner-reported SSID `K7_Pro54538`, presently installed over an 85L stocked reef. Two TMC Reef iON 30 lights are available as possible temporary replacements. The assumed operator is the owner, with timestamped application logs/video, direct visual observation and an immediately accessible physical cutoff; no calibrated optical meter or separate observer is assumed. The proportionality assessment in `25-stage13-bench-proportionality.md` proposes alternatives, but these have **not** been approved. The current protocol's measurement/observer requirements and acceptance criteria remain unchanged until the owner explicitly decides otherwise. Exact serial, revision, firmware, physical channel map and replacement coverage remain unconfirmed. No lamp inspection or connection is authorized.
+
 ## 1. Purpose, boundary and time limit
 
 Characterize one supported K7 lamp and firmware using the unchanged RC3 controller on an isolated bench with no stocked aquarium or livestock. Measure the physical output, command/response behavior and recovery for a bounded set of operations. This is not a production, public release, unattended operation or compatibility claim for untested lamps.
