@@ -1,6 +1,6 @@
 # Stage 13 — C-35 Exact-RC3 Kernel Validation Feasibility
 
-**Disposition:** D1/D14 passed the exact-RC3 `STA_UNSYNC` suppression/restoration/current-output case on 2026-12-13. A synthetic valid kernel baseline was established only in disposable VM 114 under owner authorization; it is not NTP synchronization. The controller received no clock capability. The full 60-second D3 network recovery remains separate and pending. The raw authenticated API JSON and later kernel sample were lost during a power outage; report 32 records this gap. `STA_CLOCKERR` and query-error remain kernel-level coverage limitations.
+**Disposition:** D1/D14 passed the exact-RC3 `STA_UNSYNC` suppression/restoration/current-output criterion on recovered records. D3/D14 also passed the full 60-second nonzero simulator outage/recovery on exact RC3; the 20-to-10 Siesta transition occurred while disconnected and RC3 attempted current 10 after reconnect. The simulator does not ACK. D1 raw API/kernel captures lost in the power outage remain disclosed. VM 114 was restored to `baseline-isolated`. C-35 remains partial because kernel-level `STA_CLOCKERR` and query-error are unverified; Gate A remains NO-GO.
 
 ## Criterion and evidence gap
 

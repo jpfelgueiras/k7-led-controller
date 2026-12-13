@@ -26,26 +26,30 @@ The exact retained RC3 image was loaded and its AMD64 identity verified. An
 initial container attempt failed during configuration loading because the
 fixture used unsupported model value `pro`. The corrected `k7pro` fixture
 was accepted by the unchanged RC3 `domain.Snapshot.Validate()` implementation.
-D1 then passed on recovered exact-RC3 journals and simulator protocol records:
-the kernel `STA_UNSYNC` transition suppressed output-changing commands, and
-the controller attempted the current nonzero schedule within one tick after
-restoration. See `d1-execution/` and report 32. The raw authenticated API
-status JSON and post-test kernel read were lost in temporary storage during a
-power outage; this limitation is recorded and those files are not claimed as
-checksummed evidence. D3's full 60-second nonzero recovery scenario remains
-unrun. VM 114 must be rolled back to `baseline-isolated`, then reverified,
-before D3. The RC3 artifact remains unchanged and was not rebuilt.
+D1 passed on recovered exact-RC3 journals and simulator protocol records: the
+kernel `STA_UNSYNC` transition suppressed output-changing commands, status
+was restored, and the controller attempted current nonzero output within one
+tick. The raw authenticated API status JSON and post-test kernel read were
+lost in temporary storage during a power outage; they are not claimed as
+checksummed evidence. D3 also passed the full 60-second nonzero recovery
+scenario across a Siesta transition. Its outage began about nine seconds
+before the boundary rather than the nominal 30 seconds; the full outage and
+transition-during-disconnection criteria were met. During the outage the
+controller attempted current value 10 and timed out; after recovery it read
+state and attempted value 10 again. No stale 20 or zero output followed
+recovery. Simulator writes are not ACKs; output remains unknown. VM 114 was
+rolled back to `baseline-isolated` and isolation/artifact state reverified.
+See `d1-execution/`, `d3-execution/` and reports 32–33. The RC3 artifact
+remains unchanged and was not rebuilt.
 
 ## D3 transition fixture
 
-The D3 fixture was adjusted without changing RC3: its constant nonzero base
-output is 20, and an enabled Siesta modifier starts at 20:25 Europe/Lisbon,
-reducing the expected output to 10 for 30 minutes. The unchanged RC3 domain
-validator accepted the fixture, and a temporary invocation of the unchanged
-automation evaluator returned 20 before the transition and 10 after it, with
-the next evaluation scheduled at 20:25. The 60-second outage remains
-20:24:30–20:25:30. This is a prepared input, not a D3 pass; the full recovery
-scenario remains pending. See `d3-fixture/`.
+The executed D3 fixture used a constant nonzero base output of 20 and an
+enabled Siesta modifier starting at 20:27 Europe/Lisbon, reducing the expected
+output to 10 for 30 minutes. The 60-second outage crossed that boundary; its
+actual start was about nine seconds before the boundary. The unchanged RC3
+runtime accepted the fixture. The prepared fixture is in `d3-fixture/`; the
+exact executed snapshot and outcome are in `d3-execution/` and report 33.
 
 The root `SHA256SUMS` covers this README, the nested evidence directories and
 their checksum manifests. `SHA256SUMS.sidecar` pins the root manifest. These

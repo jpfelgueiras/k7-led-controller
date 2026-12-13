@@ -1,6 +1,6 @@
 # Stage 13 — Nonzero simulator recovery preparation
 
-**Status:** D1/D14 passed the exact-RC3 `STA_UNSYNC` suppression/recovery case; see report 32. D3/D14's full 60-second nonzero simulator outage/recovery remains approved but unrun. VM 114 was rolled back to and verified at `baseline-isolated` before setup. Use the approved D3 maxerror-only keeper for up to 120 seconds; do not shorten the outage or alter the acceptance criteria. The current simulator logs writes but deliberately sends no ACK.
+**Status:** D1/D14 passed; see report 32. D3/D14 passed on the exact RC3 image; see report 33. A validated `k7pro` fixture changed effective white output from 20 to 10 at Siesta start. The simulator veth remained down for 60.012 seconds across that transition, and RC3 attempted current value 10 after reconnect. The start was nine seconds before the boundary rather than the nominal 30 seconds; full outage duration and transition criteria were met. The mock sends no ACK. VM 114 has been restored to `baseline-isolated`; no physical lamp was contacted.
 
 ## Prepared artifacts
 
@@ -14,7 +14,7 @@ The mock wire map follows RC3 `internal/transport/protocol.go` and the source-de
 
 Use a new guest-local network namespace only. The prepared `stage13-support/d3-netns.sh` uses simulator namespace `k7-sim`, simulator address `198.18.47.2/30`, host veth `k7-ctl0` at `198.18.47.1/30`, lamp port `8266`, `K7_HOST=198.18.47.2`, and `K7_BIND_IP=198.18.47.1`. The namespace has no default route. A narrow guest nftables output guard drops TCP port 8266 if the output interface is not `k7-ctl0` or the destination is not `198.18.47.2`; both drop rules have counters. IP forwarding stays disabled. Keep the existing management default route on the guest's management interface. Do not attach the physical Wi-Fi adapter, bridge the namespace to any physical LAN, route/NAT the AP, or use SSID `K7_Pro54538`.
 
-These are guest-local values, not commands to run on Proxmox or on `192.168.1.82`. `d3-netns.sh up` has been run only inside verified VM 114; its route/source selection and no-default-route/no-forwarding conditions were checked. The `down` cleanup remains pending after D3 evidence is captured. Verify before/after state and clean up only inside the disposable VM.
+These are guest-local values, not commands to run on Proxmox or on `192.168.1.82`. `d3-netns.sh up` has been run only inside verified VM 114; its route/source selection and no-default-route/no-forwarding conditions were checked. The guest-local namespace was removed by the approved baseline snapshot restore. Read-only post-restore checks confirmed no simulator namespace, no default route, forwarding disabled, empty container/image inventories, internal Docker simulator network, and the retained archive hash.
 
 ## Bounded run sequence
 

@@ -1,6 +1,6 @@
 # Stage 13 focused execution plan
 
-**State:** D1/D14 C-35 passed its exact-RC3 `STA_UNSYNC` suppression/restoration/current-output criterion on recovered sanitized records. The raw authenticated API JSON and later kernel sample were lost during a power outage, as disclosed in report 32. D3/D14's full 60-second nonzero simulator recovery remains approved but unrun. VM 114 must be restored to and verified at `baseline-isolated` before D3. The synthetic D17 clock method is approved for these guest-only tests; no genuine NTP sync or hardware contact is implied. The RC3 image remains unchanged.
+**State:** D1/D14 C-35 and D3/D14 nonzero simulator recovery are complete on the unchanged exact RC3 image. D1 passed on recovered sanitized records; its raw authenticated API JSON and later kernel sample were lost during a power outage, as disclosed in report 32. D3 passed the full 60-second isolated veth outage across a nonzero Siesta transition, with current value 10 attempted after reconnect; see report 33. The outage began about nine seconds before the boundary rather than the nominal 30 seconds. VM 114 has been restored to `baseline-isolated` and reverified. No physical validation or gate decision was authorized.
 
 ## Immutable candidate and scope
 

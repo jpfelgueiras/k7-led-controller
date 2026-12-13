@@ -1,6 +1,6 @@
 # Stage 13 — Decisions and Authorizations Required from the Owner
 
-**Current scope:** Focused Gate A readiness. D1 exact-RC3 `STA_UNSYNC` validation passed on retained records using the owner-approved synthetic baseline. D3's full 60-second nonzero simulator recovery remains approved but unrun after the power outage; restore and reverify `baseline-isolated` before it. No physical lamp contact, risk acceptance, criterion change, gate advancement, rebuild or image publication is authorized.
+**Current scope:** Focused Gate A readiness software work is complete: D1/D14 and D3/D14 passed their approved simulator-only criteria on the exact retained RC3 image. D1’s raw API/kernel captures lost in the outage remain disclosed; D3 evidence is checksummed. VM 114 was restored to `baseline-isolated`. D15 physical testing and D16 gate decision remain pending; no physical contact, risk acceptance, criterion change, gate advancement, rebuild, or image publication occurred.
 
 ## D1 — Exact-candidate C-35 validation
 
@@ -48,7 +48,7 @@ The proportionality review recommends option 2 for the initial isolated, non-sto
 
 ## D14 — Bounded software-validation authorization
 
-**Approved with conditions; D1 passed and D3 remains pending.** D1/C-35 and D3/nonzero simulator recovery are authorized only in disposable VM 114 after isolation/snapshot verification. D17's synthetic one-shot maxerror/status baseline was used for D1; the bounded maxerror-only keeper is approved for D3. No shared VM, Proxmox, existing controller VM or physical Wi-Fi changes were made. The guest must be restored to `baseline-isolated` and reverified before D3.
+**Approved with conditions; D1 and D3 passed their simulator-only criteria.** D1/C-35 and D3/nonzero simulator recovery are authorized only in disposable VM 114 after isolation/snapshot verification. D17's synthetic one-shot maxerror/status baseline was used for D1; the bounded maxerror-only keeper is approved for D3. No shared VM, Proxmox, existing controller VM or physical Wi-Fi changes were made. The guest must be restored to `baseline-isolated` and reverified before D3.
 
 ## D15 — Separate physical Gate A authorization
 
@@ -64,7 +64,7 @@ VM 114 was provisioned and isolation/artifact checks passed. D1 ran and passed i
 
 ## D17 — Valid kernel-clock starting state for D1/D3
 
-**Resolved for the authorized synthetic laboratory baseline.** Linux 6.12 source review found `NTP_PHASE_LIMIT=16000000` microseconds and maxerror growth of 500 microseconds per second; a status-only clear left maxerror saturated and `STA_UNSYNC` returned. A one-shot `ADJ_MAXERROR=0` plus one `STA_UNSYNC` clear was authorized and used for D1, without changing wall time, frequency, offset or other flags. D3's separate helper writes only `ADJ_MAXERROR=0` every ten seconds for at most 120 seconds, in a transient private-network `CAP_SYS_TIME` unit. It must not clear status or adjust any other clock field. D3 remains pending snapshot restoration and verification.
+**Resolved for the authorized synthetic laboratory baseline.** Linux 6.12 source review found `NTP_PHASE_LIMIT=16000000` microseconds and maxerror growth of 500 microseconds per second; a status-only clear left maxerror saturated and `STA_UNSYNC` returned. A one-shot `ADJ_MAXERROR=0` plus one `STA_UNSYNC` clear was authorized and used for D1, without changing wall time, frequency, offset or other flags. D3's separate helper writes only `ADJ_MAXERROR=0` every ten seconds for at most 120 seconds, in a transient private-network `CAP_SYS_TIME` unit. It must not clear status or adjust any other clock field. D3 subsequently passed after the verified snapshot restoration; VM 114 has now been restored to the same clean snapshot again.
 
 Options considered before the owner authorized the synthetic guest-only procedure (retained for traceability; not current pending choices):
 
@@ -81,7 +81,7 @@ The owner selected the bounded guest-only method described above for D1/D3. This
 |---|---|
 | D1/D14 exact-RC3 C-35 method | Core `STA_UNSYNC` suppression/restoration/current-output criterion passed on recovered, sanitized records; raw API status capture lost; kernel `STA_CLOCKERR`/query-error remain open |
 | D2 C-35 failure response | Approved: preserve evidence and read-only diagnosis only |
-| D3/D14 nonzero simulator recovery | Approved; pending baseline snapshot restoration and full 60-second nonzero outage/recovery run |
+| D3/D14 nonzero simulator recovery | Approved; passed with a full 60.012-second simulator-veth outage spanning the 20-to-10 Siesta transition; no ACK claimed; snapshot restored |
 | D4–D9 | Deferred as listed; focused safety-source review complete |
 | D10–D13 physical preparation | Preparation only; device facts and proposed staged criteria outstanding |
 | D15 physical lamp test | Not authorized; proposed in-place A0/A1 and isolated-risk classification await explicit owner approval |

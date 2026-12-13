@@ -2,7 +2,7 @@
 
 **Assessment date:** 2026-12-13
 **Result:** **NOT READY / NO-GO**
-**Scope:** Gate A readiness. D1/D14 and D3/D14 software validations were authorized in disposable VM 114. D1 passed the exact-RC3 `STA_UNSYNC` suppression/restoration/current-output criterion on recovered, sanitized helper journals, controller logs and simulator records. The baseline was synthetic, not NTP. The raw authenticated API JSON and later kernel sample were lost in a power outage and are explicitly excluded from the checksum-verified evidence. D3's full 60-second nonzero simulator network-recovery scenario remains unrun. VM 114 recovered isolated with `STA_UNSYNC`; restore `baseline-isolated` and verify it before D3. No physical hardware validation has been authorized.
+**Scope:** Gate A readiness. D1 and D3 software validations are complete on the exact RC3 image. D1 passed `STA_UNSYNC` suppression/restoration and current output reconciliation on recovered records; its raw API JSON and later kernel sample were lost and are disclosed. D3 passed a full 60.012-second isolated simulator outage spanning a nonzero Siesta transition, followed by current-value 10 reconciliation. The outage started nine seconds before the boundary rather than the nominal 30 seconds. The mock does not ACK and output remains unknown. VM 114 was restored to `baseline-isolated` and reverified. C-35 remains partial; no physical validation occurred; Gate A remains NO-GO.
 
 ## Baseline and evidence status
 
@@ -20,16 +20,16 @@
 | No newly found Critical/High implementation defect | Three independent Stage 12 reviews found no new Critical/High defect | **Ready on reviewed scope**; earlier High C-35 implementation defect is corrected, exact-candidate evidence remains open |
 | Exact-RC3 C-35 package kernel transition | D1 ran the retained image with the controller non-root and without clock capability. The synthetic baseline set only maxerror to zero and cleared `STA_UNSYNC`; the C-35 helper then held actual `STA_UNSYNC` for eight seconds. During the fault only a state read was received; after restoration a current nonzero output was attempted within one application tick. See report 32. The raw authenticated status JSON and later kernel sample were lost | **Partially met; `STA_CLOCKERR`/query-error kernel cases remain unverified and no risk disposition is approved** |
 | Software / race / UI evidence | Stage 11.2 historical logs passed the recorded suites/browser cases; Stage 12 reviewed, not rerun | **Evidence available**; no new run is implied |
-| Native Linux routing/simulator | Stage 11.2 veth checks passed route selection/loss/recovery/fallback blocking; reconciliation output was zero. D1 recorded current-state reconciliation after clock restore. D3's full 60-second nonzero network outage is pending | **Partial**; restore and reverify baseline snapshot, then execute D3 under the approved maxerror-only keeper |
+| Native Linux routing/simulator | Stage 11.2 zero-valued veth recovery passed. Stage 13 D3 passed exact-RC3 current-state recovery after a 60.012-second simulator-link outage spanning a nonzero 20-to-10 Siesta transition. Physical Wi-Fi/lamp recovery remains unverified. | **Simulator criterion tested; hardware unverified** |
 | Written bench protocol | Target is owner-reported K7 Pro V4 / SSID `K7_Pro54538`; exact serial/revision/firmware/physical map, numeric limits and confirmed replacement-light coverage are missing. Owner assumes single operator with logs/video, direct observation and physical cutoff; meter and second observer unavailable. Proposed proportional alternatives are documented but not approved | **Draft only; current formal meter/observer criteria remain in force** |
-| Separate specific owner authorization | D1/D14 passed. D3/D14 remains approved pending baseline restore/isolation verification. Separate D15 physical bench authorization is not granted | **Software-test approval limited; physical test authorization absent** |
+| Separate specific owner authorization | D1/D14 and D3/D14 passed their approved software-only criteria after isolation checks. Separate D15 physical bench authorization is not granted | **Software-test approval limited; physical test authorization absent** |
 | Model, firmware, physical route and ACK evidence | No lamp was contacted or physically measured; source only provides generic Pro order | **Gate A test objectives; unverified** |
 
 ## Distinguishing entry, test objectives and exit
 
 ### Entry prerequisites
 
-The exact-RC3 C-35 criterion must pass or receive an explicit owner-approved risk disposition; no unresolved high/output-affecting issue may remain; required software/simulator entry evidence must be reviewed; a completed model-specific protocol with justified limits and recovery must be independently reviewed; and the owner must issue separate specific physical-test authorization (D15). D1 demonstrated the `STA_UNSYNC` transition, suppression and recovery case using the approved synthetic baseline. Kernel `STA_CLOCKERR` and query-error transitions remain unverified, the raw post-test API/kernel captures were lost, and D3 remains incomplete. These residuals keep readiness at NO-GO.
+The exact-RC3 C-35 criterion must pass or receive an explicit owner-approved risk disposition; no unresolved high/output-affecting issue may remain; required software/simulator entry evidence must be reviewed; a completed model-specific protocol with justified limits and recovery must be independently reviewed; and the owner must issue separate specific physical-test authorization (D15). D1 demonstrated the `STA_UNSYNC` transition, suppression and recovery case using the approved synthetic baseline. Kernel `STA_CLOCKERR` and query-error transitions remain unverified, the raw post-test API/kernel captures were lost, and D3 passed the full 60-second simulator-only nonzero recovery criterion. These residuals keep readiness at NO-GO.
 
 ### Gate A test objectives
 
@@ -43,7 +43,7 @@ All authorized observations must be bounded and within preapproved model-specifi
 
 ## Overall gate assessment
 
-- **Gate A — NO-GO / not ready.** D1 passed the exact-RC3 `STA_UNSYNC` suppression/restoration case on recovered records, but C-35 remains partial pending kernel-level `STA_CLOCKERR`/query-error evidence or an explicit risk disposition. D3 is unexecuted. The staged physical proposal is not approved, protocol/device facts remain incomplete, and separate physical D15 authorization is absent.
+- **Gate A — NO-GO / not ready.** D1 passed the exact-RC3 `STA_UNSYNC` suppression/restoration case on recovered records, but C-35 remains partial pending kernel-level `STA_CLOCKERR`/query-error evidence or an explicit risk disposition. D3 passed the bounded nonzero simulator outage/recovery scenario; its evidence records a nine-second-early outage start and no write ACK. The staged physical proposal is not approved, protocol/device facts remain incomplete, and separate physical D15 authorization is absent.
 - **Gate B — NO-GO.** Requires a passed Gate A, rollback/access/network readiness and at least seven supervised days; these are later requirements, not Gate A blockers.
 - **Gate C — NO-GO.** Requires A+B, physical network/restart validation and 30-day monitored endurance.
 - **Gate D — NO-GO.** Exact scans are current for the recorded database, but full release evidence, policy disposition for incomplete SLSA dependency coverage, support/security documentation and physical safety evidence remain.
@@ -51,4 +51,4 @@ All authorized observations must be bounded and within preapproved model-specifi
 
 ## Decisions and authorizations awaiting the owner
 
-See `21-stage13-owner-decisions.md`. D1/D14 and D3/D14 are approved; the D1 `STA_UNSYNC` case passed with the owner-approved synthetic baseline. D3 remains to run after snapshot restoration. D17's bounded guest-only method was used for D1; its maxerror-only keeper is approved for D3. D15 physical authorization, the proposed physical protocol amendments, and D16 gate decision remain pending. No risk has been accepted and no gate advanced.
+See `21-stage13-owner-decisions.md`. D1/D14 and D3/D14 are complete using the owner-approved synthetic baseline methods. D17's maxerror-only keeper ran in two bounded invocations for D3 and changed neither status bits nor wall-clock fields. D15 physical authorization, the proposed physical protocol amendments, and D16 gate decision remain pending. No risk has been accepted and no gate advanced.
