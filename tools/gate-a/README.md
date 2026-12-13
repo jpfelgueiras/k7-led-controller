@@ -1,6 +1,6 @@
 # Gate A0 runner
 
-A0 performs one read of the default K7 endpoint. The runner imports the fixed request and decoder from the historical Stage 13 probe. The physical entry point has no address override, arbitrary command, RC3 startup, clock-set path, or output-changing mode.
+A0 performs one read of the default K7 endpoint. The runner reuses the historical Stage 13 request and state validation. It also recognizes the observed 17-byte wire name field, accepting only up to 11 name bytes followed by zero padding. Backups preserve the exact received stream. See the [transport protocol notes](../../docs/docker-controller/implementation/01-transport.md#physical-k7-pro-iv-read_all-observation). The physical entry point has no address override, arbitrary command, RC3 startup, clock-set path, or output-changing mode.
 
 ## Safe entry points
 
@@ -22,7 +22,7 @@ The first test refuses to run outside a fresh namespace. The second runs the wor
 
 ## Physical approval and invocation
 
-D15-A0 is deferred. After approval, use the reviewed root-owned deployment containing `k7-gate-a` and the historical `read-only-k7-probe.py` next to it. The physical evidence root is `/var/lib/k7-gate-a` (root:root 0700). The approved sheet is a root-owned 0600 JSON file beneath root-controlled, non-writable parent directories. The one-use approval reference is recorded in that evidence root before a run is created. Preserve the approval records during upgrades.
+The previous D15-A0 authorization is consumed. After separate approval, use the reviewed root-owned deployment containing `k7-gate-a` and the historical `read-only-k7-probe.py` next to it. The physical evidence root is `/var/lib/k7-gate-a` (root:root 0700). The approved sheet is a root-owned 0600 JSON file beneath root-controlled, non-writable parent directories. The one-use approval reference is recorded in that evidence root before a run is created. Preserve the approval records during upgrades.
 
 | Private sheet keys | Required values |
 |---|---|

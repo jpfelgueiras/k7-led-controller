@@ -299,6 +299,45 @@ def add_dhcp_query_rules(table, wifi, source, deadline=None):
         f"insert rule inet {table} {chain} {rule}\n" for chain, rule in rules.items()))
 
 
+PADDED_NAME_SIZE = 17
+MAX_STATE_READ = probe.MAX_READ + PADDED_NAME_SIZE - probe.MAX_NAME
+
+
+def state_frame(stream):
+    frame = probe.get_state_frame(stream)
+    if frame is not None:
+        return frame
+
+    # The observed lamp sends a 17-byte wire field after the same mode byte.
+    # Retain the bounded echo scan, including echoes that start with AB AA.
+    for start in range(min(probe.MAX_ECHO + 1, len(stream))):
+        if stream[start:start + 2] != probe.RESPONSE:
+            continue
+        row_count_pos = start + 4 + probe.CHANNELS
+        if row_count_pos >= len(stream):
+            break
+        count = stream[row_count_pos]
+        if count > probe.ROWS:
+            continue
+        terminator = row_count_pos + 1 + count * 8 + 1 + PADDED_NAME_SIZE
+        if terminator < len(stream) and stream[terminator] == 0xBB:
+            return stream[start:terminator + 1]
+    return None
+
+
+def decode_response(frame, stream):
+    name_pos = 4 + probe.CHANNELS + 1 + frame[4 + probe.CHANNELS] * 8 + 1
+    field = frame[name_pos:-1]
+    name, _, padding = field.partition(b"\0")
+    require(len(name) <= probe.MAX_NAME and not any(padding),
+            "invalid READ_ALL name or zero padding")
+    if len(field) == PADDED_NAME_SIZE:
+        # Keep the original stream in the backup. Only the validated zero
+        # padding is removed from the frame passed to the legacy decoder.
+        frame = frame[:name_pos] + name + frame[-1:]
+    return probe.decode_state(frame, stream)
+
+
 def socket_query(host, port, run, source=None, wifi=None, mark=None):
     require(probe.REQUEST == b"\xaa\xa5\x10\x08\xbb", "READ_ALL literal changed")
     write_new(run / "attempt.json", {"utc": utc(), "host": host, "port": port, "allowed_frame": probe.REQUEST.hex()})
@@ -320,18 +359,18 @@ def socket_query(host, port, run, source=None, wifi=None, mark=None):
         conn.sendall(probe.REQUEST)
         response_deadline = min(deadline, time.monotonic() + 5)
         event(run, "send_completed", frame=probe.REQUEST.hex())
-        while len(stream) < probe.MAX_READ:
+        while len(stream) < MAX_STATE_READ:
             remaining = response_deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("READ_ALL response deadline")
             conn.settimeout(remaining)
-            chunk = conn.recv(min(64, probe.MAX_READ - len(stream)))
+            chunk = conn.recv(min(64, MAX_STATE_READ - len(stream)))
             require(chunk, "peer closed before complete state frame")
             event(run, "receive", hex=chunk.hex())
             stream.extend(chunk)
-            frame = probe.get_state_frame(stream)
+            frame = state_frame(stream)
             if frame is not None:
-                decoded = probe.decode_state(frame, bytes(stream))
+                decoded = decode_response(frame, bytes(stream))
                 require(decoded["model_family"].startswith("K7 Pro "), "response does not identify a generic K7 Pro")
                 write_new(run / "state.json", decoded)
                 return

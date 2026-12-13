@@ -24,6 +24,29 @@ Clock sync and trailing clock fields in ALL_SET are converted with Time.UTC() be
 
 Context cancellation registers a socket-close callback, so cancellation interrupts reads, writes, and drains without a later deadline assignment masking it. Read-state parsing occurs while the operation owns the command token, preventing an older parse error from overwriting a newer command's status. A context deadline simultaneous with a socket timeout is reported as context.DeadlineExceeded.
 
+### Physical K7 Pro IV READ_ALL observation
+
+One supervised A0 read on the installed K7 Pro IV yielded a four-byte prelude beginning with `AB AA`, followed by a separate 222-byte state frame. The prelude's meaning remains unverified. Offsets below start at the state frame marker.
+
+| Offset (decimal) | Observed field |
+| --- | --- |
+| 0–1 | `AB AA` response marker |
+| 2–3 | `10 08` in this capture. Existing decoders skip these bytes, and the observation establishes no general response-command rule. |
+| 4–9 | Six manual channel bytes, all within 0–100 |
+| 10 | Row count 24 |
+| 11–202 | 24 eight-byte rows. Hour and minute are followed by six channel bytes. Times were valid and strictly increasing, and all channel values were within 0–100. |
+| 203 | Mode `01` (Auto under existing nonzero-is-Auto semantics) |
+| 204–220 | 11 ASCII name bytes followed by six zero bytes |
+| 221 | `BB` terminator |
+
+The observation establishes a 17-byte wire name field on this lamp. Existing documentation and fixtures described up to 11 wire bytes. A single device cannot establish which models or firmware versions use this layout. Neither the name nor the prelude independently identifies the hardware revision.
+
+A0 now accepts the observed field width alongside the legacy layout, validates zero padding and preserves all raw bytes in the backup. The reassembled capture produced a complete private backup through loopback replay. The ESP32 reader has a 256-byte buffer and copies up to 11 logical name bytes; source inspection shows the separated state fits without losing meaningful name data. The PC Bridge decoder accepted the separated physical state in an offline test and preserved all 24 rows and the full logical name. Both upstream readers discard an initial read as echo and can lose state bytes if the prelude and state are coalesced or the prelude is split across reads. End-to-end upstream behavior was not exercised on hardware.
+
+RC3 is affected. Its `locateStateFrame` checks only through the 11-byte name terminator position, and its independent `decodeState` rejects the 222-byte frame at the 216-byte cap. Both failures reproduced with the private capture using unchanged RC3 Go code. A production patch should update the bounded receive and frame calculations, locate the exact 17-byte variant while keeping legacy framing, and validate padding before extracting a name of at most 11 bytes. Keep existing incomplete-schedule handling and response deadlines. Verify with a sanitized loopback transport fixture using a fragmented and coalesced prelude/state, legacy frames, malformed padding, truncation and invalid rows, plus one private-capture replay. Keep the approved RC3 artifact as the historical baseline. The A0 change does not alter production code.
+
+The name field is receive-only in the reviewed implementations. The payload-free `READ_ALL` request and outgoing clock, mode, brightness, preview and schedule encoders do not serialize it. Failed production reads can block state import and model identification, which can affect later automation. This read supplies no new evidence about control acknowledgements or write behavior.
+
 ### Components and behaviors
 
 - Config.normalized() supplies 192.168.4.1:8266, 500 ms connect, 5 s read, 2 s write, two retry attempts, and 100 ms initial backoff. It validates ports, timeouts, retry bounds, and optional source IP.

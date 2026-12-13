@@ -102,6 +102,64 @@ class ReadTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             a0.socket_query("127.0.0.1", self.port, run)
 
+    def test_padded_wire_response_produces_complete_private_backup(self):
+        name = b"K7_Pro00000"
+        legacy = fixture(name)
+        frame = legacy[legacy.index(bytes.fromhex("abaa")):-1] + bytes(6) + legacy[-1:]
+        raw = bytes.fromhex("abaa a5a1") + frame[:2] + bytes.fromhex("1008") + frame[4:]
+        self.peer([raw[:4], raw[4:-7], raw[-7:-1], raw[-1:]])
+        result, run, _ = self.simulate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        backup = run / "state.json"
+        state = json.loads(backup.read_text())
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(state["model_name"], name.decode())
+        self.assertTrue(state["auto_mode"])
+        self.assertEqual(state["raw_response_stream_hex"], raw.hex())
+        self.assertEqual([row["minute_of_day"] for row in state["schedule_rows"]],
+                         list(range(0, 1440, 60)))
+        self.assertEqual(state["schedule_rows"][-1]["channels"], {
+            "white": 10, "royal_blue": 20, "green": 0, "uv": 0, "cyan": 10, "red": 0,
+        })
+
+    def test_rejects_malformed_padded_response(self):
+        raw = fixture(b"K7_Pro00000")[:-1]
+        bad_tails = (
+            bytes(6),                        # Missing terminator.
+            bytes(5) + b"X\xbb",             # Nonzero padding.
+            bytes(5) + b"\xbb",              # Short extended field.
+            bytes(7) + b"\xbb",              # Oversize extended field.
+            b"X" + bytes(5) + b"\xbb",       # Overlong logical name.
+        )
+        for tail in bad_tails:
+            with self.subTest(tail=tail):
+                with self.assertRaises(ValueError):
+                    self.a0_decode(raw + tail)
+
+    def test_padded_response_still_validates_schedule_and_channel_bounds(self):
+        raw = fixture(b"K7_Pro00000")
+        frame = raw[raw.index(bytes.fromhex("abaa")):-1] + bytes(6) + raw[-1:]
+        for offset, invalid in ((4, 101), (10, 25), (11, 24), (12, 60), (13, 101), (19, 0)):
+            with self.subTest(offset=offset):
+                malformed = bytearray(frame)
+                malformed[offset] = invalid
+                with self.assertRaises(ValueError):
+                    self.a0_decode(bytes(malformed))
+
+    @staticmethod
+    def a0_decode(raw):
+        frame = a0.state_frame(raw)
+        if frame is None:
+            raise ValueError("incomplete or unsupported frame")
+        return a0.decode_response(frame, raw)
+
+    def test_legacy_padding_and_manual_mode(self):
+        raw = bytearray(fixture(b"K7 Pro" + bytes(5)))
+        raw[raw.index(bytes.fromhex("abaa")) + 203] = 0
+        state = self.a0_decode(bytes(raw))
+        self.assertEqual(state["model_name"], "K7 Pro")
+        self.assertFalse(state["auto_mode"])
+
     def test_partial_disconnect_preserves_raw_failure(self):
         raw = fixture()[:16]
         self.peer([raw], disconnect=True)
@@ -130,7 +188,7 @@ class ReadTests(unittest.TestCase):
         self.assertFalse((run / "state.json").exists())
 
     def test_oversize_or_malformed_response_is_rejected(self):
-        self.peer([b"x" * a0.probe.MAX_READ], disconnect=True)
+        self.peer([b"x" * a0.MAX_STATE_READ], disconnect=True)
         result, run, events = self.simulate()
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((run / "state.json").exists())
