@@ -1,0 +1,6 @@
+{
+   "exitcode" : 0,
+   "exited" : 1,
+   "out-data" : "Timezone=Etc/UTC\nNTP=no\nNTPSynchronized=no\n",
+   "out-truncated" : 0
+}

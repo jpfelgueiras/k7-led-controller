@@ -1,4 +1,4 @@
-4d9f174adac7d945f07c2823c22750fe9a1e60caf980578ecdee6e3ba5c678d6  ./README.md
+023bfe020b21eb44098c80cb21b0decf4e1941efecc86e23d81445f69bb46f5f  ./README.md
 6c27dc2c735942d36e76227d54f7fb8bf561804bb5622eb1ab0770a28c1370ff  ./d1-preflight/README.md
 151ad334331ff026db967445e93de43a31c0a2dede337e341986ca2db2cc5c8e  ./d1-preflight/SHA256SUMS
 eec8b43701afbb387d3ae2808941ea7f6833d8d4b43cd5ddad6d06bd582f80bf  ./d1-preflight/SHA256SUMS.sidecar
@@ -8,3 +8,17 @@ f95becc007e273e85566e7ed2126c0fec7ebe43307f85564bcb1537f50aa0a98  ./d1-preflight
 256bb2ca0aa4f338a9dae8ba21efb387e99018b4a61b63a87b16495e3a3b6d09  ./d1-preflight/environment-observations.md
 bd0f6d749b17f85decbf187d062b5eaabfafc5be0ac277c9de36902173fb759a  ./d1-preflight/kernel-status.jsonl
 d452ccd05d273e509bf9dadfc476b9dc978fa7a21c2d3e2dfdc1b7bc0b438108  ./d1-preflight/rollback-and-postrestore.txt
+3304c76a807207d82b2cc60a0f09f168a8ae1c3b2dfd970bfba0d131b6acb0cc  ./d1-fixture/README.md
+e244dea53ec8640acd8ef0ad82b689ed09d6ab4777c894c31e1f1a3a50ff4911  ./d1-fixture/SHA256SUMS
+cb8f6bae88933c6d0202a46c3577b5814b33e4e00e6c71b1492b8e205911c0e1  ./d1-fixture/controller.json
+f09b68eb26f628fda92e77f2db61729d83ac36de9c81c05cca159f1c2057960d  ./d17-baseline/README.md
+caace8b21b7de3dc3e3f28b5089ba8996814986fe7fcacc2b191c6e371c262c5  ./d17-baseline/SHA256SUMS
+84ca9bc2982827667b8ffc3d20536e05d4f5e845fdc297fbbc763b602b7233ec  ./d17-baseline/SHA256SUMS.sidecar
+2e94576da13999dc9b0e8290c3273ca19e4ccc4d6a912e0e5516e1c29940dde1  ./d17-baseline/baseline-establish-d1-qga.json
+1be4c67c8416eb49dda0bf8b5a717c8dad78caafd212ccc852eeb4e03abdc9a2  ./d17-baseline/baseline-unit-properties-qga.txt
+0098f854103be137127a91acbcac99ee77ca9eeaa07020587c71d5bb30a56408  ./d17-baseline/clock-reference-samples.json
+e1917b4ba157ab8cf7da3c027a08c54d98a4efff27c8034fbfbbe4d03aa598df  ./d17-baseline/guest-postbaseline-time-qga.json
+6c5745639cd9b7d7e5494c734ebc32b417de37cc17130c30e00467fbd911b0ec  ./d17-baseline/guest-timesync-state-qga.txt
+6e8c938895b4ec33c628d2b8309c9c1511020c7ab24edb2eeb68af6f990b8b79  ./d17-baseline/kernel-maxerror-samples.jsonl
+2ae5ca0d444cd7ef45e310af2f300dd927918e59dd12c56d85e864ff936ebf56  ./d17-baseline/postbaseline-kernel-read-qga.json
+ff983c3adcf832bf99db163410d585933e9ce2876394e41702e09b5f0305aff6  ./d17-baseline/prebaseline-kernel-read-qga.json

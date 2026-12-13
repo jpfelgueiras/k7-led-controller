@@ -1,0 +1,42 @@
+[
+  {
+    "sample": 1,
+    "host_before_ns": 1797186072764756835,
+    "guest_ns": 1797186073168266200,
+    "host_after_ns": 1797186074163763932,
+    "guest_minus_host_midpoint_ms": -295.994,
+    "uncertainty_ms": 699.504
+  },
+  {
+    "sample": 2,
+    "host_before_ns": 1797186074306087991,
+    "guest_ns": 1797186074775332579,
+    "host_after_ns": 1797186075800668460,
+    "guest_minus_host_midpoint_ms": -278.046,
+    "uncertainty_ms": 747.29
+  },
+  {
+    "sample": 3,
+    "host_before_ns": 1797186075939737472,
+    "guest_ns": 1797186076482491420,
+    "host_after_ns": 1797186077533897334,
+    "guest_minus_host_midpoint_ms": -254.326,
+    "uncertainty_ms": 797.08
+  },
+  {
+    "sample": 4,
+    "host_before_ns": 1797186077688710578,
+    "guest_ns": 1797186078190039208,
+    "host_after_ns": 1797186079276720416,
+    "guest_minus_host_midpoint_ms": -292.676,
+    "uncertainty_ms": 794.005
+  },
+  {
+    "sample": 5,
+    "host_before_ns": 1797186079424805232,
+    "guest_ns": 1797186079897508842,
+    "host_after_ns": 1797186080932802953,
+    "guest_minus_host_midpoint_ms": -281.295,
+    "uncertainty_ms": 753.999
+  }
+]

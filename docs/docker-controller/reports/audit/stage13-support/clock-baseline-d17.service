@@ -1,0 +1,30 @@
+[Unit]
+Description=Stage 13 synthetic kernel-clock baseline, guest-only
+After=local-fs.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+CapabilityBoundingSet=CAP_SYS_TIME
+AmbientCapabilities=CAP_SYS_TIME
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+UMask=0077
+RuntimeMaxSec=3s
+TimeoutStartSec=3s
+TimeoutStopSec=3s
+StandardOutput=journal
+StandardError=journal
+ExecStart=/opt/k7-stage13/clock-baseline establish

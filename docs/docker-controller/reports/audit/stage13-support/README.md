@@ -1,6 +1,6 @@
 # Stage 13 focused validation support
 
-This directory contains test-only preparation artifacts outside the production controller tree. They do not modify the RC3 image or its source. A read-only guest preflight was performed on VM 114: the helper queried kernel status twice and returned TIME_ERROR/STA_UNSYNC. No fault injection, image load, controller run, simulator/network setup or lamp communication occurred. The guest snapshot was restored. The current tool sources and this README are covered by SHA256SUMS; its root digest is in SHA256SUMS.sidecar.
+This directory contains test-only support artifacts outside the production controller tree. They do not modify the RC3 image or its source. The user authorized D1/D14 C-35 and D3/D14 nonzero simulator validation in isolated VM 114. A first read-only preflight found TIME_ERROR/STA_UNSYNC and stopped before the tests. A later one-shot status clear reverted after about 16.5 seconds; 21 read-only samples then showed maxerror and esterror saturated at 16,000,000 microseconds. Linux 6.12 source review found the kernel increments maxerror by 500,000 microseconds per second and reasserts STA_UNSYNC when the limit is crossed. The user approved D1's one-time ADJ_MAXERROR=0 plus the already-authorized status clear, and D3's bounded guest-only ADJ_MAXERROR=0 keeper. These new helpers are prepared but not yet executed. The Stage 12 RC3 image and source remain unchanged.
 
 ## C-35 helper
 
@@ -31,6 +31,14 @@ Use a private systemd transient unit as a second boundary: `User=<unprivileged t
 
 The unit policy is a proposal for the disposable guest. Verify systemd's effective unit properties before execution; if any capability/network/filesystem boundary differs, stop. The owner must provide the snapshot restore method in advance. The transient helper itself is not a substitute for VM rollback after SIGKILL or guest failure.
 
+## Synthetic clock baseline
+
+`clock-baseline-establish.go` is the D1 one-shot operation. It reads the original state, requires either valid state or TIME_ERROR with STA_UNSYNC and no STA_CLOCKERR, sets only ADJ_MAXERROR=0, then clears only STA_UNSYNC if needed. It verifies the returned TIME_OK state, unchanged status bits except STA_UNSYNC and unchanged esterror, and a bounded maxerror. On any failure after a mutation it restores the original maxerror and status and verifies them. It never writes wall time, frequency, offset or other status flags.
+
+`clock-maxerror-maintainer.go` is only for D3. It first requires TIME_OK with neither STA_UNSYNC nor STA_CLOCKERR, then sets only ADJ_MAXERROR=0 at start and every 10 seconds for at most 120 seconds. It verifies after each operation that status and esterror did not change and maxerror remains at or below 1 second. It never writes status, wall time, frequency or offset. The corresponding systemd unit is `clock-maxerror-maintainer.service`; its effective properties must be verified before start. Both services run separately from the controller with only CAP_SYS_TIME, a private network, NoNewPrivileges, a dynamic unprivileged user and read-only protections. The controller retains UID/GID 10001, all capabilities dropped and no clock capability.
+
+The one-shot D1 baseline gives at most about 32 seconds from maxerror zero under the Linux 6.12 worst-case growth. D1's eight-second STA_UNSYNC hold and current-state recovery must complete within that bounded interval. D3 uses the separate 10-second maxerror-only keeper for its existing 60-second outage and recovery. No status-clear repetition is used to maintain D3. Stop the keeper immediately after D3 evidence is complete. If any helper writes a forbidden field, status becomes invalid outside the intentional D1 hold, or the effective systemd boundary differs, stop, preserve evidence and restore the snapshot.
+
 ## Nonzero simulator
 
 `nonzero-k7-simulator.py` binds only to an explicitly selected simulator address. It answers the K7 model echo and a deterministic 24-row Pro fixture to `read_all`; it records command frames but deliberately sends no write acknowledgement. This preserves the controller's unknown/unacknowledged output semantics.
@@ -48,6 +56,6 @@ Pass the same six channel values for `--before` and `--after` when a stable nonz
 3. Verify that only the test simulator namespace and disposable guest are connected. Keep physical Wi-Fi, the existing `k7-controller` VM, management LAN routing and Proxmox unchanged.
 4. Verify controller UID/GID 10001, read-only root, no capabilities, `NoNewPrivileges`, persistent test-only data path and loopback-only management binding.
 5. Capture before/after route, firewall, VM and snapshot metadata. Abort on any identity or isolation mismatch.
-6. After each scenario, verify status/configuration, stop the VM and restore the authorized clean snapshot. Keep C-35 and D3 evidence in separate directories.
+6. After each scenario, retrieve evidence and verify checksums before restoring the authorized clean snapshot. Keep C-35 and D3 evidence in separate directories.
 
-The supplied VM 114 isolation, snapshot and archive checks passed, but its kernel clock was already unsynchronized. No C-35 fault injection or D3 schedule validation may start until the owner resolves D17, a legitimate valid-clock baseline is established and read-only kernel status verifies it. Do not directly alter time-status flags, host/VM 111 clock state, or physical infrastructure.
+The guest's synthetic baseline is not evidence of genuine NTP synchronization. Record kernel status, maxerror and esterror. The owner-approved D1/D3 procedures do not alter the wall clock, frequency, offset, STA_CLOCKERR, host/VM 111 time, controller capabilities or physical infrastructure.

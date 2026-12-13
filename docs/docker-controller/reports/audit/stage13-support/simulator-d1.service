@@ -1,0 +1,32 @@
+[Unit]
+Description=Stage 13 K7 Pro protocol simulator, isolated namespace
+After=network.target
+
+[Service]
+Type=simple
+User=k7dev
+Group=k7dev
+NetworkNamespacePath=/run/netns/k7-sim
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077
+LogsDirectory=k7-stage13
+LogsDirectoryMode=0750
+RuntimeMaxSec=30min
+TimeoutStopSec=3s
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/python3 /opt/k7-stage13/nonzero-k7-simulator.py --bind 198.18.47.2 --port 8266 --before 5,0,0,0,0,0 --after 10,0,0,0,0,0 --transition-hour 19 --log /var/log/k7-stage13/simulator.jsonl
+Restart=no
+KillMode=control-group

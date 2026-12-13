@@ -1,0 +1,30 @@
+[Unit]
+Description=Stage 13 exact-RC3 C-35 STA_UNSYNC hold, guest-only
+After=local-fs.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+CapabilityBoundingSet=CAP_SYS_TIME
+AmbientCapabilities=CAP_SYS_TIME
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+UMask=0077
+RuntimeMaxSec=12s
+TimeoutStartSec=12s
+TimeoutStopSec=3s
+StandardOutput=journal
+StandardError=journal
+ExecStart=/opt/k7-stage13/c35-clock-helper hold-unsync 8s
