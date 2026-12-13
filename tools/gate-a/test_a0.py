@@ -1,4 +1,5 @@
 """Focused A0 tests. No physical target, association, or controller startup."""
+from contextlib import ExitStack
 import importlib.machinery
 import importlib.util
 import json
@@ -215,18 +216,115 @@ class DHCPTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     a0.dhcp_source(wifi)
 
+    def test_activation_state_wins_over_stalled_nmcli_client(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory) / "fixture-profile"
+            run.mkdir()
+            fake = run / "nmcli"
+            fake.write_text(
+                f"#!{sys.executable}\n"
+                "import pathlib, sys, time\n"
+                "state = pathlib.Path(__file__).with_name('state')\n"
+                "args = sys.argv[1:]\n"
+                "if 'up' in args:\n"
+                f"    state.write_text('{run.name}:testwifi:activated')\n"
+                "    time.sleep(10)\n"
+                "elif '--active' in args and state.exists():\n"
+                "    print(state.read_text())\n")
+            fake.chmod(0o700)
+            with patch.dict(a0.TOOLS, nmcli=str(fake)):
+                a0.join({**sheet(), "source": a0.DHCP, "wifi": "testwifi"},
+                        run, time.monotonic() + 4)
+            self.assertIn('"activation_confirmed"', (run / "events.jsonl").read_text())
+
     def test_dhcp_profile_blocks_routes_and_dns_without_static_address(self):
         settings = {**sheet(), "source": a0.DHCP}
         a0.validate_sheet(settings)
-        with tempfile.TemporaryDirectory() as directory, patch.object(a0, "command") as command:
+        with (tempfile.TemporaryDirectory() as directory, patch.object(a0, "command") as command,
+              patch.object(a0, "activation_state", return_value="activated"),
+              patch.object(a0.subprocess, "Popen") as process):
+            process.return_value.poll.return_value = None
             a0.join(settings, Path(directory), time.monotonic() + 90)
-            profile, activate = [call.args for call in command.call_args_list]
+            profile = command.call_args.args
+            activate = process.call_args.args[0]
             for key, value in (("ipv4.method", "auto"), ("ipv4.dhcp-timeout", "65"),
                                ("ipv4.never-default", "yes"), ("ipv4.ignore-auto-routes", "yes"),
                                ("ipv4.ignore-auto-dns", "yes"), ("ipv6.method", "disabled")):
                 self.assertEqual(profile[profile.index(key) + 1], value)
             self.assertNotIn("ipv4.addresses", profile)
-            self.assertEqual(activate[activate.index("--wait") + 1], "100")
+            self.assertEqual(activate[activate.index("--wait") + 1], "90")
+
+
+    def test_activation_rejects_failure_cancellation_and_deadline(self):
+        settings = {**sheet(), "source": a0.DHCP}
+        for scenario in ("failure", "cancellation", "deadline"):
+            with (self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory,
+                  patch.object(a0, "command"), patch.object(a0, "activation_state") as state,
+                  patch.object(a0.subprocess, "Popen") as process):
+                run = Path(directory)
+                process.return_value.poll.return_value = None
+                if scenario == "failure":
+                    state.side_effect = ("activating", None)
+                elif scenario == "cancellation":
+                    def cancel(*args):
+                        a0.write_new(run / "abort.json", {})
+                        return "activating"
+                    state.side_effect = cancel
+                else:
+                    state.return_value = None
+                with self.assertRaisesRegex((ValueError, TimeoutError), {
+                    "failure": "disappeared", "cancellation": "aborted", "deadline": "deadline",
+                }[scenario]):
+                    a0.join(settings, run, time.monotonic() + 0.6)
+                process.assert_called_once()
+                process.return_value.kill.assert_called_once()
+
+    def test_confirmed_activation_survives_client_timeout_exit(self):
+        with (tempfile.TemporaryDirectory() as directory, patch.object(a0, "command"),
+              patch.object(a0, "activation_state", return_value="activated"),
+              patch.object(a0.subprocess, "Popen") as process):
+            process.return_value.poll.return_value = 3  # nmcli timeout status
+            run = Path(directory)
+            a0.join(sheet(), run, time.monotonic() + 2)
+            events = (run / "events.jsonl").read_text().splitlines()
+            self.assertEqual(json.loads(events[-1])["client_exit"], 3)
+            process.return_value.kill.assert_not_called()
+
+
+class WorkerTests(unittest.TestCase):
+    def test_failures_cleanup_without_opening_permit(self):
+        for failure, message in (("activation", "activation deadline"), ("route", "unsafe route"),
+                                 ("budget", "insufficient query time")):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+                run = Path(directory)
+                a0.write_new(run / "baseline.json", {"result": "PASS"})
+                settings = {**sheet(), "source": a0.DHCP}
+                fixed = ("service_context", "preflight", "table_for", "command", "checked_guard",
+                         "capture_ready", "join", "physical_route", "add_dhcp_query_rules", "sync_capture",
+                         "ready_host", "cleanup", "socket_query")
+                mocks = {name: stack.enter_context(patch.object(a0, name)) for name in fixed}
+                mocks["preflight"].return_value = {}
+                mocks["table_for"].return_value = "k7a0_fixture"
+                mocks["checked_guard"].return_value = "fixture rules"
+                mocks["capture_ready"].return_value.poll.return_value = None
+                stack.enter_context(patch.object(a0, "dhcp_source", return_value="192.168.4.20/24"))
+                if failure == "activation":
+                    mocks["join"].side_effect = TimeoutError(message)
+                elif failure == "route":
+                    mocks["physical_route"].side_effect = ValueError(message)
+                else:
+                    stack.enter_context(patch.object(a0, "WORKER_SECONDS", a0.QUERY_RESERVE_SECONDS))
+                with self.assertRaisesRegex((ValueError, TimeoutError), message):
+                    a0.worker(run, settings)
+                mocks["cleanup"].assert_called_once_with(run, settings)
+                mocks["socket_query"].assert_not_called()
+                self.assertFalse(any("add element" in call.kwargs.get("stdin", "")
+                                     for call in mocks["command"].call_args_list))
+
+    def test_supervisor_budget_leaves_cleanup_room(self):
+        self.assertLess(a0.WORKER_SECONDS, a0.SERVICE_SECONDS)
+        self.assertLess(a0.CLEANUP_SECONDS, a0.STOP_SECONDS)
+        self.assertLessEqual(a0.SERVICE_SECONDS + 2 * a0.STOP_SECONDS, 300)
 
 
 class ApprovalTests(unittest.TestCase):
@@ -249,17 +347,15 @@ class ApprovalTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     a0.prepare(root, path)
 
-    def test_checkpoint_needs_positive_received_observation(self):
+    def test_only_baseline_and_restored_observations(self):
+        self.assertEqual(a0.CHECKPOINTS, ("baseline", "restored"))
         with tempfile.TemporaryDirectory() as directory:
             run = Path(directory)
             with self.assertRaisesRegex(ValueError, "not open"):
                 a0.observe(run, "restored", "PASS", "fixture")
-            with self.assertRaises(TimeoutError):
-                a0.status_gate(run, "post-query", time.monotonic())
-            self.assertFalse((run / "post-query.json").exists())
-            a0.write_new(run / "post-associate.json", {"result": "UNCERTAIN"})
-            with self.assertRaisesRegex(ValueError, "UNCERTAIN"):
-                a0.status_gate(run, "post-associate", time.monotonic() + 1)
+            a0.write_new(run / "await-restored.json", {})
+            a0.observe(run, "restored", "UNCERTAIN", "fixture")
+            self.assertEqual(a0.read_json(run / "restored.json")["result"], "UNCERTAIN")
 
     def test_no_positive_baseline_or_aborted_run_cannot_start(self):
         with tempfile.TemporaryDirectory() as directory:

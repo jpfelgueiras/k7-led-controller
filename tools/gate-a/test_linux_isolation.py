@@ -123,13 +123,23 @@ def main():
         assert not try_tcp(), "pre-association fallback leaked"
         blocked = WORK / "blocked"
         blocked.mkdir(mode=0o700)
-        started = time.monotonic()
-        try:
-            a0.socket_query(a0.HOST, a0.PORT, blocked)
-        except TimeoutError:
-            assert 0.4 < time.monotonic() - started < 1.0, "connect deadline exceeded"
-        else:
-            raise AssertionError("Ethernet attempt escaped guard")
+        persist = a0.write_new
+
+        def start_socket_timer(path, data):
+            nonlocal started
+            persist(path, data)
+            started = time.monotonic()
+
+        # The connect timeout starts after the durable attempt record.
+        started = None
+        with patch.object(a0, "write_new", start_socket_timer):
+            try:
+                a0.socket_query(a0.HOST, a0.PORT, blocked)
+            except TimeoutError:
+                elapsed = time.monotonic() - started
+                assert 0.4 < elapsed < 1.0, f"connect took {elapsed:.3f}s"
+            else:
+                raise AssertionError("Ethernet attempt escaped guard")
         assert not (blocked / "events.jsonl").exists(), "blocked connect sent application data"
         source = SOURCE
         if dhcp:
@@ -181,8 +191,31 @@ def main():
         assert (WORK / f"{LAN}.wire").read_bytes() == original_lan
         assert (WORK / f"{WIFI}.wire").read_bytes() == b"a0wifi:8266\naaa51008bb\n"
         (WORK / "final-guard.txt").write_text(a0.command("nft", "list", "table", "inet", TABLE).stdout)
-        a0.cleanup(WORK, {"wifi": WIFI})
-        a0.cleanup(WORK, {"wifi": WIFI})
+        # Keep the real Ethernet route and model resolver output within this namespace.
+        management_sheet = {"wifi": WIFI, "management": LAN}
+        real_command = a0.command
+        dns = f"Link ({LAN}): 198.18.0.2"
+
+        def with_resolver(tool, *args, **kwargs):
+            if tool == "resolvectl":
+                return subprocess.CompletedProcess(args, 0, stdout=dns if args == ("dns",) else "")
+            return real_command(tool, *args, **kwargs)
+
+        with patch.object(a0, "command", with_resolver):
+            baseline = a0.management(management_sheet)
+            a0.write_new(WORK / "preflight.json", {"management": baseline})
+            dns = f"Link ({WIFI}): 192.168.4.1"
+            try:
+                a0.cleanup(WORK, management_sheet)
+            except ValueError as exc:
+                assert "routes or DNS differ" in str(exc)
+                a0.checked_guard(TABLE)
+            else:
+                raise AssertionError("guard removed before management baseline was verified")
+            dns = baseline["dns"]
+            a0.cleanup(WORK, management_sheet)
+            a0.cleanup(WORK, management_sheet)
+            assert a0.management(management_sheet) == baseline
         assert capture.poll() is None
         stack.close()
         a0.sync_capture(WORK)

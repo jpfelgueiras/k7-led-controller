@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import signal
+from subprocess import CompletedProcess, TimeoutExpired
 import sys
 import time
 import uuid
@@ -30,21 +31,25 @@ def start_fixture(run):
     time.sleep(20)
 
 
-def stop_fixture(run, fail=False):
+def stop_fixture(run, mode):
     private_net()
     assert a0.table_for(run) in a0.command("nft", "list", "tables").stdout
     actual = a0.command
+    stalled = mode == "recover"
 
     def isolated_command(tool, *args, **kwargs):
         if tool == "nmcli":
-            # Never access the VM's NetworkManager; model a deleted profile.
-            from subprocess import CompletedProcess
-            return CompletedProcess([tool, *args], 0, stdout="", stderr="")
+            # Never access host NetworkManager; model the delete request and reported profile.
+            if stalled and "delete" in args:
+                raise TimeoutExpired([tool, *args], 3)
+            return CompletedProcess([tool, *args], 0, stdout=str(run.name) if stalled else "", stderr="")
+        if tool == "systemctl":
+            return CompletedProcess([tool, *args], 0, stdout="not-found", stderr="")
         return actual(tool, *args, **kwargs)
 
-    link = "Connected to synthetic" if fail else "Not connected."
+    link = "Connected to synthetic" if mode == "fail" else "Not connected."
     with patch.object(a0, "command", isolated_command), patch.object(a0, "iw_link", return_value=link):
-        if fail:
+        if mode == "fail":
             try:
                 a0.cleanup(run, {"wifi": WIFI})
             except ValueError:
@@ -53,7 +58,20 @@ def stop_fixture(run, fail=False):
                 a0.write_new(run / "guard-retained.json", {"result": "pass"})
                 return
             raise AssertionError("unconfirmed disconnection passed")
-        a0.cleanup(run, {"wifi": WIFI})
+        if mode == "recover":
+            with patch.object(a0, "CLEANUP_SECONDS", 0.6):
+                try:
+                    a0.cleanup(run, {"wifi": WIFI})
+                except TimeoutError:
+                    assert a0.table_for(run) in actual("nft", "list", "tables").stdout
+                    assert "UP" not in a0.routes("link", "show", "dev", WIFI)[0]["flags"]
+                else:
+                    raise AssertionError("unconfirmed profile removal passed")
+            stalled = False
+            a0.write_new(run / "start-consumed.json", {})
+            a0.recover(run, {"wifi": WIFI})
+        else:
+            a0.cleanup(run, {"wifi": WIFI})
     assert a0.table_for(run) not in a0.command("nft", "list", "tables").stdout
     assert "UP" not in a0.routes("link", "show", "dev", WIFI)[0]["flags"]
     a0.write_new(run / "stop-verified.json", {"result": os.environ.get("SERVICE_RESULT")})
@@ -70,18 +88,19 @@ def wait_file(path, timeout=10):
 def main(root):
     os.umask(0o077)
     root.mkdir(mode=0o700)
-    for reason, expected in (("cancel", "success"), ("kill", "signal"), ("deadline", "timeout"), ("failure", None)):
+    for reason, expected in (("cancel", "success"), ("kill", "signal"), ("deadline", "timeout"), ("failure", None), ("recovery", "success")):
         run = root / str(uuid.uuid4())
         run.mkdir(mode=0o700)
         unit = f"k7-a0-fixture-{run.name}.service"
-        stop = f"{PYTHON} -B {THIS} {"fail" if reason == "failure" else "stop"} {run}"
+        mode = {"failure": "fail", "recovery": "recover"}.get(reason, "stop")
+        stop = f"{PYTHON} -B {THIS} {mode} {run}"
         a0.command("systemd-run", "--quiet", "--no-block", "--collect", f"--unit={unit}",
                    "--service-type=exec", "-p", "PrivateNetwork=yes", "-p", "RuntimeMaxSec=3s",
-                   "-p", "TimeoutStopSec=8s", "-p", "UMask=0077", "-p", "KillMode=control-group",
+                   "-p", f"TimeoutStopSec={a0.STOP_SECONDS}s", "-p", "UMask=0077", "-p", "KillMode=control-group",
                    "-p", f"ExecStopPost={stop}", PYTHON, "-B", THIS, "start", str(run))
         try:
             starting = wait_file(run / "started.json")
-            if reason in ("cancel", "failure"):
+            if reason in ("cancel", "failure", "recovery"):
                 a0.command("systemctl", "stop", "--no-block", unit)
             elif reason == "kill":
                 os.kill(starting["pid"], signal.SIGKILL)
@@ -101,4 +120,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "start":
         start_fixture(Path(sys.argv[2]))
     else:
-        stop_fixture(Path(sys.argv[2]), fail=sys.argv[1] == "fail")
+        stop_fixture(Path(sys.argv[2]), sys.argv[1])

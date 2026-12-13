@@ -35,7 +35,13 @@ DHCP = "dhcp"
 UNIT = "k7-gate-a0.service"
 PHYSICAL_ROOT = Path("/var/lib/k7-gate-a")
 POLICY = "D15-A0"
-CHECKPOINTS = ("baseline", "post-associate", "post-query", "restored")
+CHECKPOINTS = ("baseline", "restored")
+WORKER_SECONDS = 240
+ACTIVATION_SECONDS = 90
+SERVICE_SECONDS = 250
+STOP_SECONDS = 20
+CLEANUP_SECONDS = 15
+QUERY_RESERVE_SECONDS = 9
 RESULTS = ("PASS", "FAIL", "UNCERTAIN", "ABORT")
 TOOLS = {
     "ip": "/usr/sbin/ip", "iw": "/usr/sbin/iw", "nft": "/usr/sbin/nft",
@@ -297,6 +303,7 @@ def socket_query(host, port, run, source=None, wifi=None, mark=None):
     require(probe.REQUEST == b"\xaa\xa5\x10\x08\xbb", "READ_ALL literal changed")
     write_new(run / "attempt.json", {"utc": utc(), "host": host, "port": port, "allowed_frame": probe.REQUEST.hex()})
     deadline = time.monotonic() + 6
+    require(not (run / "abort.json").exists(), "run was aborted")
     stream = bytearray()
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conn:
         if wifi:
@@ -308,6 +315,8 @@ def socket_query(host, port, run, source=None, wifi=None, mark=None):
         event(run, "tcp_connected", local=conn.getsockname())
         conn.settimeout(min(0.5, max(0.001, deadline - time.monotonic())))
         event(run, "send_intent", frame=probe.REQUEST.hex())
+        require(not (run / "abort.json").exists(), "run was aborted")
+        require(time.monotonic() < deadline, "READ_ALL send deadline")
         conn.sendall(probe.REQUEST)
         response_deadline = min(deadline, time.monotonic() + 5)
         event(run, "send_completed", frame=probe.REQUEST.hex())
@@ -329,25 +338,8 @@ def socket_query(host, port, run, source=None, wifi=None, mark=None):
     raise ValueError("no complete frame within the response receive bound")
 
 
-def status_gate(run, checkpoint, deadline):
-    write_new(run / f"await-{checkpoint}.json", {"utc": utc()})
-    cutoff = min(deadline, time.monotonic() + 35)
-    while time.monotonic() < cutoff:
-        require(not (run / "abort.json").exists(), "run was aborted")
-        observation = run / f"{checkpoint}.json"
-        if observation.exists():
-            result = read_json(observation)["result"]
-            require(result == "PASS", f"{checkpoint}: {result}")
-            return
-        time.sleep(0.2)
-    raise TimeoutError(f"{checkpoint} was not confirmed")
-
-
 def observe(run, checkpoint, result, note):
     require((run / f"await-{checkpoint}.json").exists(), "checkpoint is not open")
-    if checkpoint in ("post-associate", "post-query"):
-        require(command("systemctl", "is-active", UNIT, check=False).stdout.strip() == "active"
-                and not (run / "cleanup-start.json").exists(), "live checkpoint expired")
     require(note.strip() and len(note) <= 2048, "give the operator observation")
     write_new(run / f"{checkpoint}.json", {"utc": utc(), "result": result, "observation": note})
 
@@ -379,6 +371,15 @@ def dhcp_source(sheet, deadline=None):
     return str(address)
 
 
+def activation_state(run, wifi, deadline):
+    rows = command("nmcli", "-t", "-f", "UUID,DEVICE,STATE", "connection", "show", "--active",
+                   deadline=deadline).stdout.splitlines()
+    prefix = f"{run.name}:{wifi}:"
+    states = [row[len(prefix):] for row in rows if row.startswith(prefix)]
+    require(len(states) <= 1, "ambiguous activation state")
+    return states[0] if states else None
+
+
 def physical_route(sheet, run, deadline, source, mark=None):
     wifi = sheet["wifi"]
     source = str(lamp_address(source).ip)
@@ -386,9 +387,8 @@ def physical_route(sheet, run, deadline, source, mark=None):
     require(re.search(r"^Connected to " + re.escape(sheet["bssid"]) + r"\b", link)
             and re.search(r"^\s*SSID: " + re.escape(sheet["ssid"]) + r"$", link, re.M),
             "association is not the approved BSSID and SSID")
-    active = command("nmcli", "-t", "-f", "UUID,DEVICE", "connection", "show", "--active",
-                     deadline=deadline).stdout.splitlines()
-    require(f"{run.name}:{wifi}" in active, "approved temporary profile is not active")
+    require(activation_state(run, wifi, deadline) == "activated",
+            "approved temporary profile is not active")
     require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
             "management default routes or DNS changed")
     lookups = []
@@ -429,11 +429,39 @@ def join(sheet, run, deadline):
                     "802-11-wireless-security.psk-flags", "2"]
     write_new(run / "join-intent.json", {"utc": utc()})
     command("nmcli", *options, deadline=deadline)
-    wait = 100 if dhcp else 15
+    wait = ACTIVATION_SECONDS if dhcp else 25
+    deadline = min(deadline, time.monotonic() + wait)
     options = ["--wait", str(wait), "connection", "up", "uuid", run.name, "ifname", wifi]
     if sheet["password_file"]:
         options += ["passwd-file", sheet["password_file"]]
-    command("nmcli", *options, deadline=deadline, limit=wait + 1)
+    require(not (run / "abort.json").exists(), "run was aborted")
+    # Keep nmcli's WPA secret agent available while NetworkManager activates the profile.
+    activation = subprocess.Popen(
+        [TOOLS["nmcli"], *options], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"},
+    )
+    try:
+        seen_activating = False
+        while time.monotonic() < deadline:
+            require(not (run / "abort.json").exists(), "run was aborted")
+            try:
+                state = activation_state(run, wifi, deadline)
+            except subprocess.TimeoutExpired:
+                continue
+            client_exit = activation.poll()
+            if state == "activated" and time.monotonic() < deadline:
+                event(run, "activation_confirmed", client_exit=client_exit)
+                return
+            require(client_exit in (None, 0), f"NetworkManager activation client exited {client_exit}")
+            require(state in (None, "activating") and not (seen_activating and state is None),
+                    "approved Wi-Fi activation failed or disappeared")
+            seen_activating = state == "activating"
+            time.sleep(0.25)
+        raise TimeoutError("approved Wi-Fi activation deadline reached")
+    finally:
+        if activation.poll() is None:
+            activation.kill()
+            activation.wait(timeout=1)
 
 
 def capture_ready(run, wifi, stack):
@@ -473,51 +501,68 @@ def service_context():
 def cleanup(run, sheet):
     if (run / "cleanup.json").exists():
         return
-    if not (run / "cleanup-start.json").exists():
-        write_new(run / "cleanup-start.json", {"utc": utc()})
     wifi, table = sheet["wifi"], table_for(run)
-    deadline = time.monotonic() + 7
+    deadline = time.monotonic() + CLEANUP_SECONDS
     try:
         if (run / "join-intent.json").exists():
-            # Cut the physical link before relying on D-Bus or touching the guard.
-            command("ip", "link", "set", "dev", wifi, "down", deadline=deadline, limit=1)
+            # Cut the physical link before D-Bus calls or durable evidence writes.
+            command("ip", "link", "set", "dev", wifi, "down", deadline=deadline, limit=2)
+        if not (run / "cleanup-start.json").exists():
+            write_new(run / "cleanup-start.json", {"utc": utc()})
+        if (run / "join-intent.json").exists():
             event(run, "link_cutoff")
             try:
-                command("nmcli", "--wait", "2", "connection", "down", "uuid", run.name,
-                        limit=2.5, deadline=deadline, check=False)
+                # Deleting this run's in-memory profile also cancels pending activation.
+                command("nmcli", "--wait", "0", "connection", "delete", "uuid", run.name,
+                        limit=3, deadline=deadline, check=False)
             except subprocess.TimeoutExpired:
-                event(run, "profile_down_timed_out")
-            command("nmcli", "--wait", "1", "connection", "delete", "uuid", run.name,
-                    limit=1.5, deadline=deadline, check=False)
+                event(run, "profile_delete_client_timeout")
+            while time.monotonic() < deadline:
+                try:
+                    profiles = command("nmcli", "-g", "UUID", "connection", "show", deadline=deadline).stdout.splitlines()
+                except subprocess.TimeoutExpired:
+                    continue
+                if run.name not in profiles:
+                    break
+                time.sleep(0.25)
+            else:
+                raise TimeoutError("temporary Wi-Fi profile removal is unconfirmed")
             require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi did not disconnect")
-            profiles = command("nmcli", "-g", "UUID", "connection", "show", deadline=deadline).stdout.splitlines()
-            require(run.name not in profiles, "temporary profile still exists")
             if (run / "preflight.json").exists():
                 wifi_up = "UP" in routes("link", "show", "dev", wifi, deadline=deadline)[0]["flags"]
                 if wifi_up != read_json(run / "preflight.json")["wifi_up"]:
                     state = "up" if not wifi_up else "down"
-                    command("ip", "link", "set", "dev", wifi, state, deadline=deadline, limit=1)
-                require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi reconnected during cleanup")
-            require(not any(route.get("dev") == wifi for route in
-                            routes("-4", "route", "show", "table", "all", deadline=deadline)),
-                    "dedicated Wi-Fi still has a route")
+                    command("ip", "link", "set", "dev", wifi, state, deadline=deadline, limit=2)
+            require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi reconnected during cleanup")
+            for family in ("-4", "-6"):
+                require(not any(route.get("dev") == wifi for route in
+                                routes(family, "route", "show", "table", "all", deadline=deadline)),
+                        "dedicated Wi-Fi still has a route")
+        if (run / "preflight.json").exists():
+            require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
+                    "management routes or DNS differ after cleanup")
         if (run / "guard-intent.json").exists():
             if f"table inet {table}\n" in command("nft", "list", "tables", deadline=deadline).stdout:
                 event(run, "guard_final", rules=command("nft", "list", "table", "inet", table, deadline=deadline).stdout)
                 command("nft", "delete", "table", "inet", table, deadline=deadline)
-        if (run / "preflight.json").exists():
-            require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
-                    "management routes or DNS differ after cleanup")
+        if not (run / "await-restored.json").exists():
+            write_new(run / "await-restored.json", {"utc": utc()})
         write_new(run / "cleanup.json", {"utc": utc(), "result": "pass"})
-        write_new(run / "await-restored.json", {"utc": utc()})
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         event(run, "cleanup_failed", error=error_text(exc))
         raise
 
 
+def recover(run, sheet):
+    require((run / "start-consumed.json").exists(), "run was never started")
+    require(command("systemctl", "show", "-p", "LoadState", "--value", UNIT).stdout.strip() == "not-found",
+            "A0 unit is still loaded")
+    cleanup(run, sheet)
+
+
 def worker(run, sheet):
     service_context()
-    deadline = time.monotonic() + 90  # Reserve time for VM-local teardown before systemd's ceiling.
+    deadline = time.monotonic() + WORKER_SECONDS
     with contextlib.ExitStack() as stack:
         try:
             require(not (run / "abort.json").exists(), "run was aborted")
@@ -540,17 +585,16 @@ def worker(run, sheet):
                 expected = checked_guard(table, deadline=deadline)
                 event(run, "dhcp_source_bound", source=source, rules=expected)
             sync_capture(run)
-            status_gate(run, "post-associate", deadline - 12)
             validate_sheet(sheet)
             ready_host(sheet, deadline)
             require(capture.poll() is None, "capture stopped before query")
-            require(time.monotonic() < deadline - 9, "insufficient query time remaining")
             mark = secrets.randbelow(0x7ffffffe) + 1
             if dhcp:
                 require(dhcp_source(sheet, deadline) == source, "DHCP source changed after association")
             physical_route(sheet, run, deadline, source, mark)
             checked_guard(table, expected, deadline)
             require(not (run / "abort.json").exists(), "run was aborted")
+            require(time.monotonic() < deadline - QUERY_RESERVE_SECONDS, "insufficient query time remaining")
             command("nft", "-f", "-", stdin=f"add element inet {table} permits {{ {mark} timeout 7s }}",
                     deadline=deadline)
             try:
@@ -559,11 +603,13 @@ def worker(run, sheet):
                 command("nft", "flush", "set", "inet", table, "permits", deadline=deadline)
             sync_capture(run)
             require(capture.poll() is None, "capture stopped during query")
-            status_gate(run, "post-query", deadline)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            event(run, "worker_failed", error=error_text(exc))
+            try:
+                cleanup(run, sheet)
+            finally:
+                event(run, "worker_failed", error=error_text(exc))
             raise
-        finally:
+        else:
             cleanup(run, sheet)
     require(not (run / "abort.json").exists(), "run was aborted")
     sync_capture(run)
@@ -578,7 +624,7 @@ def error_text(exc):
     if isinstance(exc, subprocess.CalledProcessError):
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}: {(exc.stderr or '')[:1000]}"
     if isinstance(exc, subprocess.TimeoutExpired):
-        return f"{Path(exc.cmd[0]).name} timed out"
+        return f"{Path(exc.cmd[0]).name} timed out after {exc.timeout:.2f}s"
     return str(exc)
 
 
@@ -610,7 +656,7 @@ def start(run, sheet):
     cleanup_cmd = f"{python} -I -B {runner} physical-read --root {run.parent} _stop {run.name}"
     try:
         command("systemd-run", "--quiet", "--no-block", "--collect", f"--unit={UNIT}", "--service-type=exec",
-                "-p", "RuntimeMaxSec=100s", "-p", "TimeoutStopSec=8s", "-p", "UMask=0077",
+                "-p", f"RuntimeMaxSec={SERVICE_SECONDS}s", "-p", f"TimeoutStopSec={STOP_SECONDS}s", "-p", "UMask=0077",
                 "-p", "KillMode=control-group", "-p", f"ExecStopPost={cleanup_cmd}",
                 python, "-I", "-B", runner, "physical-read", "--root", str(run.parent), "_worker", run.name)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -619,7 +665,7 @@ def start(run, sheet):
 
 
 def show(run):
-    for name in ("baseline", "post-associate", "post-query", "restored"):
+    for name in CHECKPOINTS:
         if (run / f"await-{name}.json").exists():
             path = run / f"{name}.json"
             print(f"{name}: {read_json(path)['result'] if path.exists() else 'awaiting observation'}")
@@ -645,7 +691,7 @@ def main():
     physical.add_argument("--root", required=True, type=Path)
     actions = physical.add_subparsers(dest="action", required=True)
     actions.add_parser("prepare", allow_abbrev=False).add_argument("--sheet", required=True, type=Path)
-    for action in ("observe", "start", "status", "abort", "_worker", "_stop"):
+    for action in ("observe", "start", "status", "abort", "recover", "_worker", "_stop"):
         sub = actions.add_parser(action, allow_abbrev=False)
         sub.add_argument("run", type=uuid.UUID)
         if action == "observe":
@@ -691,12 +737,16 @@ def main():
         unit_run = command("systemctl", "show", "-p", "ExecStart", "--value", UNIT, check=False).stdout
         if str(run.name) in unit_run:
             command("systemctl", "stop", "--no-block", UNIT)
+    elif args.action == "recover":
+        recover(run, sheet)
     elif args.action == "_worker":
         worker(run, sheet)
     else:
         service_context()
-        event(run, "unit_stop", result=os.environ.get("SERVICE_RESULT"), exit_status=os.environ.get("EXIT_STATUS"))
-        cleanup(run, sheet)
+        try:
+            cleanup(run, sheet)
+        finally:
+            event(run, "unit_stop", result=os.environ.get("SERVICE_RESULT"), exit_status=os.environ.get("EXIT_STATUS"))
 
 
 if __name__ == "__main__":

@@ -33,25 +33,23 @@ D15-A0 is deferred. After approval, use the reviewed root-owned deployment conta
 | `operator`, `baseline`, `recovery`, `startup_review` | Owner presence and current OEM/visible baseline, accessible cutoff and recovery, reviewed guest firewall/startup inventory and any required preventive steps. Keep device identifiers and configuration private. |
 | `source_revision`, `runner_sha256`, `probe_sha256` | Exact reviewed Git source and both deployed file digests. |
 
-For DHCP, the guard permits only DHCP on the dedicated interface while the address is acquired. The temporary profile ignores DHCP routes and DNS and requests a lease for up to 65 seconds within the existing worker deadline. The runner requires one dynamic IPv4 address on the approved interface, with matching address and mask options from the lamp DHCP server. It validates the direct lamp route, checks that Ethernet routes and DNS match baseline, and inserts source-specific TCP rules with the permit still closed. It rechecks the lease immediately before the one-shot query. A lease is used only for the current association. If activation or owner confirmation runs out of time, cleanup ends the run without retry.
+For DHCP, the guard permits only DHCP on the dedicated interface while the address is acquired. The temporary profile ignores DHCP routes and DNS and requests a lease for up to 65 seconds within the existing worker deadline. The runner requires one dynamic IPv4 address on the approved interface, with matching address and mask options from the lamp DHCP server. It validates the direct lamp route, checks that Ethernet routes and DNS match baseline, and inserts source-specific TCP rules with the permit still closed. It rechecks the lease immediately before the one-shot query. A lease is used only for the current association. If activation runs out of time, cleanup ends the run without retry.
 
-Run these as separate invocations over the verified Ethernet SSH session. Set `run` to the UUID printed by `prepare`. The owner supplies each observation in real time. Pass only an explicit `PASS`, `FAIL`, `UNCERTAIN`, or `ABORT` and the actual observation. A timely `PASS` at `post-associate` allows the preauthorized one-shot read. A `post-query` observation releases the worker to disconnect. Missing or nonpositive live confirmation terminates the worker and triggers cleanup.
+Use the reviewed deployment path on VM 111. Record an explicit positive baseline before start, then record the owner's lighting observation after verified cleanup. The owner remains present and can abort throughout. After activation and network verification, the runner uses the existing authorization to send at most one read. It disconnects immediately after the attempt or a failed prerequisite.
 
 ```sh
-a0() { sudo -n /usr/bin/python3 -I -B /usr/local/lib/k7-gate-a/k7-gate-a physical-read --root /var/lib/k7-gate-a "$@"; }
+a0() { sudo -n /usr/bin/python3 -I -B "$REVIEWED_RUNNER" physical-read --root /var/lib/k7-gate-a "$@"; }
 run=$(a0 prepare --sheet /var/lib/k7-gate-a/approved.json)
-a0 observe "$run" baseline "$result" "$observation"
+a0 observe "$run" baseline PASS "$baseline"
 a0 start "$run"
-a0 status "$run"
-a0 observe "$run" post-associate "$result" "$observation"
-a0 status "$run"
-a0 observe "$run" post-query "$result" "$observation"
 a0 status "$run"
 a0 observe "$run" restored "$result" "$observation"
 a0 status "$run"
 ```
 
-Run `a0 abort "$run"` immediately on a stop condition. The VM-local service is independent of SSH. Its runtime ceiling is 100 seconds, with an eight-second systemd stop timeout and a cleanup routine that cuts the Wi-Fi link first. Live checkpoint waits are at most 35 seconds each, subject to the overall ceiling. One socket attempt uses 500 ms connect, 500 ms write and five seconds response within six seconds. There are no application retries. This meets the 120-second window under the verified Linux supervisor assumptions. Kernel or hardware failure can prevent software cleanup. A stuck or unverified Wi-Fi disconnect requires immediate owner intervention and retains the guard for inspection. Use the independent cutoff if lighting becomes unsafe.
+DHCP uses a 65-second NetworkManager lease timeout. The runner submits activation once and polls the exact profile and device for up to 90 seconds; the static limit is 25 seconds. The worker has 240 seconds overall and requires at least nine seconds before opening the seven-second TCP permit. The socket attempt retains its 500 ms connect, 500 ms write and five-second response budgets within six seconds. There are no application retries.
+
+Run `a0 abort "$run"` on a stop condition. The VM-local service has a 250-second runtime limit and a 20-second stop timeout. Even allowing separate 20-second intervals for stopping and executing the stop hook, the budget is 290 seconds against the 300-second supervised cap. Cleanup gets its own 15-second attempt and cuts Wi-Fi first. If automatic cleanup fails, run `a0 recover "$run"` after the unit unloads. The recovery command only tears down the run's network changes. If disconnection, temporary profile removal, or management routing and DNS cannot be verified, keep the guard and investigate. A stalled kernel or hardware can prevent software cleanup. Use the independent cutoff if lighting becomes unsafe.
 
 For evidence review, read the pcap through inherited stdin (`sudo sh -c 'tcpdump -nn -S -tt -xx -r - < "$1"' sh "$PCAP"`). Verify the connection count and reassemble outbound TCP payload by sequence, including any retransmissions. Confirm the only application data equals the documented literal, correlate raw replies with the structured journal, check capture loss and guard counters, and examine each observation. The socket journal distinguishes attempted and completed sends. It cannot alone prove what was on the wire. The runner records a worker result and cleanup, while Codex assesses final A0 acceptance from the packet evidence and operator observations. Copy and hash raw evidence in a second private persistent location before publishing any sanitized summary.
 
