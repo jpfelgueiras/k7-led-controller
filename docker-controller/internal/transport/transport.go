@@ -408,6 +408,11 @@ func locateStateFrame(stream []byte) ([]byte, bool) {
 				return stream[start : terminator+1], true
 			}
 		}
+		// In the observed extended layout, BB follows exactly 17 wire name bytes.
+		terminator := modeEnd + paddedNameFieldSize
+		if terminator < len(stream) && stream[terminator] == frameEnd {
+			return stream[start : terminator+1], true
+		}
 	}
 	return nil, false
 }

@@ -45,6 +45,8 @@ A0 now accepts the observed field width alongside the legacy layout, validates z
 
 RC3 is affected. Its `locateStateFrame` checks only through the 11-byte name terminator position, and its independent `decodeState` rejects the 222-byte frame at the 216-byte cap. Both failures reproduced with the private capture using unchanged RC3 Go code. A production patch should update the bounded receive and frame calculations, locate the exact 17-byte variant while keeping legacy framing, and validate padding before extracting a name of at most 11 bytes. Keep existing incomplete-schedule handling and response deadlines. Verify with a sanitized loopback transport fixture using a fragmented and coalesced prelude/state, legacy frames, malformed padding, truncation and invalid rows, plus one private-capture replay. Keep the approved RC3 artifact as the historical baseline. The A0 change does not alter production code.
 
+RC4 implements this bounded receive change. It retains the 32-byte prelude bound, accepts legacy fields up to 11 wire bytes or the observed 17-byte field, and requires any bytes after the logical name to be zero. The same schedule and model validations apply to both layouts. The Go transport tests use synthetic names and rows, and the original physical response remains private.
+
 The name field is receive-only in the reviewed implementations. The payload-free `READ_ALL` request and outgoing clock, mode, brightness, preview and schedule encoders do not serialize it. Failed production reads can block state import and model identification, which can affect later automation. This read supplies no new evidence about control acknowledgements or write behavior.
 
 ### Components and behaviors

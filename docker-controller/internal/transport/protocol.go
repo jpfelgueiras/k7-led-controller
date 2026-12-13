@@ -2,6 +2,7 @@
 package transport
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"strings"
@@ -12,16 +13,17 @@ import (
 )
 
 const (
-	frameStart0  = 0xaa
-	frameStart1  = 0xa5
-	frameEnd     = 0xbb
-	response0    = 0xab
-	response1    = 0xaa
-	channels     = domain.ChannelCount
-	maxNameSize  = 11
-	maxRows      = domain.ScheduleRows
-	maxEchoSize  = 32
-	maxFrameSize = 4 + channels + 1 + maxRows*8 + 1 + maxNameSize + 1
+	frameStart0         = 0xaa
+	frameStart1         = 0xa5
+	frameEnd            = 0xbb
+	response0           = 0xab
+	response1           = 0xaa
+	channels            = domain.ChannelCount
+	maxNameSize         = 11
+	paddedNameFieldSize = 17
+	maxRows             = domain.ScheduleRows
+	maxEchoSize         = 32
+	maxFrameSize        = 4 + channels + 1 + maxRows*8 + 1 + paddedNameFieldSize + 1
 )
 
 type command uint16
@@ -92,8 +94,8 @@ func decodeState(frame []byte, observedAt time.Time) (domain.LampSnapshot, error
 	modePos := pos + count*8
 	namePos := modePos + 1
 	nameLen := len(frame) - namePos - 1
-	if nameLen < 0 || nameLen > maxNameSize {
-		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid name length %d (maximum %d)", nameLen, maxNameSize)
+	if nameLen < 0 || (nameLen > maxNameSize && nameLen != paddedNameFieldSize) {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid wire name field length %d", nameLen)
 	}
 	if frame[len(frame)-1] != frameEnd {
 		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid terminator %02x", frame[len(frame)-1])
@@ -118,9 +120,10 @@ func decodeState(frame []byte, observedAt time.Time) (domain.LampSnapshot, error
 		pos += 8
 	}
 	out.AutoMode = frame[modePos] != 0
-	name := frame[namePos : namePos+nameLen]
-	if end := strings.IndexByte(string(name), 0); end >= 0 {
-		name = name[:end]
+	// The observed 17-byte field extends the padding, not the logical name.
+	name := bytes.TrimRight(frame[namePos:namePos+nameLen], "\x00")
+	if len(name) > maxNameSize || bytes.IndexByte(name, 0) >= 0 {
+		return domain.LampSnapshot{}, fmt.Errorf("read state: invalid name length or zero padding")
 	}
 	out.Name = string(name)
 	out.Model = identifyModel(out.Name)

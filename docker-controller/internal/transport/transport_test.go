@@ -135,6 +135,83 @@ func TestDecodeStateAcceptsVariableBoundedModelNameLengths(t *testing.T) {
 	}
 }
 
+func TestReadStateAcceptsPaddedWireName(t *testing.T) {
+	const name = "K7_Pro00000"
+	frame := stateFrame(domain.ScheduleRows, append([]byte(name), make([]byte, 6)...))
+	frame[2], frame[3] = 0x10, 0x08
+	// The observed four-byte prelude also starts with the state marker.
+	stream := append([]byte{response0, response1, 0xa5, 0xa1}, frame...)
+	for label, chunks := range map[string][][]byte{
+		"coalesced": {stream},
+		"fragmented": {stream[:1], stream[1:4], stream[4:19], stream[19 : len(stream)-7],
+			stream[len(stream)-7 : len(stream)-1], stream[len(stream)-1:]},
+	} {
+		t.Run(label, func(t *testing.T) {
+			listener := listen(t)
+			go func() {
+				conn, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				request, err := readFrame(conn)
+				if err != nil || string(request) != string(encodeFrame(cmdAllRead, nil)) {
+					return
+				}
+				for i, chunk := range chunks {
+					if i > 0 {
+						time.Sleep(5 * time.Millisecond)
+					}
+					if _, err := conn.Write(chunk); err != nil {
+						return
+					}
+				}
+			}()
+			tr := newTestTransport(t, listener, 500*time.Millisecond, 1)
+			state, err := tr.ReadState(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if state.Model != domain.ModelPro || state.Name != name || !state.AutoMode || state.Schedule != testSchedule() {
+				t.Fatalf("unexpected state: %+v", state)
+			}
+		})
+	}
+}
+
+func TestDecodeStateRejectsMalformedPaddedWireName(t *testing.T) {
+	name := []byte("K7_Pro00000")
+	padded := append(append([]byte(nil), name...), make([]byte, 6)...)
+	frame := stateFrame(domain.ScheduleRows, padded)
+	if _, ok := locateStateFrame(frame[:len(frame)-1]); ok {
+		t.Fatal("locator accepted a missing terminator")
+	}
+	for label, mutate := range map[string]func([]byte) []byte{
+		"nonzero padding":       func(b []byte) []byte { b[len(b)-2] = 'x'; return b },
+		"overlong logical name": func(b []byte) []byte { b[len(b)-7] = 'x'; return b },
+		"short padded field":    func(b []byte) []byte { return stateFrame(domain.ScheduleRows, padded[:16]) },
+		"oversized field":       func(b []byte) []byte { return stateFrame(domain.ScheduleRows, append(padded, 0)) },
+		"truncated terminator":  func(b []byte) []byte { return b[:len(b)-1] },
+		"row out of order":      func(b []byte) []byte { b[19] = 0; return b },
+		"invalid channel":       func(b []byte) []byte { b[13] = 101; return b },
+	} {
+		t.Run(label, func(t *testing.T) {
+			if state, err := decodeState(mutate(append([]byte(nil), frame...)), time.Time{}); err == nil || state != (domain.LampSnapshot{}) {
+				t.Fatalf("invalid frame escaped validation: %v", err)
+			}
+		})
+	}
+	incomplete := stateFrame(domain.ScheduleRows-1, padded)
+	if _, err := decodeState(incomplete, time.Time{}); !errors.Is(err, contracts.ErrIncompleteSchedule) {
+		t.Fatalf("expected incomplete schedule error, got %v", err)
+	}
+	fullField := stateFrame(domain.ScheduleRows, padded)
+	fullField[203] = 0
+	if state, err := decodeState(fullField, time.Time{}); err != nil || state.AutoMode {
+		t.Fatalf("expected Manual mode, got %v, %v", state.AutoMode, err)
+	}
+}
+
 func TestReadStateHandlesFragmentedTCPResponse(t *testing.T) {
 	listener := listen(t)
 	go func() {
