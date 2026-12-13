@@ -1,0 +1,40 @@
+{
+  "automation": {
+    "current_mode": "clock_fault",
+    "last_error": "time-based output withheld: host kernel reports that its clock is unsynchronized",
+    "running": true
+  },
+  "clock": {
+    "fault": "host kernel reports that its clock is unsynchronized",
+    "validity": "invalid"
+  },
+  "lamp": {
+    "acknowledgements_verified": false,
+    "connection": "connected",
+    "last_attempt_at": "2026-12-13T20:18:34.698664564Z",
+    "last_command": "read_state",
+    "last_exchange_at": "2026-12-13T20:18:34.699804684Z"
+  },
+  "model": {
+    "configured": "k7pro",
+    "detected": "k7pro",
+    "mismatch": false,
+    "reconciliation_required": false
+  },
+  "output": {
+    "desired": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "desired_at": "2026-12-13T20:18:32.889308423Z",
+    "unknown": true
+  },
+  "timed_mode": {
+    "state": "inactive"
+  },
+  "version": "11.2.0-rc3"
+}

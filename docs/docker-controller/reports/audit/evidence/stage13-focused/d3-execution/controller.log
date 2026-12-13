@@ -1,0 +1,10 @@
+time=2026-12-13T20:26:25.066Z level=INFO msg="controller application started" version=11.2.0-rc3 lamp_host=<simulator-veth-ip>
+time=2026-12-13T20:26:25.066Z level=INFO msg="HTTP server listening" address=<validation-guest-ip>:8080 version=11.2.0-rc3 revision=e801e7317f529deeb7a394838575a44f3ba3fa4f security_mode=standalone
+time=2026-12-13T20:26:26.067Z level=INFO msg="lamp connection restored" name="K7 Pro"
+time=2026-12-13T20:27:01.170Z level=WARN msg="lamp output operation failed" source=auto error="lamp set_manual: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:27:27.169Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:27:28.271Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:27:31.169Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:27:35.168Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:27:44.168Z level=WARN msg="lamp connection unavailable" error="lamp read_state: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout"
+time=2026-12-13T20:28:00.067Z level=INFO msg="lamp connection restored" name="K7 Pro"

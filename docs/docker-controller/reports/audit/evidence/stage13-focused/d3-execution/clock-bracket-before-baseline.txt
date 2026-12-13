@@ -1,0 +1,6 @@
+host_before_utc=2026-12-13T20:21:18.682802080Z
+guest_qga_utc=2026-12-13T20:21:19.629772325Z
+guest_adjtimex={"esterror_us":16000000,"event":"read-only-status","kernel_state":5,"maxerror_us":16000000,"observed_at_utc":"2026-12-13T20:21:19.6311Z","status_hex":"0x40"}
+host_after_utc=2026-12-13T20:21:20.393306955Z
+host_ntp_synchronized=yes
+guest_ntp_synchronized=no

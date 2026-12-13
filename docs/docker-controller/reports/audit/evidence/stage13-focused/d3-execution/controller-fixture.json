@@ -1,0 +1,334 @@
+{
+  "config": {
+    "acclimation": {
+      "duration_days": 21,
+      "enabled": false,
+      "start_epoch": 0,
+      "start_percent": 70
+    },
+    "channel_limits": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "channel_visibility": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "device": "k7pro",
+    "lunar": {
+      "clamp_end": "08:00",
+      "clamp_start": "18:00",
+      "day_threshold": 2,
+      "enabled": false,
+      "end": "06:30",
+      "max_intensity": 15,
+      "start": "18:30",
+      "track_moonrise": false
+    },
+    "master_brightness": 100,
+    "schedule": [
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 0
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 60
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 120
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 180
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 240
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 300
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 360
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 420
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 480
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 540
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 600
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 660
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 720
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 780
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 840
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 900
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 960
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1020
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1080
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1140
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1200
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1260
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1320
+      },
+      {
+        "channels": [
+          20,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "minute_of_day": 1380
+      }
+    ],
+    "schedule_shift_minutes": 0,
+    "seasonal": {
+      "enabled": false,
+      "max_shift_minutes": 60
+    },
+    "siesta": {
+      "duration": 30,
+      "enabled": true,
+      "intensity": 50,
+      "start": "20:27"
+    },
+    "timed_modes": {
+      "feed_duration": 15,
+      "feed_intensity": 80,
+      "maintenance_duration": 30,
+      "maintenance_intensity": 70
+    },
+    "timezone": "Europe/Lisbon"
+  },
+  "manual_channels": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "profiles": {},
+  "runtime": {},
+  "schedule_known": true,
+  "schema_version": 1
+}

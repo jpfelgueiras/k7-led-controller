@@ -1,0 +1,4 @@
+2026-12-13T20:27:03.251244615Z
+5: simulator-veth@if6: <BROADCAST,MULTICAST> mtu 1500 qdisc noqueue state DOWN mode DEFAULT group default qlen 1000
+    link/ether <veth-mac> brd <veth-mac> link-netnsid 0
+net.ipv4.ip_forward = 0

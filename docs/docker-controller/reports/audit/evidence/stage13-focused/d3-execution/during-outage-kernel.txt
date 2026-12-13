@@ -1,0 +1,2 @@
+2026-12-13T20:27:03.242832572Z
+{"esterror_us":16000000,"event":"read-only-status","kernel_state":0,"maxerror_us":4000,"observed_at_utc":"2026-12-13T20:27:03.244916921Z","status_hex":"0x0"}

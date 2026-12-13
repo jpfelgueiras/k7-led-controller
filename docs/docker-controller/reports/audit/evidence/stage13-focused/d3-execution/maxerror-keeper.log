@@ -1,0 +1,39 @@
+Dec 13 20:02:09 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:14:35 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:14:35 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:22:47 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:22:47 validation-guest systemd[1]: Started k7-stage13-d3-maxerror.service - Stage 13 bounded synthetic maxerror maintenance (VM 114 only).
+Dec 13 20:22:48 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:22:48.021785685Z","elapsed_millis":0,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:22:48 validation-guest clock-maxerror-maintainer[2063]: {"event":"keeper-started","utc":"2026-12-13T20:22:48.021880922Z","elapsed_millis":0,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:22:58 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:22:58.022123777Z","elapsed_millis":10000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:08 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:08.031326847Z","elapsed_millis":20009,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:18 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:18.031432911Z","elapsed_millis":30009,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:28 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:28.031799353Z","elapsed_millis":40010,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:38 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:38.022341642Z","elapsed_millis":50000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:48 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:48.031726319Z","elapsed_millis":60009,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:23:58 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:23:58.0318421Z","elapsed_millis":70010,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:24:08 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:24:08.022204331Z","elapsed_millis":80000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:24:18 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:24:18.022371837Z","elapsed_millis":90000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:24:28 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:24:28.022028191Z","elapsed_millis":100000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:24:38 validation-guest clock-maxerror-maintainer[2063]: {"event":"maxerror-zero","utc":"2026-12-13T20:24:38.022091119Z","elapsed_millis":110000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:24:48 validation-guest clock-maxerror-maintainer[2063]: {"event":"keeper-120s-limit-reached","utc":"2026-12-13T20:24:48.02230187Z","elapsed_millis":120000,"state":0,"status":0,"maxerror_us":5000,"esterror_us":16000000}
+Dec 13 20:24:48 validation-guest systemd[1]: k7-stage13-d3-maxerror.service: Deactivated successfully.
+Dec 13 20:26:25 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:26:25 validation-guest systemd[1]: Started k7-stage13-d3-maxerror.service - Stage 13 bounded synthetic maxerror maintenance (VM 114 only).
+Dec 13 20:26:25 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:26:25.113876973Z","elapsed_millis":0,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:26:25 validation-guest clock-maxerror-maintainer[2222]: {"event":"keeper-started","utc":"2026-12-13T20:26:25.114119149Z","elapsed_millis":0,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:26:35 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:26:35.11454431Z","elapsed_millis":10000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:26:45 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:26:45.123675571Z","elapsed_millis":20009,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:26:55 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:26:55.114348765Z","elapsed_millis":30000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:05 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:05.121950228Z","elapsed_millis":40008,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:15 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:15.124031074Z","elapsed_millis":50010,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:25 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:25.120694131Z","elapsed_millis":60006,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:35 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:35.11431747Z","elapsed_millis":70000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:45 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:45.120837208Z","elapsed_millis":80006,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:27:55 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:27:55.124248996Z","elapsed_millis":90010,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:28:05 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:28:05.120606103Z","elapsed_millis":100006,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:28:15 validation-guest clock-maxerror-maintainer[2222]: {"event":"maxerror-zero","utc":"2026-12-13T20:28:15.114468373Z","elapsed_millis":110000,"state":0,"status":0,"maxerror_us":0,"esterror_us":16000000}
+Dec 13 20:28:25 validation-guest clock-maxerror-maintainer[2222]: {"event":"keeper-120s-limit-reached","utc":"2026-12-13T20:28:25.120561793Z","elapsed_millis":120006,"state":0,"status":0,"maxerror_us":5000,"esterror_us":16000000}
+Dec 13 20:28:25 validation-guest systemd[1]: k7-stage13-d3-maxerror.service: Deactivated successfully.
+Dec 13 20:28:50 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.
+Dec 13 20:28:50 validation-guest systemd[1]: /run/systemd/system/k7-stage13-d3-maxerror.service:3: Unknown key 'ConditionPathIsRegular' in section [Unit], ignoring.

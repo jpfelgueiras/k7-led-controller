@@ -1,0 +1,8 @@
+Dec 13 20:02:09 validation-guest systemd[1]: k7-stage13-clock-baseline.service: RuntimeMaxSec= has no effect in combination with Type=oneshot. Ignoring.
+Dec 13 20:22:38 validation-guest systemd[1]: k7-stage13-clock-baseline.service: RuntimeMaxSec= has no effect in combination with Type=oneshot. Ignoring.
+Dec 13 20:22:38 validation-guest systemd[1]: Starting k7-stage13-clock-baseline.service - Stage 13 synthetic kernel-clock baseline, guest-only...
+Dec 13 20:22:39 validation-guest clock-baseline[2046]: {"esterror_us":16000000,"event":"original-status","kernel_state":5,"maxerror_us":16000000,"observed_at_utc":"2026-12-13T20:22:39.022431589Z","status_hex":"0x40"}
+Dec 13 20:22:39 validation-guest clock-baseline[2046]: {"esterror_us":16000000,"event":"maxerror-zero-established","kernel_state":5,"maxerror_us":0,"monotonic_elapsed_ms":0,"observed_at_utc":"2026-12-13T20:22:39.022616082Z","status_hex":"0x40","wall_clock_delta_ms":0}
+Dec 13 20:22:39 validation-guest clock-baseline[2046]: {"esterror_us":16000000,"event":"synthetic-valid-baseline-established","kernel_state":0,"maxerror_us":0,"monotonic_elapsed_ms":0,"observed_at_utc":"2026-12-13T20:22:39.022647067Z","status_hex":"0x0","wall_clock_delta_ms":0}
+Dec 13 20:22:39 validation-guest systemd[1]: k7-stage13-clock-baseline.service: Deactivated successfully.
+Dec 13 20:22:39 validation-guest systemd[1]: Finished k7-stage13-clock-baseline.service - Stage 13 synthetic kernel-clock baseline, guest-only.

@@ -1,0 +1,52 @@
+{
+  "automation": {
+    "current_mode": "auto",
+    "last_evaluated_at": "2026-12-13T20:27:00.067627048Z",
+    "next_evaluation_at": "2026-12-13T20:57:00Z",
+    "running": true
+  },
+  "clock": {
+    "last_validated_at": "2026-12-13T20:27:04.066517705Z",
+    "validity": "valid"
+  },
+  "lamp": {
+    "acknowledgements_verified": false,
+    "connection": "disconnected",
+    "last_attempt_at": "2026-12-13T20:27:00.669337256Z",
+    "last_command": "set_manual",
+    "last_error": "lamp set_manual: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout",
+    "last_exchange_at": "2026-12-13T20:26:26.067763016Z"
+  },
+  "model": {
+    "configured": "k7pro",
+    "detected": "k7pro",
+    "mismatch": false,
+    "reconciliation_required": false
+  },
+  "output": {
+    "desired": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "desired_at": "2026-12-13T20:27:00.067627048Z",
+    "last_attempt_at": "2026-12-13T20:27:00.067861205Z",
+    "last_attempted": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "last_error": "lamp set_manual: connect <simulator-veth-ip>:8266 (source <controller-veth-ip>): dial tcp <controller-veth-ip>:0-><simulator-veth-ip>:8266: i/o timeout",
+    "unknown": true
+  },
+  "timed_mode": {
+    "state": "inactive"
+  },
+  "version": "11.2.0-rc3"
+}

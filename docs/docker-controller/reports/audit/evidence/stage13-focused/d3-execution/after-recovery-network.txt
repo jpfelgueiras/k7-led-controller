@@ -1,0 +1,6 @@
+5: simulator-veth@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether <veth-mac> brd <veth-mac> link-netnsid 0
+<simulator-lab-subnet> dev simulator-veth proto kernel scope link src <simulator-veth-ip>
+net.ipv4.ip_forward = 0
+active
+inactive

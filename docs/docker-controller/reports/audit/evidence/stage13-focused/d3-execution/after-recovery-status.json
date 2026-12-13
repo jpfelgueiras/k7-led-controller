@@ -1,0 +1,50 @@
+{
+  "automation": {
+    "current_mode": "auto",
+    "last_evaluated_at": "2026-12-13T20:28:01.066526345Z",
+    "next_evaluation_at": "2026-12-13T20:57:00Z",
+    "running": true
+  },
+  "clock": {
+    "last_validated_at": "2026-12-13T20:28:36.067120459Z",
+    "validity": "valid"
+  },
+  "lamp": {
+    "acknowledgements_verified": false,
+    "connection": "connected",
+    "last_attempt_at": "2026-12-13T20:28:00.06803224Z",
+    "last_command": "set_manual",
+    "last_exchange_at": "2026-12-13T20:28:00.068793945Z"
+  },
+  "model": {
+    "configured": "k7pro",
+    "detected": "k7pro",
+    "mismatch": false,
+    "reconciliation_required": false
+  },
+  "output": {
+    "desired": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "desired_at": "2026-12-13T20:28:01.066526345Z",
+    "last_attempt_at": "2026-12-13T20:28:00.068031381Z",
+    "last_attempted": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "unknown": true
+  },
+  "timed_mode": {
+    "state": "inactive"
+  },
+  "version": "11.2.0-rc3"
+}
