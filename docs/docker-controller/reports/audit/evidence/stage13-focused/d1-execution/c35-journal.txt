@@ -1,0 +1,17 @@
+2026-12-13T18:38:57+00:00 validation-guest systemd[1]: k7-stage13-c35-hold.service: RuntimeMaxSec= has no effect in combination with Type=oneshot. Ignoring.
+2026-12-13T18:42:25+00:00 validation-guest systemd[1]: k7-stage13-c35-hold.service: RuntimeMaxSec= has no effect in combination with Type=oneshot. Ignoring.
+2026-12-13T19:16:31+00:00 validation-guest systemd[1]: k7-stage13-c35-hold.service: RuntimeMaxSec= has no effect in combination with Type=oneshot. Ignoring.
+2026-12-13T19:16:31+00:00 validation-guest systemd[1]: Starting k7-stage13-c35-hold.service - Stage 13 exact-RC3 C-35 STA_UNSYNC hold, guest-only...
+2026-12-13T19:16:31+00:00 validation-guest c35-clock-helper[2453]: {"event":"baseline","observed_at_utc":"2026-12-13T19:16:31.692777946Z","kernel_state":0,"status_hex":"0x0"}
+2026-12-13T19:16:31+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-active","observed_at_utc":"2026-12-13T19:16:31.693565371Z","kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:32+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:32.694003855Z","elapsed_ms":1000,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:33+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:33.794143867Z","elapsed_ms":2100,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:34+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:34.894085719Z","elapsed_ms":3200,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:35+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:35.994358614Z","elapsed_ms":4300,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:36+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:36.994477634Z","elapsed_ms":5300,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:38+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:38.094359313Z","elapsed_ms":6400,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:39+00:00 validation-guest c35-clock-helper[2453]: {"event":"unsync-sample","observed_at_utc":"2026-12-13T19:16:39.09436584Z","elapsed_ms":7400,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:39+00:00 validation-guest c35-clock-helper[2453]: {"event":"hold-complete","observed_at_utc":"2026-12-13T19:16:39.694013577Z","elapsed_ms":8000,"kernel_state":5,"status_hex":"0x40"}
+2026-12-13T19:16:39+00:00 validation-guest c35-clock-helper[2453]: {"event":"restored","observed_at_utc":"2026-12-13T19:16:39.694066568Z","elapsed_ms":8000,"wall_clock_delta_ms":8000,"kernel_state":0,"status_hex":"0x0"}
+2026-12-13T19:16:39+00:00 validation-guest systemd[1]: k7-stage13-c35-hold.service: Deactivated successfully.
+2026-12-13T19:16:39+00:00 validation-guest systemd[1]: Finished k7-stage13-c35-hold.service - Stage 13 exact-RC3 C-35 STA_UNSYNC hold, guest-only.

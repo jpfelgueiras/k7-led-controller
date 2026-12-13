@@ -1,10 +1,10 @@
 # Stage 13 — Decisions and Authorizations Required from the Owner
 
-**Current scope:** Focused Gate A readiness. The owner authorized two bounded software validations only, subject to isolation, snapshot and valid-clock preconditions. VM 114 passed isolation/artifact checks but failed the required clock preflight; it was restored to its clean snapshot. No physical lamp contact, risk acceptance, criterion change, gate advancement, rebuild, publication or push is authorized.
+**Current scope:** Focused Gate A readiness. D1 exact-RC3 `STA_UNSYNC` validation passed on retained records using the owner-approved synthetic baseline. D3's full 60-second nonzero simulator recovery remains approved but unrun after the power outage; restore and reverify `baseline-isolated` before it. No physical lamp contact, risk acceptance, criterion change, gate advancement, rebuild or image publication is authorized.
 
 ## D1 — Exact-candidate C-35 validation
 
-**Approved, stopped before injection by failed precondition.** VM 114 identity/isolation/snapshot and exact archive hash were verified. The helper's read-only zero-mode query returned state 5/status 0x40 (`TIME_ERROR`/`STA_UNSYNC`) twice; guest NTP was disabled. No helper fault mode, image load or controller execution occurred. The baseline snapshot was restored. D1 prohibits `STA_CLOCKERR`, wall-clock, frequency and offset changes and grants no new controller clock capability. D17 is required before trying any synchronization method or alternative disposition.
+**Approved and executed; core `STA_UNSYNC` criterion passed.** The exact retained RC3 image ran in isolated VM 114 with no clock capability. The synthetic D17 baseline set only `ADJ_MAXERROR=0`, then cleared only `STA_UNSYNC`; wall time, frequency, offset and other status bits were unchanged. The C-35 helper then held actual `STA_UNSYNC` for eight seconds; no output-changing command arrived during the hold, status restoration succeeded, and RC3 attempted one current nonzero output within one application tick. See report 32 and checksummed recovered journals/protocol records. The raw authenticated API JSON and later kernel sample were lost during a power outage and are disclosed as an evidence limitation. `STA_CLOCKERR` and query-error kernel cases remain unverified. No risk disposition is approved.
 
 ## D2 — Failure disposition
 
@@ -12,7 +12,7 @@
 
 ## D3 — Nonzero simulator recovery
 
-**Approved, blocked by valid-clock prerequisite.** Use exact RC3 in the disposable validation environment and a clean snapshot separate from C-35. Verify a known nonzero scheduled output, bounded loss of only the simulator-facing link, unknown/unavailable status during loss, and one bounded current-state write attempt after recovery with no stale command replay or false ACK. The mock intentionally does not acknowledge write attempts. The guest's `STA_UNSYNC` state suppresses time-dependent output, so D3 did not run. Preserve the existing controller VM and physical Wi-Fi configuration.
+**Approved, still pending execution.** Use exact RC3 in the disposable validation environment and a clean snapshot separate from C-35. Verify known nonzero output, loss of only the simulator-facing link for the unchanged full 60 seconds, unknown/unavailable status during loss, and bounded current-state reconciliation after recovery with no stale replay or false ACK. The mock intentionally does not acknowledge write attempts. Restore and verify `baseline-isolated`, then use the separately approved maxerror-only keeper for the required duration. Preserve the existing controller VM and physical Wi-Fi configuration.
 
 ## D4–D9 — Deferred validation and policy decisions
 
@@ -48,7 +48,7 @@ The proportionality review recommends option 2 for the initial isolated, non-sto
 
 ## D14 — Bounded software-validation authorization
 
-**Approved with conditions; valid-clock check stopped execution.** D1/C-35 and D3/nonzero simulator recovery were authorized only in disposable VM 114 after isolation/snapshot verification. Those checks passed, but the read-only kernel query found `STA_UNSYNC` and no valid synchronized state. No shared VM, Proxmox, existing controller VM or physical Wi-Fi changes were made. D17 is needed before guest synchronization or an alternative disposition.
+**Approved with conditions; D1 passed and D3 remains pending.** D1/C-35 and D3/nonzero simulator recovery are authorized only in disposable VM 114 after isolation/snapshot verification. D17's synthetic one-shot maxerror/status baseline was used for D1; the bounded maxerror-only keeper is approved for D3. No shared VM, Proxmox, existing controller VM or physical Wi-Fi changes were made. The guest must be restored to `baseline-isolated` and reverified before D3.
 
 ## D15 — Separate physical Gate A authorization
 
@@ -60,32 +60,32 @@ The proportionality review recommends option 2 for the initial isolated, non-sto
 
 ## Guest preflight result
 
-VM 114 was provisioned and its isolation/snapshot/artifact checks were completed. Read-only kernel queries returned `STA_UNSYNC`; D1/D3 stopped before guest-dependent validation. The owner is retrieving the D10 device details; this does not delay documentation work.
+VM 114 was provisioned and isolation/artifact checks passed. D1 ran and passed its `STA_UNSYNC` suppression/recovery case on retained exact-RC3 records. A power outage interrupted the session; VM 114 is back in isolation, has an unsynchronized kernel clock, and must be rolled back to `baseline-isolated` before D3. The raw authenticated status JSON and post-test kernel sample were lost; their absence is disclosed in report 32.
 
 ## D17 — Valid kernel-clock starting state for D1/D3
 
-**Decision required before any further guest-dependent validation.** VM 114 was isolated and the exact archive verified, but two read-only kernel queries returned state 5/status 0x40 (`TIME_ERROR`/`STA_UNSYNC`). Guest NTP was disabled and the guest had no default route. The displayed guest time was close to UTC, but does not establish synchronization. Under D1 and the clock preflight, no wall-clock, frequency, offset or status manipulation is authorized; the C-35 transition was not injected and D3 was not started.
+**Resolved for the authorized synthetic laboratory baseline.** Linux 6.12 source review found `NTP_PHASE_LIMIT=16000000` microseconds and maxerror growth of 500 microseconds per second; a status-only clear left maxerror saturated and `STA_UNSYNC` returned. A one-shot `ADJ_MAXERROR=0` plus one `STA_UNSYNC` clear was authorized and used for D1, without changing wall time, frequency, offset or other flags. D3's separate helper writes only `ADJ_MAXERROR=0` every ten seconds for at most 120 seconds, in a transient private-network `CAP_SYS_TIME` unit. It must not clear status or adjust any other clock field. D3 remains pending snapshot restoration and verification.
 
-Options:
+Options considered before the owner authorized the synthetic guest-only procedure (retained for traceability; not current pending choices):
 
 1. **Keep the current prohibition and defer D1/D3.** Recommended if no trusted sync source is immediately available. No further guest operation occurs. Gate A remains NO-GO and the C-35 gap stays open.
 2. **Authorize a guest-114-only trusted synchronization method.** The Proxmox operator must first propose a source and exact path that preserve VM 114's isolation and do not alter the physical host, existing VM 111, controller VM, or physical Wi-Fi. This option explicitly permits only the guest wall-clock adjustment and time-discipline service needed to establish a genuine valid kernel state. It does not authorize direct `adjtimex` status clearing, frequency/offset injection, `STA_CLOCKERR`, a host clock change, or C-35 fault injection until the synchronized state is read back and confirmed. Any new host/network infrastructure still requires separate authorization.
 3. **Supply a separately provisioned isolated Debian guest with a genuine synchronized kernel clock and clean snapshot.** Provide its identity, isolation/snapshot evidence and exact retained RC3 archive. No host clock operation or VM 111 change. This still requires the same read-only validity check before D1/D3.
 4. **Request a separate C-35 risk-disposition proposal.** This does not pass the current criterion or advance a gate; it would document the unverified state for a later explicit owner decision.
 
-The recommendation is option 1 until a genuinely trusted source or guest is available. If option 2 or 3 is selected, verify the proposed boundary and valid `adjtimex` state before any test, then preserve the clean-snapshot/revert requirement. No further clock operation or fault injection is authorized by D17's presentation alone.
+The owner selected the bounded guest-only method described above for D1/D3. This establishes only synthetic kernel validity for laboratory testing, not NTP synchronization or production clock trust. No other clock operation is authorized.
 
 ## Current decisions
 
 | Decision | State |
 |---|---|
-| D1/D14 exact-RC3 C-35 method | Approved but stopped at invalid kernel-clock precondition; D17 required before any synchronization or injection |
+| D1/D14 exact-RC3 C-35 method | Core `STA_UNSYNC` suppression/restoration/current-output criterion passed on recovered, sanitized records; raw API status capture lost; kernel `STA_CLOCKERR`/query-error remain open |
 | D2 C-35 failure response | Approved: preserve evidence and read-only diagnosis only |
-| D3/D14 nonzero simulator recovery | Approved but blocked by same invalid clock; not run; D17 required |
+| D3/D14 nonzero simulator recovery | Approved; pending baseline snapshot restoration and full 60-second nonzero outage/recovery run |
 | D4–D9 | Deferred as listed; focused safety-source review complete |
 | D10–D13 physical preparation | Preparation only; device facts and proposed staged criteria outstanding |
 | D15 physical lamp test | Not authorized; proposed in-place A0/A1 and isolated-risk classification await explicit owner approval |
-| D17 valid kernel-clock starting state | Pending; no guest synchronization method or risk disposition authorized |
+| D17 valid kernel-clock starting state | Resolved for D1/D3 only; synthetic ADJ_MAXERROR method used/approved, not NTP synchronization |
 | D16 Gate A decision | Pending future evidence review and owner decision |
 | Risk acceptance / criterion change | None |
 | Gate status | Gates A–E remain NO-GO |

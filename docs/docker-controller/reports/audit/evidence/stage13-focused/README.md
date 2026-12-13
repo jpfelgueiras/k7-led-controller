@@ -20,15 +20,21 @@ kernel/source analysis are preserved in `d17-baseline/`. The owner approved
 the bounded maxerror-only setup used by D1 and D3; the synthetic baseline is
 not genuine NTP synchronization.
 
-## Current D1/D3 state at this evidence checkpoint
+## Current D1/D3 state
 
-The exact retained RC3 image was loaded and its AMD64 identity verified. The
-first controller container attempt exited before application startup because
-the original test fixture used unsupported model value `pro`. No simulator
-write was received. The fixture was corrected to `k7pro` and accepted by the
-unchanged RC3 `domain.Snapshot.Validate()` implementation, then committed.
-At this checkpoint, C-35 injection and D3 scheduled-output recovery had not
-run. The clean snapshot rollback remains required after validation.
+The exact retained RC3 image was loaded and its AMD64 identity verified. An
+initial container attempt failed during configuration loading because the
+fixture used unsupported model value `pro`. The corrected `k7pro` fixture
+was accepted by the unchanged RC3 `domain.Snapshot.Validate()` implementation.
+D1 then passed on recovered exact-RC3 journals and simulator protocol records:
+the kernel `STA_UNSYNC` transition suppressed output-changing commands, and
+the controller attempted the current nonzero schedule within one tick after
+restoration. See `d1-execution/` and report 32. The raw authenticated API
+status JSON and post-test kernel read were lost in temporary storage during a
+power outage; this limitation is recorded and those files are not claimed as
+checksummed evidence. D3's full 60-second nonzero recovery scenario remains
+unrun. VM 114 must be rolled back to `baseline-isolated`, then reverified,
+before D3. The RC3 artifact remains unchanged and was not rebuilt.
 
 The root `SHA256SUMS` covers this README, the nested evidence directories and
 their checksum manifests. `SHA256SUMS.sidecar` pins the root manifest. These

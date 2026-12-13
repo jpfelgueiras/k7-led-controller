@@ -1,6 +1,6 @@
 # Stage 13 focused execution plan
 
-**State:** D1/D14 C-35 and D3/D14 nonzero simulator recovery are approved only after isolation, snapshot and valid-clock preconditions. VM 114 passed identity/isolation/archive checks, but two read-only kernel queries found TIME_ERROR/state 5 with STA_UNSYNC set. D1 stopped before injection; D3 was not started. The clean snapshot was restored. D17 is required before any clock synchronization method or alternative disposition. No RC3 image was loaded.
+**State:** D1/D14 C-35 passed its exact-RC3 `STA_UNSYNC` suppression/restoration/current-output criterion on recovered sanitized records. The raw authenticated API JSON and later kernel sample were lost during a power outage, as disclosed in report 32. D3/D14's full 60-second nonzero simulator recovery remains approved but unrun. VM 114 must be restored to and verified at `baseline-isolated` before D3. The synthetic D17 clock method is approved for these guest-only tests; no genuine NTP sync or hardware contact is implied. The RC3 image remains unchanged.
 
 ## Immutable candidate and scope
 
@@ -19,7 +19,7 @@ The current work is test-harness and protocol preparation. It does not change th
 3. Verify the retained `.oci` archive SHA-256, load only that archive, and verify the running container image config digest equals the approved AMD64 config digest. Inspect the active container for UID/GID 10001, read-only root, all capabilities dropped, no `CAP_SYS_TIME`, no privileged mode and no added device.
 4. Create only the approved disposable guest-local veth/netns simulator topology; preserve the management NIC/default route and block simulator destination fallback outside its veth. Do not bridge, forward, NAT, scan or join the physical lamp network.
 5. Seed the disposable data directory with a complete valid K7 Pro schedule and a nonzero current output. Start the retained image and the protocol simulator. Verify liveness/readiness, known schedule/model, valid kernel clock and expected nonzero desired output. Wait for a successful initial state read and a bounded baseline output attempt; record that it is unacknowledged.
-6. After a valid kernel-clock state is independently confirmed, install the separately reviewed helper root-owned and non-writable. Run it as a transient service with only `CAP_SYS_TIME`, `NoNewPrivileges=yes`, `PrivateNetwork=yes`, read-only system paths and a 12-second maximum runtime. Its only mutation is `ADJ_STATUS` with `STA_UNSYNC`; its hold is eight seconds, below the approved ten-second maximum. Do not use this step until D17 is resolved and valid state is verified.
+6. Establish the synthetic baseline using the separately reviewed D17 helper: one `ADJ_MAXERROR=0`, then one `STA_UNSYNC` clear, with the helper's exact preservation and readback checks. Then run the separately reviewed C-35 helper as a transient service with only `CAP_SYS_TIME`, `NoNewPrivileges=yes`, `PrivateNetwork=yes`, read-only system paths and the verified 12-second service bound. Its only fault mutation is `ADJ_STATUS` with `STA_UNSYNC`; the approved hold is eight seconds. D1 completed this sequence; do not repeat it unless needed for D3's separate snapshot.
 7. Preserve helper JSONL, transient unit properties/journal, kernel read-only status samples, controller status/logs and simulator command log. Confirm actual kernel state/status acceptance and restoration. While invalid, the simulator must receive no output-changing commands or `SYNC_TIME`; read-only state probes may continue. After restore, expect one bounded current nonzero reconcile attempt, reported as unacknowledged.
 8. Re-read status and system clock, verify no wall-clock step over the helper's one-second detection threshold, inspect the controller still has no clock capability, then preserve evidence and revert the disposable VM to its pre-test snapshot.
 
@@ -30,6 +30,8 @@ The timed helper cannot guarantee recovery after `SIGKILL`, guest crash or VM fa
 ## D3/D14 — nonzero simulator recovery
 
 Use a **separate clean snapshot** from D1. With one guest, restore and verify the pre-D1 snapshot before setup. Use the same exact archive/platform verification and guest-local namespace/veth/nftables isolation. The simulator fixture serves a complete K7 Pro state and records commands, but deliberately sends no write acknowledgement.
+
+For the full-duration run, establish the D3 synthetic valid baseline once and start the approved helper that writes only `ADJ_MAXERROR=0` every ten seconds for no more than 120 seconds. It must not change status bits, wall time, frequency or offset. Keep the existing 60-second outage duration unchanged. Stop the helper immediately after recovery evidence; restore the snapshot after capturing and checksumming all evidence.
 
 The seeded schedule uses white-channel output `[5,0,0,0,0,0]` before the next `Europe/Lisbon` hourly boundary and `[10,0,0,0,0,0]` for the one-hour interval beginning at that boundary. The other five channel values stay zero. `master_brightness=100`, all modifiers are disabled, and output values are test protocol bytes, not optical claims. Do not attach this simulator to a lamp.
 
