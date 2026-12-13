@@ -30,6 +30,8 @@ sys.dont_write_bytecode = True
 spec.loader.exec_module(probe)
 
 HOST, PORT = "192.168.4.1", 8266
+LAMP_SUBNET = ipaddress.IPv4Network("192.168.4.0/24")
+DHCP = "dhcp"
 UNIT = "k7-gate-a0.service"
 PHYSICAL_ROOT = Path("/var/lib/k7-gate-a")
 POLICY = "D15-A0"
@@ -124,6 +126,14 @@ def require_physical_host():
             require(st.st_uid == 0 and not st.st_mode & 0o022, f"untrusted deployment path: {component}")
 
 
+def lamp_address(value):
+    address = ipaddress.IPv4Interface(value)
+    require(address.network == LAMP_SUBNET
+            and address.ip not in (ipaddress.IPv4Address(HOST), LAMP_SUBNET.network_address,
+                                   LAMP_SUBNET.broadcast_address), "invalid dedicated lamp source")
+    return address
+
+
 def validate_sheet(sheet, check_window=True):
     fields = {"approved", "approval_ref", "expires_utc", "machine_id", "boot_id",
               "wifi", "ifindex", "management", "ssid", "bssid", "source", "host", "port",
@@ -145,10 +155,8 @@ def validate_sheet(sheet, check_window=True):
             and not int(bssid[:2], 16) & 1 and int(bssid.replace(":", ""), 16), "invalid unicast BSSID")
     require(isinstance(sheet["ssid"], str) and 1 <= len(sheet["ssid"].encode()) <= 32
             and sheet["ssid"].isprintable() and not sheet["ssid"].startswith("-"), "invalid SSID")
-    source = ipaddress.IPv4Interface(sheet["source"])
-    require(source.network == ipaddress.IPv4Network("192.168.4.0/24")
-            and source.ip not in (ipaddress.IPv4Address(HOST), source.network.network_address,
-                                  source.network.broadcast_address), "invalid dedicated static source")
+    if sheet["source"] != DHCP:
+        lamp_address(sheet["source"])
     require(sheet["security"] in ("open", "wpa-psk"), "unsupported AP security")
     if sheet["security"] == "wpa-psk":
         private(Path(sheet["password_file"]))
@@ -223,11 +231,10 @@ def preflight(sheet, deadline=None):
             "existing Wi-Fi profiles need review before A0")
     tables = command("nft", "list", "tables", deadline=deadline).stdout
     require(" k7a0_" not in tables, "existing A0 guard requires cleanup")
-    subnet = ipaddress.IPv4Interface(sheet["source"]).network
     for route in routes("-4", "route", "show", "table", "all", deadline=deadline):
         destination = route.get("dst", "default")
         if destination != "default":
-            require(not subnet.overlaps(ipaddress.IPv4Network(destination)), "lamp subnet overlaps existing route")
+            require(not LAMP_SUBNET.overlaps(ipaddress.IPv4Network(destination)), "lamp subnet overlaps existing route")
     require(not any(entry.get("addr_info") for entry in routes("-4", "addr", "show", "dev", wifi, deadline=deadline)),
             "Wi-Fi already has an IPv4 address")
     return {"management": management(sheet, deadline), "inventory": inventory,
@@ -236,30 +243,54 @@ def preflight(sheet, deadline=None):
             "route_before_guard": routes("-4", "route", "get", HOST, deadline=deadline)}
 
 
+def query_rules(wifi, source, host=HOST, port=PORT):
+    address = lamp_address(source).ip
+    return {
+        "outbound": (f'oifname "{wifi}" ip saddr {address} ip daddr {host} tcp dport {port} '
+                     "meta skuid 0 meta mark @permits ct mark set meta mark accept"),
+        "inbound": (f'iifname "{wifi}" ip saddr {host} ip daddr {address} tcp sport {port} '
+                    "ct state established ct mark @permits accept"),
+    }
+
+
 def guard_rules(table, wifi, source, host=HOST, port=PORT):
-    address = ipaddress.IPv4Interface(source)
+    if source == DHCP:
+        rules = {
+            "outbound": (f'oifname "{wifi}" ip daddr {{ 255.255.255.255, {LAMP_SUBNET} }} '
+                         "udp sport 68 udp dport 67 counter accept"),
+            "inbound": f'iifname "{wifi}" meta nfproto ipv4 udp sport 67 udp dport 68 counter accept',
+        }
+    else:
+        rules = query_rules(wifi, source, host, port)
     return f"""
 table inet {table} {{
   set permits {{ type mark; flags timeout; }}
   chain outbound {{
     type filter hook output priority -150; policy accept;
-    oifname "{wifi}" ip saddr {address.ip} ip daddr {host} tcp dport {port} meta skuid 0 meta mark @permits ct mark set meta mark accept
+    {rules["outbound"]}
     oifname "{wifi}" counter drop
-    ip daddr {address.network} counter drop
+    ip daddr {LAMP_SUBNET} counter drop
   }}
   chain inbound {{
     type filter hook input priority -150; policy accept;
-    iifname "{wifi}" ip saddr {host} ip daddr {address.ip} tcp sport {port} ct state established ct mark @permits accept
+    {rules["inbound"]}
     iifname "{wifi}" counter drop
   }}
   chain forwarded {{
     type filter hook forward priority -150; policy accept;
     iifname "{wifi}" counter drop
     oifname "{wifi}" counter drop
-    ip daddr {address.network} counter drop
+    ip daddr {LAMP_SUBNET} counter drop
   }}
 }}
 """
+
+
+def add_dhcp_query_rules(table, wifi, source, deadline=None):
+    # The drop rules stay in force and the mark set is still empty.
+    rules = query_rules(wifi, source)
+    command("nft", "-f", "-", deadline=deadline, stdin="".join(
+        f"insert rule inet {table} {chain} {rule}\n" for chain, rule in rules.items()))
 
 
 def socket_query(host, port, run, source=None, wifi=None, mark=None):
@@ -325,9 +356,32 @@ def table_for(run):
     return "k7a0_" + uuid.UUID(run.name).hex
 
 
-def physical_route(sheet, run, deadline, mark=None):
+def dhcp_source(sheet, deadline=None):
     wifi = sheet["wifi"]
-    source = str(ipaddress.IPv4Interface(sheet["source"]).ip)
+    links = routes("-4", "addr", "show", deadline=deadline)
+    matches = [link for link in links if link["ifname"] == wifi and link["ifindex"] == sheet["ifindex"]]
+    require(len(matches) == 1, "approved Wi-Fi interface is unavailable")
+    addresses = matches[0].get("addr_info", [])
+    require(len(addresses) == 1, "missing or ambiguous Wi-Fi IPv4 address")
+    info = addresses[0]
+    require(info["scope"] == "global" and info.get("dynamic") is True
+            and info.get("valid_life_time", 0) > 7, "Wi-Fi IPv4 address is not a usable dynamic lease")
+    address = lamp_address(f'{info["local"]}/{info["prefixlen"]}')
+    require(sum(entry.get("local") == str(address.ip) for link in links
+                for entry in link.get("addr_info", [])) == 1, "leased address also exists on another interface")
+    options = command("nmcli", "-f", "DHCP4.OPTION", "device", "show", wifi, deadline=deadline).stdout
+    for name, value in (("ip_address", address.ip), ("subnet_mask", LAMP_SUBNET.netmask),
+                        ("dhcp_server_identifier", HOST)):
+        values = re.findall(r"^DHCP4\.OPTION\[\d+\]:\s*" + name + r" = (\S+)\s*$", options, re.M)
+        require(values == [str(value)], f"missing or unexpected DHCP {name}")
+    routers = re.findall(r"^DHCP4\.OPTION\[\d+\]:\s*routers = (.+)$", options, re.M)
+    require(not routers or routers == [HOST], "unexpected DHCP router")
+    return str(address)
+
+
+def physical_route(sheet, run, deadline, source, mark=None):
+    wifi = sheet["wifi"]
+    source = str(lamp_address(source).ip)
     link = iw_link(wifi, deadline)
     require(re.search(r"^Connected to " + re.escape(sheet["bssid"]) + r"\b", link)
             and re.search(r"^\s*SSID: " + re.escape(sheet["ssid"]) + r"$", link, re.M),
@@ -362,18 +416,24 @@ def join(sheet, run, deadline):
         "connection", "add", "type", "wifi", "ifname", wifi, "con-name", f"k7-a0-{run.name}",
         "save", "no", "autoconnect", "no", "ssid", sheet["ssid"], "--",
         "connection.uuid", run.name, "802-11-wireless.bssid", sheet["bssid"],
-        "ipv4.method", "manual", "ipv4.addresses", sheet["source"], "ipv4.never-default", "yes",
-        "ipv4.ignore-auto-dns", "yes", "ipv6.method", "disabled",
+        "ipv4.never-default", "yes", "ipv4.ignore-auto-dns", "yes", "ipv6.method", "disabled",
     ]
+    dhcp = sheet["source"] == DHCP
+    if dhcp:
+        options += ["ipv4.method", "auto", "ipv4.may-fail", "no", "ipv4.dhcp-timeout", "65",
+                    "ipv4.ignore-auto-routes", "yes", "proxy.method", "none"]
+    else:
+        options += ["ipv4.method", "manual", "ipv4.addresses", sheet["source"]]
     if sheet["security"] == "wpa-psk":
         options += ["802-11-wireless-security.key-mgmt", "wpa-psk",
                     "802-11-wireless-security.psk-flags", "2"]
     write_new(run / "join-intent.json", {"utc": utc()})
     command("nmcli", *options, deadline=deadline)
-    options = ["--wait", "15", "connection", "up", "uuid", run.name, "ifname", wifi]
+    wait = 100 if dhcp else 15
+    options = ["--wait", str(wait), "connection", "up", "uuid", run.name, "ifname", wifi]
     if sheet["password_file"]:
         options += ["passwd-file", sheet["password_file"]]
-    command("nmcli", *options, deadline=deadline, limit=16)
+    command("nmcli", *options, deadline=deadline, limit=wait + 1)
 
 
 def capture_ready(run, wifi, stack):
@@ -471,7 +531,14 @@ def worker(run, sheet):
             capture = capture_ready(run, sheet["wifi"], stack)
             require(not (run / "abort.json").exists(), "run was aborted")
             join(sheet, run, deadline)
-            physical_route(sheet, run, deadline)
+            dhcp = sheet["source"] == DHCP
+            source = dhcp_source(sheet, deadline) if dhcp else sheet["source"]
+            physical_route(sheet, run, deadline, source)
+            if dhcp:
+                checked_guard(table, expected, deadline)
+                add_dhcp_query_rules(table, sheet["wifi"], source, deadline)
+                expected = checked_guard(table, deadline=deadline)
+                event(run, "dhcp_source_bound", source=source, rules=expected)
             sync_capture(run)
             status_gate(run, "post-associate", deadline - 12)
             validate_sheet(sheet)
@@ -479,13 +546,15 @@ def worker(run, sheet):
             require(capture.poll() is None, "capture stopped before query")
             require(time.monotonic() < deadline - 9, "insufficient query time remaining")
             mark = secrets.randbelow(0x7ffffffe) + 1
-            physical_route(sheet, run, deadline, mark)
+            if dhcp:
+                require(dhcp_source(sheet, deadline) == source, "DHCP source changed after association")
+            physical_route(sheet, run, deadline, source, mark)
             checked_guard(table, expected, deadline)
             require(not (run / "abort.json").exists(), "run was aborted")
             command("nft", "-f", "-", stdin=f"add element inet {table} permits {{ {mark} timeout 7s }}",
                     deadline=deadline)
             try:
-                socket_query(HOST, PORT, run, str(ipaddress.IPv4Interface(sheet["source"]).ip), sheet["wifi"], mark)
+                socket_query(HOST, PORT, run, str(lamp_address(source).ip), sheet["wifi"], mark)
             finally:
                 command("nft", "flush", "set", "inet", table, "permits", deadline=deadline)
             sync_capture(run)

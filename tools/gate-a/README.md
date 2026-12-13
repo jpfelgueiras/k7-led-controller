@@ -14,6 +14,7 @@ The simulator command requires a private evidence directory and connects only to
 
 ```sh
 sudo unshare --net -- python3 -B tools/gate-a/test_linux_isolation.py "$ABSENT_PRIVATE_EVIDENCE_ROOT"
+sudo unshare --net -- python3 -B tools/gate-a/test_linux_isolation.py "$DHCP_ABSENT_PRIVATE_EVIDENCE_ROOT" dhcp
 sudo python3 -B tools/gate-a/test_watchdog.py "$ANOTHER_ABSENT_PRIVATE_EVIDENCE_ROOT"
 ```
 
@@ -27,10 +28,12 @@ D15-A0 is deferred. After approval, use the reviewed root-owned deployment conta
 |---|---|
 | `approved`, `approval_ref`, `expires_utc` | `D15-A0` after the actual owner decision, its unique recorded reference, and an offset-qualified expiry at most 30 minutes from execution. |
 | `machine_id`, `boot_id`, `wifi`, `ifindex`, `management` | Reviewed VM 111 guest and boot identifiers, dedicated RTL8821CE interface and index, and Ethernet management interface. |
-| `ssid`, `bssid`, `source`, `host`, `port` | Owner-corroborated SSID and lowercase associated BSSID, validated static source in `192.168.4.0/24`, fixed host `192.168.4.1` and integer port `8266`. |
-| `security`, `password_file` | `open` with JSON `null`, or `wpa-psk` with an absolute path to a root-owned 0600 NetworkManager password file. Its entry is `802-11-wireless-security.psk:<secret>`. No secret belongs in the JSON file. Other authentication or DHCP requires reviewing the setup before a run. |
+| `ssid`, `bssid`, `source`, `host`, `port` | Owner-corroborated SSID and lowercase associated BSSID, `"dhcp"` or a verified static source in `192.168.4.0/24`, fixed host `192.168.4.1` and integer port `8266`. |
+| `security`, `password_file` | `open` with JSON `null`, or `wpa-psk` with an absolute path to a root-owned 0600 NetworkManager password file. Its entry is `802-11-wireless-security.psk:<secret>`. No secret belongs in the JSON file. Other authentication requires reviewing the setup before a run. |
 | `operator`, `baseline`, `recovery`, `startup_review` | Owner presence and current OEM/visible baseline, accessible cutoff and recovery, reviewed guest firewall/startup inventory and any required preventive steps. Keep device identifiers and configuration private. |
 | `source_revision`, `runner_sha256`, `probe_sha256` | Exact reviewed Git source and both deployed file digests. |
+
+For DHCP, the guard permits only DHCP on the dedicated interface while the address is acquired. The temporary profile ignores DHCP routes and DNS and requests a lease for up to 65 seconds within the existing worker deadline. The runner requires one dynamic IPv4 address on the approved interface, with matching address and mask options from the lamp DHCP server. It validates the direct lamp route, checks that Ethernet routes and DNS match baseline, and inserts source-specific TCP rules with the permit still closed. It rechecks the lease immediately before the one-shot query. A lease is used only for the current association. If activation or owner confirmation runs out of time, cleanup ends the run without retry.
 
 Run these as separate invocations over the verified Ethernet SSH session. Set `run` to the UUID printed by `prepare`. The owner supplies each observation in real time. Pass only an explicit `PASS`, `FAIL`, `UNCERTAIN`, or `ABORT` and the actual observation. A timely `PASS` at `post-associate` allows the preauthorized one-shot read. A `post-query` observation releases the worker to disconnect. Missing or nonpositive live confirmation terminates the worker and triggers cleanup.
 

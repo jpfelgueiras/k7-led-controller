@@ -8,8 +8,9 @@ import subprocess
 import sys
 import time
 import uuid
+from unittest.mock import patch
 
-from test_a0 import a0, fixture
+from test_a0 import a0, dhcp_options, fixture
 
 
 ROOT = Path(sys.argv[1])
@@ -90,6 +91,7 @@ def try_tcp(host=a0.HOST, port=a0.PORT, mark=None):
 
 
 def main():
+    dhcp = sys.argv[2:] == ["dhcp"]
     os.umask(0o077)
     assert os.geteuid() == 0
     assert {link["ifname"] for link in json.loads(ip("-j", "link", "show"))} == {"lo"}, "requires fresh isolated netns"
@@ -115,7 +117,7 @@ def main():
         original_lan = (WORK / f"{LAN}.wire").read_bytes()
         assert a0.routes("-4", "route", "get", a0.HOST)[0]["dev"] == LAN
         a0.write_new(WORK / "guard-intent.json", {"table": TABLE})
-        a0.command("nft", "-f", "-", stdin=a0.guard_rules(TABLE, WIFI, SUBNET))
+        a0.command("nft", "-f", "-", stdin=a0.guard_rules(TABLE, WIFI, a0.DHCP if dhcp else SUBNET))
         capture = a0.capture_ready(WORK, WIFI, stack)
         pinned = a0.checked_guard(TABLE)
         assert not try_tcp(), "pre-association fallback leaked"
@@ -129,14 +131,35 @@ def main():
         else:
             raise AssertionError("Ethernet attempt escaped guard")
         assert not (blocked / "events.jsonl").exists(), "blocked connect sent application data"
-        ip("addr", "add", SUBNET, "dev", WIFI)
+        source = SOURCE
+        if dhcp:
+            ip("addr", "add", SUBNET, "dev", WIFI, "valid_lft", "7200", "preferred_lft", "7200")
+            wifi_index = a0.routes("link", "show", "dev", WIFI)[0]["ifindex"]
+            real_command = a0.command
+            with patch.object(a0, "command") as command:
+
+                def with_lease(tool, *args, **kwargs):
+                    if tool == "nmcli":
+                        return subprocess.CompletedProcess(args, 0, stdout=dhcp_options(SOURCE))
+                    return real_command(tool, *args, **kwargs)
+
+                command.side_effect = with_lease
+                lease = a0.dhcp_source({"wifi": WIFI, "ifindex": wifi_index})
+            assert lease == SUBNET
+            assert not try_tcp(mark=MARK), "query allowed before source validation"
+            a0.checked_guard(TABLE, pinned)
+            a0.add_dhcp_query_rules(TABLE, WIFI, lease)
+            pinned = a0.checked_guard(TABLE)
+            source = str(a0.lamp_address(lease).ip)
+        else:
+            ip("addr", "add", SUBNET, "dev", WIFI)
         assert a0.routes("-4", "route", "get", a0.HOST, "from", SOURCE, "mark", str(MARK))[0]["dev"] == WIFI
         assert not try_tcp(), "unapproved socket reached the Wi-Fi fixture"
         a0.checked_guard(TABLE, pinned)
         a0.command("nft", "-f", "-", stdin=f"add element inet {TABLE} permits {{ {MARK} timeout 7s }}")
         assert not try_tcp(port=8267, mark=MARK), "approved mark allowed a different port"
         assert not try_tcp(host="192.168.4.20", mark=MARK), "approved mark allowed another destination"
-        a0.socket_query(a0.HOST, a0.PORT, WORK, SOURCE, WIFI, MARK)
+        a0.socket_query(a0.HOST, a0.PORT, WORK, source, WIFI, MARK)
         a0.command("nft", "flush", "set", "inet", TABLE, "permits")
         assert not try_tcp(mark=MARK), "traffic permitted after revocation"
         # Forwarded Ethernet traffic must also be blocked with forwarding enabled.

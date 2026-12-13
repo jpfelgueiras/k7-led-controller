@@ -177,6 +177,58 @@ class ReadTests(unittest.TestCase):
                 process.communicate()
 
 
+def dhcp_options(address):
+    return "".join(f"DHCP4.OPTION[{index}]:   {name} = {value}\n"
+                   for index, (name, value) in enumerate((
+                       ("ip_address", address), ("subnet_mask", "255.255.255.0"),
+                       ("dhcp_server_identifier", "192.168.4.1"), ("routers", "192.168.4.1"),
+                       ("domain_name_servers", "192.168.4.1")), 1))
+
+
+class DHCPTests(unittest.TestCase):
+    def test_validate_current_lease_and_reject_mismatch(self):
+        wifi = {"wifi": "a0wifi", "ifindex": 3}
+        lease = {"local": "192.168.4.20", "prefixlen": 24, "scope": "global",
+                 "dynamic": True, "valid_life_time": 7200}
+        link = {"ifname": wifi["wifi"], "ifindex": 3, "addr_info": [lease]}
+        options = dhcp_options(lease["local"])
+        wrong_network = {"local": "198.18.0.2"}
+        with patch.object(a0, "routes", return_value=[link]), patch.object(a0, "command") as nmcli:
+            nmcli.return_value.stdout = options
+            self.assertEqual(a0.dhcp_source(wifi), "192.168.4.20/24")
+            nmcli.return_value.stdout = dhcp_options("192.168.4.21")
+            with self.assertRaisesRegex(ValueError, "unexpected DHCP ip_address"):
+                a0.dhcp_source(wifi)
+            nmcli.return_value.stdout = options.replace("routers = 192.168.4.1", "routers = 192.168.4.9")
+            with self.assertRaisesRegex(ValueError, "unexpected DHCP router"):
+                a0.dhcp_source(wifi)
+            nmcli.return_value.stdout = ""
+            with self.assertRaisesRegex(ValueError, "unexpected DHCP ip_address"):
+                a0.dhcp_source(wifi)
+        for links in ([{**link, "ifindex": 4}], [{**link, "addr_info": []}],
+                      [{**link, "addr_info": [lease, {**lease, **wrong_network}]}],
+                      [{**link, "addr_info": [{**lease, **wrong_network}]}],
+                      [{**link, "addr_info": [{**lease, "dynamic": False}]}],
+                      [{**link, "addr_info": [{**lease, "valid_life_time": 3}]}],
+                      [link, {"ifname": "a0lan", "ifindex": 4, "addr_info": [lease]}]):
+            with self.subTest(links=links), patch.object(a0, "routes", return_value=links):
+                with self.assertRaises(ValueError):
+                    a0.dhcp_source(wifi)
+
+    def test_dhcp_profile_blocks_routes_and_dns_without_static_address(self):
+        settings = {**sheet(), "source": a0.DHCP}
+        a0.validate_sheet(settings)
+        with tempfile.TemporaryDirectory() as directory, patch.object(a0, "command") as command:
+            a0.join(settings, Path(directory), time.monotonic() + 90)
+            profile, activate = [call.args for call in command.call_args_list]
+            for key, value in (("ipv4.method", "auto"), ("ipv4.dhcp-timeout", "65"),
+                               ("ipv4.never-default", "yes"), ("ipv4.ignore-auto-routes", "yes"),
+                               ("ipv4.ignore-auto-dns", "yes"), ("ipv6.method", "disabled")):
+                self.assertEqual(profile[profile.index(key) + 1], value)
+            self.assertNotIn("ipv4.addresses", profile)
+            self.assertEqual(activate[activate.index("--wait") + 1], "100")
+
+
 class ApprovalTests(unittest.TestCase):
     def test_missing_approval_bad_target_and_bad_code_hash(self):
         a0.validate_sheet(sheet())
