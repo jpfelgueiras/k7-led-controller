@@ -925,47 +925,55 @@ by evidence, not assumptions.
 
 ## 18. Current Project Status
 
-Current phase: Stage 11.1 — validation remediation and final Linux acceptance.
+Current phase: Stage 11.2 — final Distroless runtime validation.
 
 Phases 0, 0.5 and 0.6 are approved. The architecture is a separate Go Linux
 controller using the PC Bridge's native HTTP/TCP patterns, with deterministic
-ESP32-derived automation. Tasks 01–09 and supplemental 01B are integrated into
-`feature/docker-controller`. The final Stage 11.1 runtime and validation-tools
-candidate is `8daee57846960dc84d6e6a4dd614b0ad30976c6b`. `make check`, fresh
-uncached unit and race suites, five repetitions of both corrected race tests,
-and all 12 Linux desktop/mobile browser cases passed on this candidate. See
-`docs/docker-controller/reports/audit/11-validation-remediation.md`.
+ESP32-derived automation. The approved runtime candidate is the statically
+compiled Go controller on official Google Distroless Static Debian 13
+`nonroot`, pinned to base index digest
+`sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5`.
+Runtime source commit `e801e7317f529deeb7a394838575a44f3ba3fa4f` and image
+version `11.2.0-rc3` are under validation on branch
+`stage11-2-distroless-prototype`. The Debian validation VM is
+`k7dev@192.168.1.82` (`k7-controller`); `192.168.1.240` is historical only.
+See `docs/docker-controller/remote-validation-workflow.md` for the verified
+bundle and detached-worktree workflow.
 
-The final AMD64/ARM64 OCI archive built with SBOM/provenance and exact distinct
-platform identities. Exact Trivy scans completed, but each architecture has 46
-HIGH findings and zero CRITICAL findings; the configured policy therefore
-fails. C-37, C-38 and C-39 record historical scanner-evidence defects that are
-corrected and covered by the final scans. The report lists the remaining CVEs
-and required risk disposition. Do not treat scanner success as policy approval.
+The exact AMD64 and ARM64 RC3 image scans passed the unchanged policy with zero
+HIGH and zero CRITICAL findings. Trivy detected Debian 13.8 package inventory
+and Go packages on both exact images. BuildKit SPDX and SLSA provenance
+attestations are retained under
+`docs/docker-controller/reports/audit/evidence/stage11-2-final/`. `make check`,
+fresh uncached unit and race suites, and packaging tests passed for the
+unchanged runtime source. Browser and packaged-runtime validation remains
+incomplete; see
+`docs/docker-controller/reports/audit/12-container-security-remediation.md`.
+Do not treat the security scan as a functional validation or gate approval.
 
-On standard kernel `6.12.121+deb13-amd64`, the packaged non-root container
-observed an actual guest `STA_UNSYNC` transition, withheld time-dependent
-output without fabricating an off command, then returned to valid status and
-current-state reconciliation after restoration. The kernel masked attempts to
-set `STA_CLOCKERR`; application error/query states remain covered by injected
-tests. Simulator-only Linux veth validation passed route selection, management
-LAN coexistence, nftables fallback blocking, live link loss/recovery, schedule
-reconciliation and cleanup. The guest has RTL8821CE `[10ec:c821]` bound to
-`rtw_8821ce`; `wlp1s0` remains disconnected. The owner reports the physical
-lamp AP is visible. No association, lamp probe or lamp command was made.
-Physical Wi-Fi/lamp behavior remains unverified. Findings C-22 and C-35 remain
-open/partial as documented; all Gates A–E remain NO-GO and Stage 12 independent
-re-audit has not been performed.
+Stage 11.1 packaged clock evidence observed an actual guest `STA_UNSYNC`
+transition and safe reconciliation; the kernel masked attempts to set
+`STA_CLOCKERR`, which remains covered only by injected tests. C-35 stays
+partial. Stage 11.1 simulator-only veth evidence applies to its exact candidate
+and does not establish RC3 runtime behavior or physical Wi-Fi compatibility.
+The guest's physical Wi-Fi adapter remains disconnected; no physical lamp AP
+association, probe or command is authorized. All Gates A–E remain NO-GO and
+Stage 12 is not authorized to start.
 
-Current runtime decisions remain the 500ms connect timeout, 5s full-response
-timeout, bounded write/drain (drain is not ACK evidence), required specific
-unicast `HTTP_HOST`, persistent `/data`, UID/GID 10001, and lamp-independent
-health. Incomplete lamp schedules are rejected without replacing the last
-valid persisted schedule. `LunarActive` and `LunarStopped` remain distinct;
-transient ESP32 task/API races are documented in
+Runtime decisions remain the 500ms connect timeout, 5s full-response timeout,
+bounded write/drain (drain is not ACK evidence), required specific unicast
+`HTTP_HOST`, persistent `/data`, UID/GID 10001, and lamp-independent health.
+Incomplete lamp schedules are rejected without replacing the last valid
+persisted schedule. `LunarActive` and `LunarStopped` remain distinct; transient
+ESP32 task/API races are documented in
 `docs/docker-controller/decisions/lunar-precedence.md`.
 
-The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7` remains the formal gate baseline. The project owner approved D-1–D-7 and the remediation strategy. Stage 11 remains historical evidence at `docs/docker-controller/reports/audit/10-stage11-native-linux.md`; Stage 11.1 final evidence and residual risks are in `docs/docker-controller/reports/audit/11-validation-remediation.md`. The simulator-only veth routing procedure passed, but does not establish physical Wi-Fi or lamp compatibility. Lamp behavior and ACK semantics remain unverified. No hardware communication is authorized.
+The Stage 8 unanimous NO-GO at `ee0e30a95f8031e2a7983aedbea152f9322695e7`
+remains the formal gate baseline. Stage 11 and 11.1 remain historical evidence
+in their existing audit reports. The earlier data-only and Debian package
+closure candidates, commits and scan evidence are preserved; their scanner
+results do not supersede the selected RC3 candidate. Hardware behavior and
+lamp ACK semantics remain unverified.
 
 Keep the PC Bridge, ESP32, Android and canonical shared UI behavior
 backwards compatible. Do not claim hardware verification or confirmed
