@@ -200,3 +200,20 @@ No architecture, language, dependency, or shared-interface deviation was introdu
 **Remediation status: Complete. Overall transport workstream status: Partially Complete pending integration evidence.** The assigned code defects are resolved, regression tests pass under race instrumentation, and required build/check targets pass. The branch is ready for integration review under the approved transport-first order.
 
 The remaining gate is to run the task 05 shared simulator consumer suite against this branch and verify caller behavior for ErrIncompleteSchedule. Physical lamp behavior remains explicitly unverified; no ACK or hardware compatibility claim is made. Do not merge or push this branch as part of the transport remediation task.
+
+## 13. RC4 AMD64 candidate evidence
+
+RC4 runtime source is `6c9eb4e5400bbeeb809579afbb41586780318306`. The native VM 111 build used the pinned Dockerfile. The final OCI archive includes SBOM and provenance attesting to the AMD64 manifest.
+
+| Identity | Digest |
+| --- | --- |
+| OCI archive SHA-256 | `4308b6ad006d2e08cd9d803a7e6e23ce44304fb2c79910dc90821245de47889a` |
+| BuildKit image index | `sha256:82e39b59dfddd6645cf28c284cf8d6509c40942d6d86f62b9c64b600a87cf0b2` |
+| AMD64 image manifest | `sha256:08e51b1ad21446b689fbc9d75b835cb2f387e64739b50d4ee4752f27e90eef3f` |
+| AMD64 image config | `sha256:5c69fa57f4359ccaec94e6104e93bbf5bc0f6cd94467034e8edc9a86941e5563` |
+
+- Focused Go transport tests, `make check`, and `make test-race` passed. The Docker-dependent build-context test skipped locally and passed on VM 111. Private loopback replay through the production transport accepted the actual response with fragmented and coalesced delivery. It recovered the complete logical name, Auto mode, all six manual channel values and all 24 schedule rows.
+- The initial archive build used an extraction umask that made packaged assets unreadable to UID 10001. The isolated smoke test caught this. Re-extracting the same Git archive with preserved file modes inside the private build directory produced the final archive above. The exact final manifest passed standalone HTTPS startup, Docker and CLI health checks, liveness, readiness with the lamp endpoint unavailable, and graceful shutdown. The smoke container used Docker network mode `none`.
+- Trivy 0.77.0 scanned an isolated OCI layout derived from the verified AMD64 manifest and reported the matching config digest. It found zero vulnerabilities and zero secrets using DB v2 updated 2026-12-13 at 13:00:50 UTC. The HIGH/CRITICAL policy passed. Keep the final scan and runtime logs with the RC4 archive.
+- RC3 artifacts remain separate. Earlier evidence for unchanged automation, API and UI behavior, storage, host networking, and startup configuration remains applicable to those implementations. RC3 image identities, image scans, and read-state compatibility results remain specific to RC3. RC4 supersedes them for the new AMD64 artifact and corrected receive path.
+- RC4 is staged for isolated use on VM 111. Before unattended operation, verify supervised physical read and backup, then separately authorize output acknowledgement, disconnect/recovery and automation checks on the physical lamp. A public release still needs release-time scanning of its exact artifacts, AMD64 deployment acceptance and completion of the applicable gates. ARM64 build, exact-image scan and runtime verification are deferred. Start with one separately authorized A0 read using the dedicated read-only runner. The production controller can reconcile lighting after a read and must remain stopped during A0.
