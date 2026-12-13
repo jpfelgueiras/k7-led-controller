@@ -731,7 +731,14 @@ Before pushing:
 
 - Inventory all local branches and corresponding remote heads.
 - Review outgoing histories for credentials, secrets, sensitive
-  infrastructure details and large binary artifacts.
+  personal information, infrastructure details and large binary artifacts.
+  Review unique outgoing commits rather than rescanning shared history for
+  every branch.
+- Sanitize new infrastructure evidence where practical, replacing personal IP
+  addresses, hostnames, usernames and absolute workstation paths with generic
+  identifiers while preserving the technical usefulness and integrity of the
+  evidence. The owner acknowledges existing infrastructure metadata and
+  personal email exposure risks in the public fork.
 - Run a dry-run push of all local branches.
 - Push all reviewed branches with `git push origin --all` and verify that
   remote heads match the corresponding local heads.
