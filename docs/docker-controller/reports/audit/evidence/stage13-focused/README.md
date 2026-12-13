@@ -36,6 +36,17 @@ checksummed evidence. D3's full 60-second nonzero recovery scenario remains
 unrun. VM 114 must be rolled back to `baseline-isolated`, then reverified,
 before D3. The RC3 artifact remains unchanged and was not rebuilt.
 
+## D3 transition fixture
+
+The D3 fixture was adjusted without changing RC3: its constant nonzero base
+output is 20, and an enabled Siesta modifier starts at 20:25 Europe/Lisbon,
+reducing the expected output to 10 for 30 minutes. The unchanged RC3 domain
+validator accepted the fixture, and a temporary invocation of the unchanged
+automation evaluator returned 20 before the transition and 10 after it, with
+the next evaluation scheduled at 20:25. The 60-second outage remains
+20:24:30–20:25:30. This is a prepared input, not a D3 pass; the full recovery
+scenario remains pending. See `d3-fixture/`.
+
 The root `SHA256SUMS` covers this README, the nested evidence directories and
 their checksum manifests. `SHA256SUMS.sidecar` pins the root manifest. These
 checksums establish evidence integrity only.
