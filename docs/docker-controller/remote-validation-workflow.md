@@ -29,14 +29,21 @@ git -C "$MAC_REPO" bundle create "$bundle" "refs/heads/$branch"
 git -C "$MAC_REPO" bundle verify "$bundle"
 shasum -a 256 "$bundle"
 validation_vm_ip=192.168.1.82
-scp "$bundle" "k7dev@${validation_vm_ip}:/tmp/"
+remote_bundle_dir=/home/k7dev/k7-validation-bundles
+remote_bundle="${remote_bundle_dir}/$(basename "$bundle")"
+ssh "k7dev@${validation_vm_ip}" "mkdir -p '$remote_bundle_dir' && test ! -e '$remote_bundle'"
+scp "$bundle" "k7dev@${validation_vm_ip}:${remote_bundle}"
 ```
 
-On the VM, substitute the actual bundle path and checksum obtained from the Mac. Never overwrite an existing bundle or worktree; choose a new commit-qualified filename/path if one already exists.
+Store incoming bundles under `~/k7-validation-bundles/`, not `/tmp`: the VM's
+`/tmp` is a tmpfs and is cleared by reboot. On the VM, substitute the actual
+bundle path and checksum obtained from the Mac. Never overwrite an existing
+bundle or worktree; choose a new commit-qualified filename/path if one already
+exists.
 
 ```sh
 repo="$HOME/k7-validation-repo"
-bundle="/tmp/k7-validation-${commit}.bundle"
+bundle="$HOME/k7-validation-bundles/k7-validation-${commit}.bundle"
 expected_sha256='<checksum from Mac>'
 printf '%s  %s\n' "$expected_sha256" "$bundle" | sha256sum --check
 git -C "$repo" bundle verify "$bundle"
