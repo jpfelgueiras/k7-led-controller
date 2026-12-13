@@ -8,6 +8,10 @@ Use a detached worktree for each independent Linux validation or audit task. Kee
 
 ## Established VM repository
 
+Current SSH endpoint (2026-12-13): `k7dev@192.168.1.82`, hostname
+`k7-controller`. The earlier address `192.168.1.240` is historical and must
+not be used for new validation commands.
+
 The dedicated validation repository is `~/k7-validation-repo`. It was created from a verified bundle for commit `e801e7317f529deeb7a394838575a44f3ba3fa4f` on `stage11-2-distroless-prototype`.
 
 The initial bundle was `/tmp/k7-stage11-2-distroless.bundle`, SHA-256 `3da4357ce24360eccf1dfbaac5c82e71cd215165482f344d70c734717be33ee4`. Its Git bundle verification reported complete history; the remote repository passed `git fsck --full --strict`. The repository checkout is clean at the candidate commit. The validation worktree is `~/k7-validation-worktrees/stage11-2-distroless-e801e73`, detached at that same commit and clean. Its bundle origin is a local bundle path, not GitHub.
@@ -24,7 +28,8 @@ bundle="/tmp/k7-validation-${commit}.bundle"
 git -C "$MAC_REPO" bundle create "$bundle" "refs/heads/$branch"
 git -C "$MAC_REPO" bundle verify "$bundle"
 shasum -a 256 "$bundle"
-scp "$bundle" "k7dev@192.168.1.240:/tmp/"
+validation_vm_ip=192.168.1.82
+scp "$bundle" "k7dev@${validation_vm_ip}:/tmp/"
 ```
 
 On the VM, substitute the actual bundle path and checksum obtained from the Mac. Never overwrite an existing bundle or worktree; choose a new commit-qualified filename/path if one already exists.
