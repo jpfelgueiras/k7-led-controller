@@ -2,6 +2,9 @@ venv/
 __pycache__/
 *.pyc
 dist/
+/docker-controller/build/
+/docker-controller/data/
+/docker-controller/secrets/
 .android-sdk/
 .android-tools/
 .gradle/

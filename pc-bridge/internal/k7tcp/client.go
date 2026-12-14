@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -165,7 +166,7 @@ func (c Client) setMode(mode byte) error {
 }
 
 func (c Client) connect() (net.Conn, error) {
-	addr := fmt.Sprintf("%s:%d", c.Host, c.Port)
+	addr := tcpAddress(c.Host, c.Port)
 	conn, err := net.DialTimeout("tcp", addr, c.Timeout)
 	if err != nil {
 		return nil, fmt.Errorf("connect %s: %w", addr, err)
@@ -173,6 +174,10 @@ func (c Client) connect() (net.Conn, error) {
 
 	_, _ = recv(conn, 64, 10*time.Millisecond, false)
 	return conn, nil
+}
+
+func tcpAddress(host string, port int) string {
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 func sendPacket(conn net.Conn, cmd [2]byte, data []byte) error {
