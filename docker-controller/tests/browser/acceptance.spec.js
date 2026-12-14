@@ -26,7 +26,7 @@ function api(page, path, body, includeToken = true) {
   }, { path, body, includeToken });
 }
 
-async function login(page, controller, managed = true) {
+async function login(page, controller, managed = false) {
   await page.goto(controller.url);
   await expect(page.getByRole('heading', { name: 'Sign in to the controller' })).toBeVisible();
   expect((await api(page, '/api/controller/status')).status).toBe(401);
@@ -138,11 +138,11 @@ test('offline output, protected mutations, bounded Preview and logout', async ({
   await page.locator('label:has(#modeToggle)').click();
   const response = await responseFromAction(page, '/api/preview', () => page.locator('#sliderRows input').first().press('ArrowRight'));
   expect(response.request().postDataJSON()).toMatchObject({ duration_ms: 10000 });
-  expect(response.status()).toBe(503);
-  expect((await response.json()).error).toMatch(/unavailable/i);
-  // Omitted, default (zero) and valid durations reach the offline eligibility check.
+  expect(response.status()).toBe(400);
+  expect((await response.json()).error).toMatch(/invalid/i);
+  // Preview and timed effects require controller-managed output.
   for (const duration_ms of [undefined, 0, 1, 30000]) {
-    expect((await api(page, '/api/preview', { channels: zero, duration_ms })).status).toBe(503);
+    expect((await api(page, '/api/preview', { channels: zero, duration_ms })).status).toBe(400);
   }
   for (const duration_ms of [-1, 30001]) {
     expect((await api(page, '/api/preview', { channels: zero, duration_ms })).status).toBe(400);
@@ -198,27 +198,14 @@ for (const timing of ['after', 'before']) {
   });
 }
 
-test('Feed and Maintenance countdown survives reload and cancellation', async ({ page, controller, isMobile }) => {
+test('Feed and Maintenance remain unavailable in native-first mode', async ({ page, controller }) => {
   await login(page, controller);
-  if (isMobile) await page.locator('#lockBtn').click();
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Managed effects: unavailable (native-first operation)');
   for (const kind of ['feed', 'maintenance']) {
     const sub = page.locator('#' + kind + 'Sub');
-    const button = page.locator('#' + kind + 'Btn');
-    const response = await responseFromAction(page, '/api/' + kind + '/start', () => button.click());
-    expect(response.status()).toBe(200);
-    await expect(sub).toContainText(/\d+:\d\d remaining/);
-    const initial = (await api(page, '/api/' + kind + '/status')).data;
-    expect(initial.remaining_available).toBe(true);
-    await expect.poll(async () => (await api(page, '/api/' + kind + '/status')).data.remaining).toBeLessThan(initial.remaining);
-    await page.reload();
-    await waitForSchedule(page);
-    await expect(sub).toContainText(/\d+:\d\d remaining/);
-    const resumed = (await api(page, '/api/' + kind + '/status')).data;
-    expect(resumed.remaining).toBeLessThan(initial.remaining);
-    if (isMobile && !await button.isEnabled()) await page.locator('#lockBtn').click();
-    expect((await responseFromAction(page, '/api/' + kind + '/stop', () => button.click())).status()).toBe(200);
+    expect((await api(page, '/api/' + kind + '/start', { duration: 1, intensity: 2 })).status).toBe(400);
     await expect(sub).toHaveText(/^(Off|Inactive)$/);
-    expect((await api(page, '/api/' + kind + '/status')).data).toMatchObject({ active: false, remaining: 0 });
+    expect((await api(page, '/api/' + kind + '/status')).data.active).toBe(false);
   }
 });
 
@@ -239,9 +226,47 @@ test('native control is the default and managed effects require opt-in', async (
   await login(page, controller, false);
   await expect(page.getByLabel('Lamp output control')).toHaveValue('native');
   await expect(page.locator('#operationPolicyStatus')).toContainText('Controller-managed output: off');
-  await expect(page.locator('#operationPolicyStatus')).toContainText('Last verified mode: unknown');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Last READ_ALL mode: unknown');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Native Auto: not verified');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Managed effects: unavailable (native-first operation)');
   expect((await api(page, '/api/feed/start', {duration: 1, intensity: 10})).status).toBe(400);
   page.once('dialog', dialog => dialog.accept());
   await page.getByLabel('Lamp output control').selectOption('controller');
-  await expect(page.locator('#operationPolicyStatus')).toContainText('Controller-managed output: on');
+  await expect(page.locator('#operationPolicyError')).not.toBeEmpty();
+  await expect(page.getByLabel('Lamp output control')).toHaveValue('native');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Managed effects: unavailable (native-first operation)');
+});
+
+test('operation panel distinguishes effects, pending restoration and READ_ALL Auto', async ({ page, controller }) => {
+  await login(page, controller, false);
+  let mockStatus = {
+    operation: {policy: 'controller', intended_mode: 'manual', physical_mode: 'manual', configuration_sync: 'different', restoration: 'controller_reconciliation', autonomous_fallback: 'unavailable', override: 'feed', remaining_seconds: 60},
+    lamp: {connection: 'connected'},
+    clock: {validity: 'valid'},
+  };
+  await page.route('**/api/controller/status', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(mockStatus),
+  }));
+  await page.evaluate(() => refreshOperationPolicy());
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Active effects: Feed (60 s remaining)');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Managed effects: available while controller and lamp remain connected');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Native Auto: not verified');
+
+  mockStatus = {
+    ...mockStatus,
+    operation: {...mockStatus.operation, policy: 'native', intended_mode: 'auto', physical_mode: 'auto', configuration_sync: 'matches', restoration: 'none', autonomous_fallback: 'available', override: ''},
+  };
+  await page.evaluate(() => refreshOperationPolicy());
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Native Auto: verified with matching configuration');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Active effects: none');
+  await expect(page.locator('#nativeRestorePanel')).toBeHidden();
+
+  mockStatus = {
+    ...mockStatus,
+    operation: {...mockStatus.operation, restoration: 'restoration_pending', physical_mode: 'manual', configuration_sync: 'different'},
+  };
+  await page.evaluate(() => refreshOperationPolicy());
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Restoration: Physical Auto restoration pending');
+  await expect(page.locator('#nativeRestorePanel')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Restore lamp to native Auto'})).toBeVisible();
 });

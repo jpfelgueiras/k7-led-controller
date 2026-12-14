@@ -871,6 +871,10 @@ dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82r
       </select>
       <p id="operationPolicyStatus" role="status"></p>
       <p id="operationPolicyError" role="alert"></p>
+      <div id="nativeRestorePanel" hidden>
+        <p>Physical Auto restoration is pending. The guarded restore may send one full ALL_SET and UTC clock value, then requires READ_ALL verification.</p>
+        <button class="profile-save" id="restoreNativeBtn" onclick="restoreNativeAuto(this)">Restore lamp to native Auto</button>
+      </div>
     </section>
   <div class="profile-row cap-hidden" data-cap="physical_schedule">
       <button class="profile-save" onclick="readLampSchedule(this)">Read lamp schedule</button>
@@ -2875,6 +2879,42 @@ Rows changed: ${rows.length}. Lamp mode: ${data.physical.mode} → ${data.saved.
   finally { button.disabled = false; }
 }
 
+async function restoreNativeAuto(button) {
+  button.disabled = true;
+  let attempted = false;
+  try {
+    const data = await api('GET', '/api/lamp/schedule');
+    const target = data.restore_target;
+    if (!data.restoration_pending || !target || !data.restore_target_digest) {
+      throw new Error('No verified native restoration target is available.');
+    }
+    if (data.physical.device !== target.device) throw new Error('Lamp model differs from the saved native target.');
+    if (data.physical_digest === data.restore_target_digest) {
+      if (!confirm('READ_ALL already matches native Auto, all 24 original rows, and all six manual registers. Clear the local pending state without sending ALL_SET?')) return;
+    } else {
+      const rows = target.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
+      if (!confirm(`Restore native Auto with one ALL_SET containing the saved schedule and manual registers, plus the current UTC clock? The lamp light may change immediately.\n\nRows differing from target: ${rows.length}. Mode: ${data.physical.mode} → auto. Manual values: ${data.physical.manual.join(', ')} → ${target.manual.join(', ')}. The operation will only clear pending after READ_ALL verifies every value.`)) return;
+    }
+    attempted = true;
+    const result = await api('POST', '/api/lamp/restore-native', {
+      restore_target_digest: data.restore_target_digest,
+      physical_digest: data.physical_digest,
+      confirm_utc_clock_write: true,
+    });
+    const readback = await api('GET', '/api/lamp/schedule');
+    const sameRows = target.schedule.length === 24 && target.schedule.every((row, i) =>
+      row.length === readback.physical.schedule[i]?.length && row.every((value, j) => value === readback.physical.schedule[i][j]));
+    const sameManual = target.manual.length === 6 && target.manual.every((value, i) => value === readback.physical.manual[i]);
+    const verified = result.verified === true && !readback.restoration_pending &&
+      readback.physical_digest === data.restore_target_digest && readback.physical.mode === 'auto' &&
+      sameRows && sameManual;
+    if (!verified) throw new Error('Physical restoration did not pass complete readback verification; pending state remains visible.');
+    setOk('READ_ALL verified physical Auto, all 24 original rows, and all six manual registers.');
+    await refreshOperationPolicy();
+  } catch(e) { setErr(e.message + (attempted ? ' Read lamp status before any retry.' : '')); }
+  finally { button.disabled = false; }
+}
+
 function chooseBackupImport() {
   const input = document.getElementById('backupImportInput');
   input.value = '';
@@ -2938,24 +2978,39 @@ async function refreshOperationPolicy() {
   const panel = document.getElementById('operationPolicyPanel');
   const select = document.getElementById('operationPolicy');
   try {
-    const {operation} = await api('GET', '/api/controller/status');
+    const {operation, lamp, clock} = await api('GET', '/api/controller/status');
     if (!operation) return;
     panel.hidden = false;
     if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
     const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
     const sync = {matches:'Matches lamp', different:'Differs from lamp', unknown:'Unknown'};
-    const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback'};
-    const override = operation.override ? operation.override + (operation.remaining_seconds == null ? ' (time unknown)' : ' (' + operation.remaining_seconds + ' s remaining)') : 'none';
+    const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
+    const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
+    const activeEffects = [];
+    if (operation.override) activeEffects.push((effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ' (' + operation.remaining_seconds + ' s remaining)'));
+    if (siestaState && siestaState.active) activeEffects.push('Siesta');
+    const effectsAvailability = operation.policy !== 'controller'
+      ? 'unavailable (native-first operation)'
+      : !lamp || lamp.connection !== 'connected'
+        ? 'unavailable (lamp disconnected)'
+        : !clock || clock.validity !== 'valid'
+          ? 'unavailable (host clock untrusted)'
+          : 'available while controller and lamp remain connected';
+    const verifiedAuto = operation.physical_mode === 'auto' && operation.configuration_sync === 'matches';
     document.getElementById('operationPolicyStatus').textContent = [
       'Intended mode: ' + mode(operation.intended_mode),
       'Controller-managed output: ' + (operation.policy === 'controller' ? 'on' : 'off'),
-      'Last verified mode: ' + mode(operation.physical_mode),
+      'Last READ_ALL mode: ' + mode(operation.physical_mode),
+      'Native Auto: ' + (verifiedAuto ? 'verified with matching configuration' : 'not verified'),
       'Configuration: ' + (sync[operation.configuration_sync] || 'Unknown'),
-      'Override: ' + override,
+      'Active effects: ' + (activeEffects.length ? activeEffects.join(', ') : 'none'),
+      'Managed effects: ' + effectsAvailability,
       'Restoration: ' + (restoration[operation.restoration] || 'Unknown'),
       'Autonomous fallback: ' + operation.autonomous_fallback
     ].join(' · ');
+    document.getElementById('nativeRestorePanel').hidden = operation.restoration !== 'restoration_pending';
   } catch (_) {
+    document.getElementById('nativeRestorePanel').hidden = true;
     if (!panel.hidden) document.getElementById('operationPolicyStatus').textContent = 'Lamp operating status unavailable';
   }
 }
@@ -3497,6 +3552,7 @@ function toggleTheme() {
   applySliderLock();
   if (isAndroid()) await new Promise(r => setTimeout(r, 1500));
   await readFromDevice();
+  pollEffectStates();
   // Force a resize+redraw after layout settles — Android WebView may have
   // initialised the chart before the canvas had its final dimensions.
   setTimeout(() => { if (mobileChart) { mobileChart.resize(); mobileChart.update('none'); } }, 300);

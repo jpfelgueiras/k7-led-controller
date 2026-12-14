@@ -54,6 +54,9 @@ func ptrSecurityOptions(options SecurityOptions) *SecurityOptions { return &opti
 
 func requestFor(server *Server, method, path string, body []byte, authenticated bool) *http.Request {
 	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.RemoteAddr = "127.0.0.1:12345"
 	switch server.security.mode {
 	case contracts.SecurityStandalone:
@@ -193,6 +196,8 @@ func TestInsecureDevelopmentRejectsNonLoopbackPeerIncludingHealth(t *testing.T) 
 
 func validMutationBody(path string) []byte {
 	switch path {
+	case "/api/lamp/restore-native":
+		return []byte(validBody("lamp.restore.native"))
 	case "/api/lamp/schedule":
 		return []byte(validBody("lamp.schedule.write"))
 	case "/api/master":

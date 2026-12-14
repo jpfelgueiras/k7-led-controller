@@ -36,7 +36,7 @@ func (c *auditClock) Status() contracts.ClockStatus {
 }
 func (c *auditClock) setStatus(s contracts.ClockStatus) { c.mu.Lock(); c.status = s; c.mu.Unlock() }
 
-func newAuditApp(t *testing.T, snapshot domain.Snapshot, clock *auditClock, lamp contracts.Lamp, store *testStore) *Application {
+func newAuditApp(t *testing.T, snapshot domain.Snapshot, clock *auditClock, lamp contracts.Lamp, store contracts.Store) *Application {
 	t.Helper()
 	if store == nil {
 		store = &testStore{snap: snapshot, exists: true}

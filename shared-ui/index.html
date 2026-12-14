@@ -2512,20 +2512,33 @@ async function refreshOperationPolicy() {
   const panel = document.getElementById('operationPolicyPanel');
   const select = document.getElementById('operationPolicy');
   try {
-    const {operation} = await api('GET', '/api/controller/status');
+    const {operation, lamp, clock} = await api('GET', '/api/controller/status');
     if (!operation) return;
     panel.hidden = false;
     if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
     const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
     const sync = {matches:'Matches lamp', different:'Differs from lamp', unknown:'Unknown'};
     const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
-    const override = operation.override ? operation.override + (operation.remaining_seconds == null ? ' (time unknown)' : ' (' + operation.remaining_seconds + ' s remaining)') : 'none';
+    const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
+    const activeEffects = [];
+    if (operation.override) activeEffects.push((effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ' (' + operation.remaining_seconds + ' s remaining)'));
+    if (siestaState && siestaState.active) activeEffects.push('Siesta');
+    const effectsAvailability = operation.policy !== 'controller'
+      ? 'unavailable (native-first operation)'
+      : !lamp || lamp.connection !== 'connected'
+        ? 'unavailable (lamp disconnected)'
+        : !clock || clock.validity !== 'valid'
+          ? 'unavailable (host clock untrusted)'
+          : 'available while controller and lamp remain connected';
+    const verifiedAuto = operation.physical_mode === 'auto' && operation.configuration_sync === 'matches';
     document.getElementById('operationPolicyStatus').textContent = [
       'Intended mode: ' + mode(operation.intended_mode),
       'Controller-managed output: ' + (operation.policy === 'controller' ? 'on' : 'off'),
-      'Last verified mode: ' + mode(operation.physical_mode),
+      'Last READ_ALL mode: ' + mode(operation.physical_mode),
+      'Native Auto: ' + (verifiedAuto ? 'verified with matching configuration' : 'not verified'),
       'Configuration: ' + (sync[operation.configuration_sync] || 'Unknown'),
-      'Override: ' + override,
+      'Active effects: ' + (activeEffects.length ? activeEffects.join(', ') : 'none'),
+      'Managed effects: ' + effectsAvailability,
       'Restoration: ' + (restoration[operation.restoration] || 'Unknown'),
       'Autonomous fallback: ' + operation.autonomous_fallback
     ].join(' · ');

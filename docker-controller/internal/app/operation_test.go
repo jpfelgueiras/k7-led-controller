@@ -45,7 +45,7 @@ func TestNativeStartupReadsAutoWithoutTakingOwnership(t *testing.T) {
 	}
 }
 
-func TestLegacyPolicyAndExplicitManualSurvivePolicyChange(t *testing.T) {
+func TestLegacyManagedManualCannotRestoreWithoutCapturedNativeBaseline(t *testing.T) {
 	snap := knownSnapshot()
 	manual := domain.Channels{2}
 	snap.Runtime.ManualOutput = &manual
@@ -54,10 +54,16 @@ func TestLegacyPolicyAndExplicitManualSurvivePolicyChange(t *testing.T) {
 	if op := app.ControllerStatus().Operation; op.Policy != domain.OutputManaged || op.IntendedMode != contracts.LampManual {
 		t.Fatalf("legacy policy or explicit Manual was not preserved: %+v", op)
 	}
-	if err := app.changeOutputPolicy(context.Background(), domain.OutputNative); err != nil {
-		t.Fatal(err)
+	if err := app.changeOutputPolicy(context.Background(), domain.OutputNative); err == nil {
+		t.Fatal("legacy managed output without a captured native target was allowed to restore")
 	}
-	if op := app.ControllerStatus().Operation; op.Policy != domain.OutputNative || op.IntendedMode != contracts.LampManual {
-		t.Fatalf("policy change discarded explicit Manual: %+v", op)
+	if op := app.ControllerStatus().Operation; op.Policy != domain.OutputManaged || op.IntendedMode != contracts.LampManual {
+		t.Fatalf("unsafe restoration attempt changed legacy state: %+v", op)
+	}
+	app.mu.RLock()
+	gotManual := app.snapshot.Runtime.ManualOutput
+	app.mu.RUnlock()
+	if gotManual == nil || *gotManual != manual {
+		t.Fatalf("legacy Manual values were not preserved: %v", gotManual)
 	}
 }

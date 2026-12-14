@@ -201,7 +201,11 @@ func TestEveryRouteAcceptsItsContractMethodAndReturnsJSON(t *testing.T) {
 				requestBody = strings.NewReader(body)
 			}
 			w := httptest.NewRecorder()
-			h.ServeHTTP(w, httptest.NewRequest(spec.method, spec.path, requestBody))
+			req := httptest.NewRequest(spec.method, spec.path, requestBody)
+			if requestBody != nil {
+				req.Header.Set("Content-Type", "application/json")
+			}
+			h.ServeHTTP(w, req)
 			wantStatus := http.StatusOK
 			if spec.operation == "unavailable" {
 				wantStatus = http.StatusServiceUnavailable
@@ -224,6 +228,8 @@ func validBody(resource string) string {
 	switch resource {
 	case "lamp.schedule.write":
 		return `{"saved_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","physical_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","confirm_utc_clock_write":true}`
+	case "lamp.restore.native":
+		return `{"restore_target_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","physical_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","confirm_utc_clock_write":true}`
 	case "master":
 		return `{"value":100}`
 	case "preview", "hand":

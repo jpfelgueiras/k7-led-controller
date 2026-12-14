@@ -60,7 +60,7 @@ func (a *Application) readPhysicalSchedule(ctx context.Context) (any, error) {
 	result := map[string]any{
 		"physical": physical, "physical_digest": physical.digest(), "observed_at": state.ObservedAt,
 		"saved": saved, "saved_digest": saved.digest(), "schedule_known": snapshot.ScheduleKnown,
-		"matches_saved": snapshot.ScheduleKnown && physical == saved,
+		"matches_saved":       snapshot.ScheduleKnown && physical == saved,
 		"restoration_pending": snapshot.Runtime.NativeRestorePending,
 	}
 	if target := snapshot.Runtime.NativeRestoreTarget; target != nil {

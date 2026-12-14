@@ -74,6 +74,10 @@ func (a *Application) operationStatusLocked() contracts.OperationStatus {
 				seconds := int((left + time.Second - 1) / time.Second)
 				status.Remaining = &seconds
 			}
+		} else if snapshot.Runtime.SmoothRampActive {
+			status.Override = "smooth_ramp"
+		} else if snapshot.Runtime.LunarActive {
+			status.Override = "lunar"
 		}
 		if status.Override != "" {
 			status.Restoration = "controller_reconciliation"
