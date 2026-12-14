@@ -58,8 +58,8 @@ func TestRestoreMigratesESP32BackupState(t *testing.T) {
 	if !got.ScheduleKnown || got.Config.Model != domain.ModelPro || got.Config.MasterBrightness != 125 || got.Config.ScheduleShiftMinutes != 30 {
 		t.Fatalf("restored ESP32 backup config = %+v", got)
 	}
-	if got.Runtime.ManualOutput == nil || *got.Runtime.ManualOutput != (domain.Channels{1, 2, 3, 4, 5, 6}) || !got.Runtime.SmoothRampActive || !got.Runtime.RampConsent || !got.Runtime.LunarActive || got.Runtime.LunarStopped {
-		t.Fatalf("restored ESP32 runtime = %+v", got.Runtime)
+	if got.Config.OutputPolicy != domain.OutputNative || got.Runtime.ManualOutput != nil || got.Runtime.SmoothRampActive || got.Runtime.RampConsent || got.Runtime.LunarActive || !got.Runtime.LunarStopped {
+		t.Fatalf("backup import resumed live output/effects: config=%+v runtime=%+v", got.Config, got.Runtime)
 	}
 	if got.Config.TimedModes.FeedDurationMinutes != 20 || got.Config.TimedModes.FeedIntensity != 75 || got.Config.TimedModes.MaintenanceDurationMinutes != 45 || got.Config.TimedModes.MaintenanceIntensity != 65 {
 		t.Fatalf("restored ESP32 timed-mode defaults = %+v", got.Config.TimedModes)
@@ -113,7 +113,7 @@ func TestRestoreMigratesPCBridgeSchemaOneBackup(t *testing.T) {
 	if got.Config.Model != domain.ModelMini || got.Config.MasterBrightness != 80 || got.Config.ScheduleShiftMinutes != -15 || got.Config.ActivePreset != "reef" {
 		t.Fatalf("restored PC Bridge config = %+v", got.Config)
 	}
-	if got.Runtime.ManualOutput == nil || *got.Runtime.ManualOutput != (domain.Channels{11, 22, 33, 0, 0, 0}) || got.Runtime.LunarActive || !got.Runtime.LunarStopped {
+	if got.Config.OutputPolicy != domain.OutputNative || got.Runtime.ManualOutput != nil || got.Runtime.LunarActive || !got.Runtime.LunarStopped {
 		t.Fatalf("restored PC Bridge runtime = %+v", got.Runtime)
 	}
 	if !got.Config.Siesta.Enabled || !got.Config.Lunar.Enabled || len(got.Profiles) != 1 {
@@ -280,7 +280,7 @@ func TestOutputStatusEncodesChannelArraysAndUnknownState(t *testing.T) {
 	}
 }
 
-func TestESP32BackupRestoreRunsLunarOneShot(t *testing.T) {
+func TestBackupRestoreDoesNotResumeLiveOutputOrLunar(t *testing.T) {
 	for _, active := range []bool{true, false} {
 		t.Run(fmt.Sprintf("active_%t", active), func(t *testing.T) {
 			store := &testStore{}
@@ -301,11 +301,53 @@ func TestESP32BackupRestoreRunsLunarOneShot(t *testing.T) {
 			if _, err := app.restoreBackup(context.Background(), decoded); err != nil {
 				t.Fatal(err)
 			}
-			if active && (engine.starts != 1 || engine.stops != 0) {
-				t.Fatalf("active restore calls: StartLunar=%d StopLunar=%d", engine.starts, engine.stops)
+			if engine.starts != 0 || engine.stops != 0 {
+				t.Fatalf("backup import called Lunar actions: StartLunar=%d StopLunar=%d", engine.starts, engine.stops)
 			}
-			if !active && (engine.starts != 0 || engine.stops != 1) {
-				t.Fatalf("inactive restore calls: StartLunar=%d StopLunar=%d", engine.starts, engine.stops)
+			got, _ := store.saved()
+			if got.Runtime.LunarActive || !got.Runtime.LunarStopped || got.Runtime.ManualOutput != nil || got.Runtime.SmoothRampActive || got.Runtime.RampConsent {
+				t.Fatalf("backup import resumed active runtime state %t: %+v", active, got.Runtime)
+			}
+		})
+	}
+}
+
+func TestBackupRestoreRequiresNativeIdleOperation(t *testing.T) {
+	backup := json.RawMessage(fmt.Sprintf(`{"kind":"k7controller_backup","schema":1,"state":{"schedule":%s,"manual":[0,0,0,0,0,0]}}`, encodedSchedule(24)))
+	var decoded map[string]json.RawMessage
+	if err := json.Unmarshal(backup, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	manual := domain.Channels{1, 2, 3, 0, 0, 0}
+	now := time.Now()
+	cases := map[string]func(*domain.Snapshot){
+		"managed policy": func(s *domain.Snapshot) { s.Config.OutputPolicy = domain.OutputManaged },
+		"manual output":  func(s *domain.Snapshot) { s.Runtime.ManualOutput = &manual },
+		"timed mode": func(s *domain.Snapshot) {
+			s.Runtime.TimedMode = &domain.TimedMode{Kind: domain.ModeFeed, StartedAt: now, ExpiresAt: now.Add(time.Hour), Intensity: 10}
+		},
+		"pending native restoration": func(s *domain.Snapshot) {
+			s.Runtime.NativeRestoreTarget = &domain.NativeRestoreTarget{Model: s.Config.Model, Schedule: s.Config.BaseSchedule, Manual: s.ManualChannels}
+			s.Runtime.NativeRestorePending = true
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			initial := defaultSnapshot("Europe/Lisbon")
+			initial.ScheduleKnown = true
+			mutate(&initial)
+			store := &testStore{snap: initial, exists: true}
+			lamp := &testLamp{status: contracts.TransportStatus{Connection: contracts.ConnectionConnected}}
+			app := newTestApplication(t, store, lamp)
+			if _, err := app.restoreBackup(context.Background(), decoded); err == nil {
+				t.Fatal("backup import was accepted while output was managed or active")
+			}
+			got, saves := store.saved()
+			if saves != 0 || got.Config.OutputPolicy != initial.Config.OutputPolicy || got.Runtime != initial.Runtime {
+				t.Fatalf("rejected import changed state: saves=%d initial=%+v got=%+v", saves, initial, got)
+			}
+			if len(lamp.sets) != 0 {
+				t.Fatalf("rejected import sent manual output: %v", lamp.sets)
 			}
 		})
 	}

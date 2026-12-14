@@ -3270,14 +3270,16 @@ async function exportBackup() {
 async function onBackupImport(event) {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (!confirm(`Import backup "${file.name}"? This will overwrite the controller's saved config, state, lunar settings, and profiles.`))
+  if (!confirm(`Import backup "${file.name}"? This replaces saved controller settings and schedule and requires native-first idle operation. It will not change the lamp or resume saved Manual output, timed modes, effects, or Smooth Ramp. Review and publish the imported schedule separately.`))
     return;
   setBusy('Importing backup…');
   try {
     const text = await file.text();
     const backup = JSON.parse(text);
     const resp = await api('POST', '/api/backup', backup);
-    setOk(resp.reboot_recommended ? 'Backup imported. Reloading… reboot recommended if lamp connection settings changed.' : 'Backup imported. Reloading…');
+    let message = resp.schedule_publication_required ? 'Backup imported. The schedule remains local; review and publish it separately.' : 'Backup imported.';
+    if (resp.reboot_recommended) message += ' Reboot recommended if lamp connection settings changed.';
+    setOk(`${message} Reloading…`);
     setTimeout(() => location.reload(), 700);
   } catch(e) {
     setErr(e.message);

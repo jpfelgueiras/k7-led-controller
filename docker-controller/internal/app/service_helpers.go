@@ -346,7 +346,6 @@ func mustProfiles(values map[string]json.RawMessage) map[string]any {
 }
 
 func (a *Application) restoreBackup(ctx context.Context, body map[string]json.RawMessage) (any, error) {
-	var lunarOneShot *bool
 	backup := body
 	if raw, ok := body["backup"]; ok {
 		var decoded map[string]json.RawMessage
@@ -378,8 +377,6 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 	if err != nil {
 		return nil, apiInvalid(err)
 	}
-	var mode string
-	_ = decodeObject(state, "mode", &mode)
 	var controller map[string]json.RawMessage
 	_ = decodeObject(backup, "controller", &controller)
 	var backupConfig map[string]json.RawMessage
@@ -399,31 +396,41 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 		}
 	}
 	a.mu.RLock()
-	configuredModel := a.snapshot.Config.Model
+	current := a.snapshot
+	configuredModel := current.Config.Model
+	managed := current.Config.OutputPolicy.Managed()
+	activeOperation := a.preview != nil || current.Runtime.ManualOutput != nil || current.Runtime.TimedMode != nil ||
+		current.Runtime.SmoothRampActive || current.Runtime.LunarActive
+	restorePending := current.Runtime.NativeRestorePending
 	a.mu.RUnlock()
+	if managed || activeOperation || restorePending {
+		return nil, apiInvalid(errors.New("stop managed output and complete any pending native restoration before importing a backup"))
+	}
 	if model != "" && model != configuredModel {
 		return nil, apiInvalid(fmt.Errorf("backup model %s does not match configured model %s; explicitly reconcile the model before restoring this backup", model, configuredModel))
 	}
 	err = a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
+		a.mu.RLock()
+		previewActive := a.preview != nil
+		a.mu.RUnlock()
+		if previewActive || s.Config.OutputPolicy.Managed() || s.Runtime.ManualOutput != nil || s.Runtime.TimedMode != nil ||
+			s.Runtime.SmoothRampActive || s.Runtime.LunarActive || s.Runtime.NativeRestorePending {
+			return errors.New("managed output or an active operation prevents backup import")
+		}
 		s.Config.BaseSchedule = schedule
 		s.ManualChannels = manual
 		s.ScheduleKnown = true
+		s.Config.OutputPolicy = domain.OutputNative
+		s.Runtime.ManualOutput = nil
+		s.Runtime.TimedMode = nil
+		s.Runtime.SmoothRampActive = false
+		s.Runtime.RampConsent = false
+		s.Runtime.LunarActive = false
+		s.Runtime.LunarStopped = true
+		s.Runtime.NativeRestoreTarget = nil
+		s.Runtime.NativeRestorePending = false
 		if model != "" {
 			s.Config.Model = model
-		}
-		if mode == "manual" {
-			value := manual
-			s.Runtime.ManualOutput = &value
-		} else {
-			s.Runtime.ManualOutput = nil
-		}
-		if autoMode, ok := boolValue(state["auto_mode"]); ok {
-			if autoMode {
-				s.Runtime.ManualOutput = nil
-			} else {
-				value := manual
-				s.Runtime.ManualOutput = &value
-			}
 		}
 		if value, e := integer(state, "schedule_shift_minutes"); e == nil {
 			s.Config.ScheduleShiftMinutes = value
@@ -455,30 +462,10 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 				raw = state[key]
 			}
 			if len(raw) > 0 {
-				if key == "lunar" && isJSONObject(raw) {
-					var lunarState map[string]json.RawMessage
-					if json.Unmarshal(raw, &lunarState) == nil {
-						if active, ok := boolValue(lunarState["active"]); ok {
-							s.Runtime.LunarActive = active
-							s.Runtime.LunarStopped = !active
-						}
-					}
-				}
 				if e := json.Unmarshal(raw, target); e != nil {
 					return e
 				}
 			}
-		}
-		if active, ok := boolValue(state["lunar"]); ok {
-			s.Runtime.LunarActive = active
-			s.Runtime.LunarStopped = !active
-			lunarOneShot = &active
-		}
-		if ramp, ok := boolValue(state["ramp"]); ok {
-			s.Runtime.SmoothRampActive = ramp
-		}
-		if consent, ok := boolValue(state["ramp_consent"]); ok {
-			s.Runtime.RampConsent = consent
 		}
 		if raw := backup["profiles"]; len(raw) > 0 {
 			var profiles map[string]json.RawMessage
@@ -486,17 +473,6 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 				return e
 			}
 			s.Profiles = profiles
-		}
-		if raw := backup["runtime"]; len(raw) > 0 {
-			var runtime domain.RuntimeState
-			if e := json.Unmarshal(raw, &runtime); e != nil {
-				return e
-			}
-			s.Runtime.LunarActive = runtime.LunarActive
-			s.Runtime.LunarStopped = runtime.LunarStopped
-			s.Runtime.SmoothRampActive = runtime.SmoothRampActive
-			s.Runtime.RampConsent = runtime.RampConsent
-			s.Runtime.TimedMode = runtime.TimedMode
 		}
 		return nil
 	})
@@ -506,32 +482,7 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 	a.mu.Lock()
 	a.firstRun = false
 	a.mu.Unlock()
-	if lunarOneShot == nil {
-		a.schedulePush()
-	} else {
-		input := a.automationInput(a.clock.Now())
-		if input.Clock.Validity != contracts.ClockValid {
-			return map[string]any{"ok": true, "reboot_recommended": false, "output_deferred": true, "clock_fault": input.Clock.Fault}, nil
-		}
-		engine, ok := a.engine.(lunarActions)
-		if !ok {
-			return nil, apiUnavailable(fmt.Errorf("automation engine does not support Lunar transitions"))
-		}
-		var result automation.LunarActionResult
-		if *lunarOneShot {
-			result, err = engine.StartLunar(input)
-		} else {
-			result, err = engine.StopLunar(input)
-		}
-		if err != nil {
-			return nil, apiInvalid(err)
-		}
-		a.setEvaluation(result.Output, input.At)
-		if result.Apply {
-			a.queue(result.Output.Desired, result.Output.Source)
-		}
-	}
-	return map[string]any{"ok": true, "reboot_recommended": false}, nil
+	return map[string]any{"ok": true, "reboot_recommended": false, "output_policy": domain.OutputNative, "schedule_publication_required": true}, nil
 }
 
 func boolValue(raw json.RawMessage) (bool, bool) {
