@@ -1,54 +1,30 @@
-# Docker Controller Feature Parity Matrix
+# Feature parity and verification
 
-Stage 8 audits at `ee0e30a95f8031e2a7983aedbea152f9322695e7` found defects that supersede earlier **Tested** labels. Stage 11.1 and Stage 11.2 remain historical evidence for their exact candidates. The selected runtime source is the unchanged RC3 candidate `e801e7317f529deeb7a394838575a44f3ba3fa4f`; its retained archive SHA-256 is `3a5983154121ffe50b6b757d08d5fc41a47b6993cdbb1ff83e9d23ad19378b63`. Stage 11.2 Linux validation recorded `make check`, uncached unit/race suites, five repetitions of corrected race tests, and 12/12 Linux Chromium cases twice. Stage 12 independently verified source, evidence and exact AMD64/ARM64 identities and refreshed both exact-image scans with Trivy 0.77.0 / DB v2 updated `2026-12-13 13:00:50 UTC`; each reported zero findings at every severity. The SLSA dependency list is incomplete, and zero findings are specific to those image identities and database time. C-37/C-38/C-39 scanner evidence defects are corrected for RC3. D1 subsequently tested the exact retained RC3 image under an actual kernel `STA_UNSYNC` transition: output was suppressed during the eight-second invalid interval and the current nonzero state was attempted after restoration. The raw authenticated status JSON and post-test kernel sample were lost after a power outage; kernel `STA_CLOCKERR`/query-error remain unverified. D3's full 60-second nonzero veth recovery remains pending. Physical Wi-Fi and lamp behavior remain unverified. Stage 12 found open parity rows and did not claim full ESP32 parity. All Gates A–E remain **NO-GO**. See `reports/audit/14-stage12-independent-re-audit-report.md`, `reports/audit/15-stage12-criteria-evidence-traceability.md`, `reports/audit/32-stage13-d1-execution-report.md`, and the evidence indexes. ESP32 source remains authoritative: `arduino/src/ApiServer.cpp`, `Effects.cpp`, `Moon.cpp`, `Presets.h`, `K7Lamp.cpp`.
+Status labels describe current Linux implementation evidence. Tested means automated tests exist; it does not imply physical lamp validation. Hardware verified applies only to the exact supervised operation and tested unit noted below. Full ESP32 parity and universal hardware compatibility are not claimed.
 
-Status vocabulary: **Not analysed**, **Planned**, **In progress**, **Implemented**, **Tested**, **Hardware verified**, **Not applicable**.
+| Feature | Linux status | Evidence and limits |
+| --- | --- | --- |
+| Read lamp model, mode, manual values and complete schedule | Tested | Protocol simulator and transport tests; hardware readback on one K7 Pro IV |
+| Incomplete schedule rejection and preservation of last valid state | Tested | Deterministic service and persistence tests |
+| Edit 24-hour schedule and explicit publication | Hardware verified | API, browser and simulator coverage; one earlier supervised schedule round-trip on one lamp; readback is not ACK proof |
+| Manual brightness | Tested | API, service, protocol simulator and channel-range tests; physical manual-brightness behavior was not isolated from the Preview and timed-mode checks |
+| Live Preview lease | Hardware verified | Browser, simulator and one earlier brief supervised Preview on one lamp; exact firmware lease, timeout and storage behavior is unverified |
+| Master brightness and channel limits | Tested | Domain validation, parity and API tests |
+| Channel visibility | Tested | Canonical shared UI; visibility is separate from electrical channel range |
+| Built-in/community presets and named profiles | Tested | Shared UI, local catalogs, backup and profile tests |
+| Schedule shift | Tested | Deterministic schedule tests |
+| Smooth Ramp | Tested | Calculation and service tests; no physical RC7 activation; no natural expiry, remains opt-in |
+| Lunar cycle | Tested | Calculations and transitions tested; physical activation not validated; native-first UI blocks activation |
+| Feed | Tested | Simulated timed-mode and expiry tests; no equivalent supervised physical RC7 run |
+| Maintenance | Hardware verified | Timed-mode tests and one earlier supervised run on one unit; connectivity loss can delay restoration |
+| Siesta | Hardware verified | One supervised RC7 run on one K7 Pro IV; 25% reduction observed, then disabled and guarded restoration read back |
+| Acclimation | Tested | Deterministic calculation and persistence tests; no physical validation |
+| Seasonal Shift | Tested | Deterministic calculation; RC7 result was calculation-only and schedule stayed unchanged |
+| Native Auto and guarded restoration | Hardware verified | One supervised RC7 run on one K7 Pro IV; saved Auto schedule/manual values matched later readback and pending state cleared; ACK semantics remain unverified |
+| Effective Today and Right Now | Tested | Deterministic automation/API/browser tests; no optical measurement |
+| Schedule validation and backup import/export | Tested | Model-specific unit and API tests; import does not resume live output |
+| Persistent settings and migration | Tested | Atomic file-store, migration and restart tests |
+| Lamp-offline web UI and health endpoints | Tested | Simulator and browser tests |
+| Host network recovery | Tested | Linux simulator/veth validation only; does not establish physical Wi-Fi recovery |
 
-| Feature | ESP32 source / observed behavior | Docker status | Gap, parity note or evidence required |
-| --- | --- | --- | --- |
-| Lamp configuration read | `K7Lamp::readAll`, `/api/lamp/read` | Planned | Match data schema, validation and offline error behavior. |
-| Lamp name/model and channel layout | `K7Lamp.cpp`, `/api/devices`, `gDevice` Mini/Pro | Planned | Both models use six protocol slots; UI visibility differs by model. Confirm model identification against hardware. |
-| 24-hour schedule read/edit | `K7Lamp::readAll`, `/api/state`, `/api/push` | Tested | Simulator covers 0/1/23/24 rows and app/API covers complete schedule persistence; no physical lamp response verified. |
-| Schedule push/application | `queuePush`, `lampWorkerTask`, `/api/push` | Tested | Model-specific validation runs before persistence, and reassertion no longer treats an unacknowledged attempt as known output. Simulator/application tests cover current-state recovery; physical effect remains unverified. |
-| Manual brightness | `sendHandLuminance`, `/api/hand` | Tested | Evaluator and app/runtime tests cover model channels/master; no hardware output verification. |
-| Live preview | `queuePreview`, `previewBrightness`, `/api/preview` | Planned | Route/transport behavior exists; preview timing and effect on lamp mode require broader parity and hardware confirmation. |
-| Master brightness (0–200%) | `applyMasterBrightness`, `/api/master` | Tested | Source-derived evaluator order and input bounds are tested; lunar overlay is applied after master scaling. |
-| Per-channel ranges and visibility | `Config.h`, `/api/devices`, UI model controls | Planned | Both UIs have caps; desktop visibility is local and zeros hidden channels on push, while mobile lacks the same visibility control. Backend preferences are not consistently persisted/applied; resolve C-32 without double-applying caps. |
-| Built-in presets | `Presets.h::buildSchedule`, `/api/presets` | Tested | Packaged catalog and device selection are exercised; complete catalog-by-catalog ESP32 comparison remains open. |
-| Community presets | `community-presets/`, `/api/community-presets` | Tested | Local catalog is packaged and served offline; full catalog equivalence remains open. |
-| Named user profiles | `ApiServer.cpp`, `/api/profiles` | Planned | Preserve schema, name validation, CRUD and backup inclusion. |
-| Schedule shifting | `gScheduleShiftMinutes`, `rebuildEffectiveSchedule`, `/api/push` | Tested | Source-derived fixtures cover shift and wrap; complete Effective Today UI comparison remains open. |
-| Smooth Ramp | `startRamp/stopRamp`, ramp task, `/api/ramp/*` | Tested | Two-minute schedule-following semantics and boundaries have evaluator tests; takeover/output behavior remains hardware-unverified. |
-| Fixed lunar cycle | `Moon.cpp`, lunar overlay and API | Tested | Source-derived fixtures and phase/status tests cover calculation; physical channel output remains unverified. |
-| Tracked lunar window | `lunarWindowNow`, `clampWindowToNight`, `applyLunarOverlay` | Tested | Source-derived window/shift/clamp cases are covered; physical behavior remains unverified. |
-| Lunar start/stop/restore | `startLunar`, `stopLunar`, `lunarTask`, `rampTask`, `restoreScheduledOutputNow`, `lunarApplyNow`, `lunarRestoreNow`; `/api/lunar/start|stop` | Tested | Generation-checked one-shot transitions and Manual-mode minute eligibility boundaries have automated tests. See `decisions/lunar-precedence.md`; physical output and firmware task-race outcomes remain unverified. |
-| Feed mode | Feed profile in `Effects.cpp`, `/api/feed/*` | Tested | Calculation, expiry and idempotent same-mode activation have automated tests. Physical output and power-loss behavior are unverified. |
-| Maintenance mode | `buildMaintenanceChannels`, `/api/maintenance/*` | Tested | Calculation, expiry and idempotent same-mode activation have automated tests. Physical output and power-loss behavior are unverified. |
-| Siesta | `siestaActiveNow`, `siestaTimeAllowed`, `applySiestaDimming`, `/api/siesta/*` | Tested | Source-derived 15-minute window scan, calculation and ordering are covered; lamp behavior is unverified. |
-| Acclimation | `acclimationPercentNow`, `/api/acclimation/*` | Tested | Stage 11.1's packaged non-root app observed actual `STA_UNSYNC`; D1 later confirmed the same suppression/restoration behavior on exact RC3 with a current nonzero scheduled output. The D1 raw API response and later kernel sample were lost in a power outage. Kernel `STA_CLOCKERR` and query-error remain unverified at kernel level; lamp effects remain unverified. |
-| Seasonal Shift | `seasonalShiftMinutesNow`, `/api/seasonal/*` | Tested | Shared source-derived calculation now feeds evaluator and status responses; physical output remains unverified. |
-| Effective Today visualization | `shared-ui/*` schedule projection | Planned | UI calculation is a display projection; backend should expose authoritative effective schedule/output. |
-| Right Now output | `OutputStatus`, `/api/output/status` | Tested | Desktop/mobile distinguish desired from unknown actual output and require verified actual output plus ACK before green status; Linux browser cases pass, but no lamp output or ACK is proven. |
-| Schedule validation warnings | `ApiServer.cpp::buildWarningsDoc`, `/api/warnings/status` | In progress | Source-derived evaluator warnings are exposed separately from log capability; desktop/mobile browser behavior remains under acceptance. |
-| Preset import/export | Shared UI and `/api/backup` | Planned | ESP32 and PC Bridge schema-1 backup import/export are implemented and covered under Backup/restore; broader per-preset UI import/export equivalence has not been fully audited. |
-| Backup/restore | `/api/backup` | Tested | ESP32 and PC Bridge schema-1 import, ESP32 field export, schedule validation and Lunar one-shot restore are tested; device-level round-trip remains unverified. |
-| Persistent settings and active modes | LittleFS `state.json` plus effect config JSON | Tested | Atomic file and directory durability errors, recovery, migration and app error propagation have regression tests. Stage 11 verified native image ownership/modes and same-image cold backup/restore; cross-image rollback and fault-injection behavior on target storage remain open. |
-| Time trust / invalid clock | D-2, read-only host clock provider, automation evaluator | In progress | D1 exact RC3 observed an eight-second kernel `STA_UNSYNC` interval, withheld output-changing commands, restored valid status and attempted the current nonzero output within one application tick. The baseline was synthetic, not NTP, and the raw API/post-test status captures were lost. Application tests inject clock-error/query-error states; actual kernel `STA_CLOCKERR` was unavailable. Physical lamp clock semantics remain unverified. C-35 remains partial pending remaining kernel cases or an explicit risk disposition. |
-| Time synchronization / timezone | `/api/time`, `K7Lamp::syncTime`; ESP32 local schedule + UTC lamp fields | In progress | Host-clock trust is rechecked and time-sync writes use the command owner; no untrusted-time frame is sent. Native clock validation and the lamp's clock role remain unverified. |
-| Lamp connectivity/recovery | `withLamp`, one-second backoff, queued worker | Tested | Loopback simulator exercises disconnect, recovery, offline startup and current-state reconciliation; physical Wi-Fi recovery is unverified. |
-| Setup portal / physical buttons | `SetupPortal.cpp`, GPIO0 in `main.cpp` | Not analysed | Software equivalents: environment/configuration UI and web controls; exact applicable subset requires review. Hardware-only interactions likely N/A. |
-| Logs and diagnostics | Serial output, `/api/output/status`, warnings | Planned | Structured logs, last success/error, uptime, next scheduler update. |
-| API/UI compatibility | `ApiServer.cpp`, shared UI endpoint inventory in architecture doc | In progress | Stage 11.2 Linux Chromium on the selected RC3 recorded all 12 desktop/mobile Playwright cases passing twice; Stage 12 reviewed those logs and did not rerun them. Preview cancellation and pending-output UI behavior were exercised; successful Preview issuance and sent-but-unacknowledged status remain simulator/application evidence and do not establish lamp output. |
-| Offline operation | local static assets; community catalog has network fallback | Tested | Offline startup and local UI/community/built-in presets were exercised; remote profile link remains optional. |
-| Container health/readiness | Runtime contract and Docker health check | Tested | Stage 11.2 AMD64 and QEMU-emulated ARM64 images matched distinct verified identities. Health/readiness, UID/GID 10001, read-only root, dropped capabilities, no-new-privileges, authentication, `/data` persistence and restart were exercised; standalone TLS and trusted-proxy authentication passed on AMD64. Stage 12 refreshed exact-identity scans reported zero findings at every severity. This does not establish lamp-independent hardware behavior or current/future status beyond the recorded scan database. Physical Wi-Fi/lamp behavior remains unverified. |
-| Multi-architecture image identity and vulnerability scan | OCI index, BuildKit SBOM/provenance, `make image-scan` | Tested | Retained RC3 archive SHA-256 `3a5983154121ffe50b6b757d08d5fc41a47b6993cdbb1ff83e9d23ad19378b63`; AMD64 and ARM64 manifests/configs were independently verified and scanned. Refreshed Trivy 0.77.0 DB v2 (updated `2026-12-13 13:00:50 UTC`) reported zero findings at every severity. SBOM/provenance subjects match; BuildKit marks SLSA `resolvedDependencies` incomplete. See Stage 12 report/evidence. This is not a release approval. |
-
-## Parity verification gates
-
-1. Convert ESP32 calculations into deterministic fixtures using fixed instants, configurations and expected channel outputs. Include combinations of modifiers and modes, not only isolated cases.
-2. Compare Linux output and schedule transformations to the firmware fixtures for both Mini and Pro.
-3. Verify protocol encode/decode and error behavior against the mock TCP server, then confirm hardware-specific response semantics on physical lamps.
-4. Validate shared UI route and schema compatibility through desktop/mobile API exercise.
-5. Reserve **Hardware verified** for a named lamp model and firmware version physically exercised with user approval.
-
-Until these gates pass, statuses remain Planned or Tested only as supported by actual evidence. Feature parity is not currently established.
+Temperature Adaptive Lighting, DLI, MQTT and Home Assistant are outside current scope. Physical tests cover only one K7 Pro IV and the noted supervised sessions. K7 Mini, other K7 Pro revisions, firmware versions, long-duration continuous use and unattended recovery remain unverified. Readbacks do not prove ACK or instantaneous optical output. See [known limitations](known-limitations.md).

@@ -2,6 +2,8 @@
 
 An unofficial web-based controller for **Noo-Psyche K7 Mini** and **K7 Pro** LED aquarium lamps.
 
+This fork adds a pre-release Linux Docker controller while preserving the upstream ESP32 firmware, PC Bridge, Android app, and shared interface. The Docker implementation is not affiliated with or endorsed by Noo-Psyche.
+
 <div align="center">
 
 ![License](https://img.shields.io/badge/license-MIT-blue)
@@ -23,10 +25,21 @@ An unofficial web-based controller for **Noo-Psyche K7 Mini** and **K7 Pro** LED
 | Variant | Platform | Always-on runtime |
 |---------|----------|-------------------|
 | **ESP32 controller** *(recommended)* | Any phone or browser | Yes — Smooth Ramp, Lunar, Feed mode, and more |
+| **Linux Docker controller** *(pre-release)* | Browser over the home LAN | Yes — controller-managed automation requires continuous lamp connectivity |
 | **PC Bridge** | Windows, Linux | No — schedule push only |
 | **Android app** | Android | No — schedule push; Feed & Maintenance mode via home screen widget |
 
-The ESP32 controller is the full-featured option: a small board runs 24/7 beside the tank and provides the complete web interface from any device. The PC Bridge and Android app connect directly to the lamp for schedule editing but do not run continuously. All three share the same web UI.
+The ESP32 controller remains the upstream full-featured reference: a small board runs 24/7 beside the tank and provides the web interface from any device. The PC Bridge and Android app connect directly to the lamp for schedule editing but do not run continuously. The Linux Docker controller adds a separate always-on option in pre-release; its feature parity and hardware support remain limited and explicitly documented. All variants share the same web interface.
+
+## Linux Docker controller
+
+The Linux service runs the automation engine without a browser session, serves the shared web interface over a selected LAN address, and connects to the lamp over a host-managed Wi-Fi link. The host keeps Ethernet as its home-network default route.
+
+**Release status: pre-release.** The proposed first version is **v0.1.0-rc.1**, subject to review and release approval. No public image or stable release is available. Supervised physical checks cover one K7 Pro IV unit; they do not establish universal model or firmware compatibility, or unattended aquarium safety.
+
+Native-first operation reads and stores the lamp schedule without silently taking control of output. Controller-managed output is an explicit opt-in and is required for continuous automation and timed effects. If lamp connectivity fails during managed operation, the lamp may keep its last manual output, and a timed stop or return to Auto may be delayed. Readbacks and TCP replies do not prove that the lamp applied a command.
+
+See the [Docker operator guide](docker-controller/README.md), [architecture](docs/docker-controller/architecture.md), [networking](docs/docker-controller/networking.md), [security](docs/docker-controller/security.md), [backup and recovery](docs/docker-controller/backup-and-recovery.md), [feature parity](docs/docker-controller/feature-parity.md), [release notes](docs/docker-controller/release-notes.md), and [known limitations](docs/docker-controller/known-limitations.md). Temperature Adaptive Lighting, DLI, MQTT, and Home Assistant integrations are outside this release scope.
 
 <div align="center">
 <img src="docs/screenshot-pc-bridge.png" alt="K7 PC Bridge" width="90%">
@@ -38,7 +51,7 @@ The ESP32 controller is the full-featured option: a small board runs 24/7 beside
 
 ---
 
-## Features
+## ESP32 controller features
 
 - Read the current schedule and mode directly from the lamp
 - Edit the 24-hour lighting schedule on an interactive drag-and-drop chart (desktop) or the mobile chart editor with scroll-wheel hour editing
@@ -131,7 +144,7 @@ The controller uses a **static IP of 192.168.4.200** so the address never change
 
 ---
 
-## Notes
+## ESP32 notes
 
 - Profiles and settings are saved to flash and survive power cycles
 - Smooth ramp, lunar cycle, feed mode, maintenance mode, and other schedule modifiers run entirely on the device — no browser needed once configured
@@ -140,6 +153,8 @@ The controller uses a **static IP of 192.168.4.200** so the address never change
 - After updating firmware, reselect and push a built-in preset once if you want the controller to replace an older saved schedule with the latest preset definition
 - Dino Suppression is a temporary light-reduction preset for Ostreopsis/Prorocentrum pressure management; it disables Lunar/moonlight when pushed so nights remain fully dark
 - **Applying a change takes approximately 1 second to take effect on the lamp.** This is normal — each change requires a full TCP round-trip to the lamp (connect, send schedule + brightness, wait for acknowledgement, disconnect). Rapid successive changes are batched: only the latest value is sent. This is a constraint of the K7 lamp's TCP protocol, not a bug in the controller.
+
+For Linux Docker controller behavior, command uncertainty, connectivity risks, backup handling, and safe recovery, see the Docker documentation linked above. Do not treat the Linux pre-release as an unattended safety system.
 
 ---
 
@@ -162,6 +177,8 @@ K7 LED Controller changes live lighting output and stores schedules and settings
 
 The Noo-Psyche lamp firmware is closed. The ESP32 controller sends live luminance commands to the lamp continuously — once per hour without Smooth Ramp, and about every 2 minutes with Smooth Ramp enabled, only when calculated channel values change. The PC Bridge and Android app send commands only when you explicitly push or preview a schedule. Push explicitly writes the 24-hour schedule to the lamp's storage. For the continuous live commands, we cannot verify whether the lamp also stores those internally or how it manages write wear.
 
+In Linux controller-managed operation, a lost controller-to-lamp connection can leave the lamp holding its last applied output. Some effects need continuous connectivity to stop or restore Auto on time. The lamp's acknowledgement and internal storage behavior remain unverified; use this pre-release only with supervised operation and a recovery plan.
+
 **Your use is at your sole risk.** The author shall not be liable for any damage, livestock loss, data loss, hardware failure, or other direct, indirect, incidental, punitive, or consequential damages arising from use of this project.
 
 ## Building from source
@@ -173,6 +190,12 @@ cd arduino
 pio run -e supermini    # ESP32-S3 SuperMini (4 MB)
 pio run -e xiao         # Seeed XIAO ESP32-S3 (8 MB)
 ```
+
+## Linux Docker development
+
+Controller checks run with `make check` and `make test-race`. The desktop and mobile browser acceptance suite is described in [its test guide](docker-controller/tests/browser/README.md). Existing ESP32 and PC Bridge workflows continue to validate their respective upstream components.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) before contributing or reporting a security issue. The upstream MIT license and copyright notices are preserved.
 
 ## Licence
 
