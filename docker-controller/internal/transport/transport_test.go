@@ -522,7 +522,8 @@ func TestPushScheduleUsesSingleAttemptAndScheduleCommand(t *testing.T) {
 		got <- frame
 	}()
 	tr := newTestTransport(t, listener, 100*time.Millisecond, 4)
-	if err := tr.PushSchedule(context.Background(), testSchedule(), domain.Channels{}, contracts.LampAuto); err != nil {
+	at := time.Date(2026, 12, 14, 1, 23, 45, 0, time.FixedZone("fixture", 3600))
+	if err := tr.PushSchedule(context.Background(), testSchedule(), domain.Channels{}, contracts.LampAuto, at); err != nil {
 		t.Fatal(err)
 	}
 	frame := <-got
@@ -531,6 +532,9 @@ func TestPushScheduleUsesSingleAttemptAndScheduleCommand(t *testing.T) {
 	}
 	if len(frame) != 4+channels+1+domain.ScheduleRows*8+1+3+1 {
 		t.Fatalf("unexpected schedule frame length %d", len(frame))
+	}
+	if got := frame[len(frame)-4 : len(frame)-1]; got[0] != 0 || got[1] != 23 || got[2] != 45 {
+		t.Fatalf("ALL_SET clock = %v, want UTC 00:23:45", got)
 	}
 }
 

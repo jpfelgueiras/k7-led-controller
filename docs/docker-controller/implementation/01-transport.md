@@ -219,3 +219,14 @@ RC4 runtime source is `6c9eb4e5400bbeeb809579afbb41586780318306`. The native VM 
 - RC4 was initially staged for isolated use on VM 111. Before unattended operation, verify supervised physical read and backup, then separately authorize output acknowledgement, disconnect/recovery and automation checks on the physical lamp. A public release still needs release-time scanning of its exact artifacts, AMD64 deployment acceptance and completion of the applicable gates. ARM64 build, exact-image scan and runtime verification are deferred. Start with one separately authorized A0 read using the dedicated read-only runner. The production controller can reconcile lighting after a read and must remain stopped during A0.
 
 The subsequent [RC4 physical handover](../reports/audit/35-rc4-physical-handover.md) records the completed A0, supervised RC4 read and first end-to-end Maintenance test.
+
+### RC4 physical response evidence
+
+The K7 Pro IV returned the same four-byte stream, `AB AA A5 A1`, after both
+captured Hand commands during the supervised Maintenance test. The requested
+channel values differed. These captures establish the observed bytes and their
+ordering. They do not establish message boundaries, command acceptance, or
+applied output. The operator separately observed the Maintenance light and
+its restoration. A later READ_ALL reported all 24 original rows and Manual
+mode with zero manual values. The test did not establish the lamp's behavior
+across a power cycle.

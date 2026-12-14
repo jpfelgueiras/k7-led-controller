@@ -179,7 +179,7 @@ func (t *Transport) SyncClock(ctx context.Context, at time.Time) error {
 	return t.send(ctx, cmdSyncTime, encodeTime(at), true, true)
 }
 
-func (t *Transport) PushSchedule(ctx context.Context, schedule domain.Schedule, manual domain.Channels, mode contracts.LampMode) error {
+func (t *Transport) PushSchedule(ctx context.Context, schedule domain.Schedule, manual domain.Channels, mode contracts.LampMode, at time.Time) error {
 	if err := schedule.Validate(); err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (t *Transport) PushSchedule(ctx context.Context, schedule domain.Schedule, 
 		return fmt.Errorf("unsupported lamp mode %q", mode)
 	}
 	// ALL_SET may persist lamp storage and is deliberately never retried.
-	return t.send(ctx, cmdAllSet, encodeSchedule(schedule, manual, modeValue, t.now()), true, false)
+	return t.send(ctx, cmdAllSet, encodeSchedule(schedule, manual, modeValue, at), true, false)
 }
 
 func (t *Transport) send(ctx context.Context, cmd command, data []byte, drain, retry bool) error {

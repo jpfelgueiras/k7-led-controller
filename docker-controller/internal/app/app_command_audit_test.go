@@ -215,3 +215,44 @@ func TestAuditSuccessfulReconnectResetsReassertLimiterOnce(t *testing.T) {
 		t.Fatal("ordinary successful read reset the limiter and allowed a storm")
 	}
 }
+
+func TestFirstCompleteReadAdoptsModelOnlyOnFreshInstall(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		persisted bool
+		edited    bool
+	}{
+		{name: "fresh"},
+		{name: "persisted", persisted: true},
+		{name: "edited before reading", edited: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := defaultSnapshot("Europe/Lisbon")
+			store := &testStore{snap: snapshot, exists: tc.persisted}
+			app := newTestApplication(t, store, &testLamp{})
+			if tc.edited {
+				if err := app.saveSnapshot(context.Background(), func(s *domain.Snapshot) error {
+					s.Config.MasterBrightness = 85
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			pro := snapshot.Config.BaseSchedule
+			pro[0].Channels = domain.Channels{1, 2, 3, 4, 5, 6}
+			read := domain.LampSnapshot{Model: domain.ModelPro, Schedule: pro, AutoMode: true}
+			if err := app.onLampRead(read); err != nil {
+				t.Fatal(err)
+			}
+			model := app.ControllerStatus().Model
+			got, _ := store.saved()
+			if tc.persisted || tc.edited {
+				if !model.Mismatch || !model.ReconciliationRequired || got.Config.Model != domain.ModelMini || got.ScheduleKnown || got.Config.BaseSchedule != snapshot.Config.BaseSchedule {
+					t.Fatalf("existing configuration changed: model=%+v", model)
+				}
+			} else if model.Mismatch || model.ReconciliationRequired || model.Configured != domain.ModelPro || !got.ScheduleKnown || got.Config.BaseSchedule != pro {
+				t.Fatalf("complete Pro read did not initialize fresh install: model=%+v", model)
+			}
+		})
+	}
+}

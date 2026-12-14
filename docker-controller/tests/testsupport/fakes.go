@@ -123,8 +123,8 @@ func (l *RecordingLamp) SyncClock(_ context.Context, at time.Time) error {
 	return l.record(Call{Name: "clock", At: at})
 }
 
-func (l *RecordingLamp) PushSchedule(_ context.Context, _ domain.Schedule, ch domain.Channels, mode contracts.LampMode) error {
-	return l.record(Call{Name: "schedule", Channels: ch, Mode: mode})
+func (l *RecordingLamp) PushSchedule(_ context.Context, _ domain.Schedule, ch domain.Channels, mode contracts.LampMode, at time.Time) error {
+	return l.record(Call{Name: "schedule", Channels: ch, Mode: mode, At: at})
 }
 
 func (l *RecordingLamp) Status() contracts.TransportStatus { return l.StatusValue }

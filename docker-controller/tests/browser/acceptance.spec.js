@@ -196,3 +196,40 @@ for (const timing of ['after', 'before']) {
     expect(await cancel.json()).toEqual({ ok: true, cancelled: false });
   });
 }
+
+test('Feed and Maintenance countdown survives reload and cancellation', async ({ page, controller, isMobile }) => {
+  await login(page, controller);
+  if (isMobile) await page.locator('#lockBtn').click();
+  for (const kind of ['feed', 'maintenance']) {
+    const sub = page.locator('#' + kind + 'Sub');
+    const button = page.locator('#' + kind + 'Btn');
+    const response = await responseFromAction(page, '/api/' + kind + '/start', () => button.click());
+    expect(response.status()).toBe(200);
+    await expect(sub).toContainText(/\d+:\d\d remaining/);
+    const initial = (await api(page, '/api/' + kind + '/status')).data;
+    expect(initial.remaining_available).toBe(true);
+    await expect.poll(async () => (await api(page, '/api/' + kind + '/status')).data.remaining).toBeLessThan(initial.remaining);
+    await page.reload();
+    await waitForSchedule(page);
+    await expect(sub).toContainText(/\d+:\d\d remaining/);
+    const resumed = (await api(page, '/api/' + kind + '/status')).data;
+    expect(resumed.remaining).toBeLessThan(initial.remaining);
+    if (isMobile && !await button.isEnabled()) await page.locator('#lockBtn').click();
+    expect((await responseFromAction(page, '/api/' + kind + '/stop', () => button.click())).status()).toBe(200);
+    await expect(sub).toHaveText(/^(Off|Inactive)$/);
+    expect((await api(page, '/api/' + kind + '/status')).data).toMatchObject({ active: false, remaining: 0 });
+  }
+});
+
+test('controller save and physical schedule actions are separate', async ({ page, controller }) => {
+  await login(page, controller);
+  const read = page.getByRole('button', { name: 'Read lamp schedule', exact: true });
+  const write = page.getByRole('button', { name: 'Write saved schedule to lamp', exact: true });
+  await expect(read).toBeVisible();
+  await expect(write).toBeVisible();
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/lamp/schedule');
+  await read.click();
+  const unavailable = await response;
+  expect(unavailable.status()).toBe(503);
+  expect((await unavailable.json()).error).toMatch(/unavailable/i);
+});

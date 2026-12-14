@@ -234,6 +234,8 @@ var routes = []routeSpec{
 	{path: "/api/config", method: http.MethodGet, operation: "get", resource: "config"},
 	{path: "/api/config", method: http.MethodPost, operation: "update", resource: "config", body: requiredBody},
 	{path: "/api/state", method: http.MethodGet, operation: "get", resource: "state"},
+	{path: "/api/lamp/schedule", method: http.MethodGet, operation: "command", resource: "lamp.schedule.read"},
+	{path: "/api/lamp/schedule", method: http.MethodPost, operation: "command", resource: "lamp.schedule.write", body: requiredBody},
 	{path: "/api/lamp/read", method: http.MethodGet, operation: "command", resource: "lamp.read"},
 	{path: "/api/master", method: http.MethodGet, operation: "get", resource: "master"},
 	{path: "/api/master", method: http.MethodPost, operation: "update", resource: "master", body: requiredBody},

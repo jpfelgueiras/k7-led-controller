@@ -253,16 +253,7 @@ func siestaActive(settings domain.SiestaSettings, at time.Time, shift int) bool 
 	return (now-start+1440)%1440 < int(settings.DurationMins)
 }
 
-func timedStatus(active *domain.TimedMode, kind domain.TimedModeKind, duration uint16, intensity uint8, now time.Time) map[string]any {
-	remaining := 0
-	isActive := active != nil && active.Kind == kind && active.ExpiresAt.After(now)
-	if isActive {
-		remaining = int(active.ExpiresAt.Sub(now).Seconds())
-	}
-	return map[string]any{"active": isActive, "remaining": remaining, "duration": duration, "intensity": intensity}
-}
-
-func timedModeServiceStatus(status *contracts.TimedModeStatus, clock contracts.ClockStatus, kind domain.TimedModeKind, duration uint16, intensity uint8) map[string]any {
+func timedModeServiceStatus(status *contracts.TimedModeStatus, until time.Duration, clock contracts.ClockStatus, kind domain.TimedModeKind, duration uint16, intensity uint8) map[string]any {
 	state := contracts.TimedModeInactive
 	fault := ""
 	if status != nil && status.Kind == kind {
@@ -273,12 +264,15 @@ func timedModeServiceStatus(status *contracts.TimedModeStatus, clock contracts.C
 		state = contracts.TimedModeSuspended
 		fault = clock.Fault
 	}
+	if state == contracts.TimedModeActive && until <= 0 {
+		state = contracts.TimedModeInactive
+	}
 	active := state == contracts.TimedModeActive
 	var activeValue any = active
 	remaining := any(0)
-	remainingAvailable := state == contracts.TimedModeInactive
+	remainingAvailable := state != contracts.TimedModeSuspended
 	if active {
-		remaining = nil
+		remaining = int((until + time.Second - 1) / time.Second)
 	}
 	if state == contracts.TimedModeSuspended {
 		remaining = nil

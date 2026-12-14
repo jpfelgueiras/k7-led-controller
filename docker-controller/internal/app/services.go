@@ -27,6 +27,8 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 	snapshot := a.snapshot
 	firstRun, lampName, lastRead, lastPushed := a.firstRun, a.lampName, a.lastReadAt, a.lastPushedAt
 	warnings := append([]string(nil), a.lastWarnings...)
+	timed := timedStatusFor(snapshot.Runtime.TimedMode, a.timedSuspended)
+	remaining := a.timedDeadline.Sub(a.monotonicNow())
 	a.mu.RUnlock()
 	now := a.clock.Now()
 	clockStatus := a.currentClockStatus(now)
@@ -34,7 +36,7 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 	case "config":
 		return map[string]any{"host": a.cfg.LampHost, "port": a.cfg.LampPort, "device": snapshot.Config.Model}, nil
 	case "state":
-		return map[string]any{"name": lampName, "mode": modeOf(snapshot.Runtime), "active_preset": snapshot.Config.ActivePreset, "first_run": firstRun, "schedule_shift_minutes": snapshot.Config.ScheduleShiftMinutes, "schedule": scheduleRows(snapshot.Config.BaseSchedule), "manual": snapshot.ManualChannels, "clock_set": clockStatus.Validity == contracts.ClockValid, "schedule_known": snapshot.ScheduleKnown, "last_read_at": optionalTime(lastRead), "last_pushed_at": optionalTime(lastPushed)}, nil
+		return map[string]any{"name": lampName, "device": snapshot.Config.Model, "mode": modeOf(snapshot.Runtime), "active_preset": snapshot.Config.ActivePreset, "first_run": firstRun, "schedule_shift_minutes": snapshot.Config.ScheduleShiftMinutes, "schedule": scheduleRows(snapshot.Config.BaseSchedule), "manual": snapshot.ManualChannels, "clock_set": clockStatus.Validity == contracts.ClockValid, "schedule_known": snapshot.ScheduleKnown, "last_read_at": optionalTime(lastRead), "last_pushed_at": optionalTime(lastPushed)}, nil
 	case "master":
 		return map[string]any{"value": snapshot.Config.MasterBrightness}, nil
 	case "lunar":
@@ -90,9 +92,9 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 	case "ramp":
 		return map[string]any{"active": snapshot.Runtime.SmoothRampActive, "consent": snapshot.Runtime.RampConsent}, nil
 	case "feed":
-		return timedModeServiceStatus(a.ControllerStatus().TimedMode, clockStatus, domain.ModeFeed, snapshot.Config.TimedModes.FeedDurationMinutes, snapshot.Config.TimedModes.FeedIntensity), nil
+		return timedModeServiceStatus(&timed, remaining, clockStatus, domain.ModeFeed, snapshot.Config.TimedModes.FeedDurationMinutes, snapshot.Config.TimedModes.FeedIntensity), nil
 	case "maintenance":
-		return timedModeServiceStatus(a.ControllerStatus().TimedMode, clockStatus, domain.ModeMaintenance, snapshot.Config.TimedModes.MaintenanceDurationMinutes, snapshot.Config.TimedModes.MaintenanceIntensity), nil
+		return timedModeServiceStatus(&timed, remaining, clockStatus, domain.ModeMaintenance, snapshot.Config.TimedModes.MaintenanceDurationMinutes, snapshot.Config.TimedModes.MaintenanceIntensity), nil
 	case "warnings":
 		items := make([]map[string]string, 0, len(warnings)+4)
 		for _, warning := range warnings {
@@ -295,6 +297,10 @@ func (a *Application) Update(ctx context.Context, resource string, body map[stri
 
 func (a *Application) Command(ctx context.Context, action string, body map[string]json.RawMessage) (any, error) {
 	switch action {
+	case "lamp.schedule.read":
+		return a.readPhysicalSchedule(ctx)
+	case "lamp.schedule.write":
+		return a.writePhysicalSchedule(ctx, body)
 	case "lamp.read":
 		state, err := a.lamp.ReadState(ctx)
 		if err != nil {
@@ -496,7 +502,10 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 		timed := &domain.TimedMode{Kind: kind, StartedAt: now, ExpiresAt: now.Add(time.Duration(duration) * time.Minute), Intensity: uint8(intensity)}
 		alreadyActive := false
 		if err := a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
-			if s.Runtime.TimedMode != nil && s.Runtime.TimedMode.Kind == kind && s.Runtime.TimedMode.ExpiresAt.After(now) {
+			a.mu.RLock()
+			unexpired := a.timedSuspended || a.monotonicNow().Before(a.timedDeadline)
+			a.mu.RUnlock()
+			if s.Runtime.TimedMode != nil && s.Runtime.TimedMode.Kind == kind && unexpired {
 				alreadyActive = true
 				return errTimedModeAlreadyActive
 			}
@@ -582,7 +591,7 @@ func (a *Application) Capabilities(context.Context) (map[string]bool, error) {
 		"tracked_lunar": true, "acclimation": true, "seasonal_daylength": true,
 		"feed_mode": true, "maintenance_mode": true, "setup_portal": false,
 		"schedule_warnings": true, "output_status": true, "controller_status": true, "logs": false,
-		"persistent_controller_clock": true,
+		"persistent_controller_clock": true, "physical_schedule": true,
 	}, nil
 }
 
@@ -613,9 +622,9 @@ func (a *Application) Presets(ctx context.Context) (any, error) {
 
 func (a *Application) automationInput(at time.Time) contracts.AutomationInput {
 	a.mu.RLock()
-	snapshot := a.snapshot
+	config, runtime := a.snapshot.Config, a.runtimeAtLocked(at)
 	a.mu.RUnlock()
-	return contracts.AutomationInput{Config: snapshot.Config, Runtime: snapshot.Runtime, At: at, Zone: snapshot.Config.Timezone, Clock: a.currentClockStatus(at)}
+	return contracts.AutomationInput{Config: config, Runtime: runtime, At: at, Zone: config.Timezone, Clock: a.currentClockStatus(at)}
 }
 
 func (a *Application) refreshTransportStatus() {

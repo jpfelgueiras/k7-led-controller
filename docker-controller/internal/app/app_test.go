@@ -199,7 +199,7 @@ func (l *testLamp) SyncClock(_ context.Context, at time.Time) error {
 	l.syncTimes = append(l.syncTimes, at)
 	return nil
 }
-func (*testLamp) PushSchedule(context.Context, domain.Schedule, domain.Channels, contracts.LampMode) error {
+func (*testLamp) PushSchedule(context.Context, domain.Schedule, domain.Channels, contracts.LampMode, time.Time) error {
 	return nil
 }
 func (l *testLamp) Status() contracts.TransportStatus {

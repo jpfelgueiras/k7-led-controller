@@ -690,6 +690,10 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
         <button class="btn-secondary-custom" onclick="exportBackup()" title="Save a full backup of all settings, schedules, and profiles" style="padding:5px 10px">Backup</button>
         <button class="btn-secondary-custom" onclick="chooseBackupImport()" title="Restore settings, schedules, and profiles from a backup file" style="padding:5px 10px">Restore</button>
       </div>
+      <div class="preset-action-row cap-hidden" data-cap="physical_schedule">
+          <button class="btn-secondary-custom" onclick="readLampSchedule(this)">Read lamp schedule</button>
+          <button class="btn-secondary-custom" onclick="writeLampSchedule(this)">Write saved schedule to lamp</button>
+      </div>
     </div>
 
     <!-- Actions -->
@@ -791,6 +795,7 @@ function persistChannelCap(ch) {
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
 const DEFAULT_CAPABILITIES = {
+  physical_schedule: false,
   read_lamp: true,
   push_schedule: true,
   manual_preview: true,
@@ -840,7 +845,10 @@ function cloneDefaultStatus(name) {
 
 async function capGet(capability, url, fallbackName) {
   if (!cap(capability)) return cloneDefaultStatus(fallbackName);
-  try { return await api('GET', url); } catch(_) { return cloneDefaultStatus(fallbackName); }
+  try { return await api('GET', url); } catch(_) {
+    if (platformInfo.platform === 'docker_controller' && (fallbackName === 'feed' || fallbackName === 'maintenance')) return null;
+    return cloneDefaultStatus(fallbackName);
+  }
 }
 
 async function loadCapabilities() {
@@ -1066,7 +1074,7 @@ function applyModeUI() {
   document.getElementById('modeToggle').checked = isAuto;
   const pb = document.getElementById('pushBtn');
   if (pb) {
-    pb.textContent = isAuto ? '⬆ Push' : '⬆ Apply';
+    pb.textContent = isAuto ? (cap('physical_schedule') ? 'Save to Controller' : '⬆ Push') : '⬆ Apply';
     pb.onclick = isAuto ? pushSchedule : saveManual;
   }
 }
@@ -1088,6 +1096,10 @@ async function readFromDevice() {
       capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
       cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
+    if (platformInfo.platform === 'docker_controller' && Object.hasOwn(DEVICES, s.device)) {
+      cfg.device = s.device;
+      document.getElementById('deviceSel').value = cfg.device;
+    }
     syncClockIfNeeded(s);
     mode            = s.mode;
     const rawPreset = s.active_preset || localStorage.getItem('k7-activePreset') || '';
@@ -2052,16 +2064,18 @@ function updateFeedSub(secs) {
 
 function startFeedCountdown(secs) {
   clearInterval(feedCountdownInterval);
+  const deadline = performance.now() + secs * 1000;
   feedRemaining = secs;
   updateFeedSub(feedRemaining);
   feedCountdownInterval = setInterval(() => {
-    feedRemaining = Math.max(0, feedRemaining - 1);
+    feedRemaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     updateFeedSub(feedRemaining);
     if (feedRemaining === 0) { clearInterval(feedCountdownInterval); feedCountdownInterval = null; setFeedBtn(false); }
   }, 1000);
 }
 
 function applyFeedStatus(d) {
+  if (!d) return;
   const suspended = d?.state === 'suspended';
   const active = !!d?.active || suspended;
   setFeedBtn(active);
@@ -2079,11 +2093,13 @@ async function toggleFeed() {
     if (active) {
       clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0);
       await api('POST', '/api/feed/stop');
+      if (platformInfo.platform === 'docker_controller') applyFeedStatus(await api('GET', '/api/feed/status'));
     } else {
       const duration  = parseInt(document.getElementById('feedDuration').value)  || 15;
       const intensity = parseInt(document.getElementById('feedIntensity').value) || 80;
       await api('POST', '/api/feed/start', { duration, intensity });
-      startFeedCountdown(duration * 60);
+      if (platformInfo.platform === 'docker_controller') applyFeedStatus(await api('GET', '/api/feed/status'));
+      else startFeedCountdown(duration * 60);
     }
   } catch(e) { setFeedBtn(active); setErr(e.message); }
 }
@@ -2112,10 +2128,11 @@ function updateMaintenanceSub(secs, intensity) {
 
 function startMaintenanceCountdown(secs, intensity) {
   clearInterval(maintenanceCountdownInterval);
+  const deadline = performance.now() + secs * 1000;
   maintenanceRemaining = secs;
   updateMaintenanceSub(maintenanceRemaining, intensity);
   maintenanceCountdownInterval = setInterval(() => {
-    maintenanceRemaining = Math.max(0, maintenanceRemaining - 1);
+    maintenanceRemaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     updateMaintenanceSub(maintenanceRemaining, document.getElementById('maintenanceIntensity').value);
     if (maintenanceRemaining === 0) {
       clearInterval(maintenanceCountdownInterval);
@@ -2159,6 +2176,7 @@ async function toggleMaintenance() {
       maintenanceRemaining = 0;
       updateMaintenanceSub(0);
       await api('POST', '/api/maintenance/stop');
+      if (platformInfo.platform === 'docker_controller') applyMaintenanceUI(await api('GET', '/api/maintenance/status'));
     } else {
       const duration = parseInt(document.getElementById('maintenanceDuration').value) || 30;
       const intensity = parseInt(document.getElementById('maintenanceIntensity').value) || 70;
@@ -2168,7 +2186,8 @@ async function toggleMaintenance() {
       feedRemaining = 0;
       updateFeedSub(0);
       setFeedBtn(false);
-      startMaintenanceCountdown(duration * 60, intensity);
+      if (platformInfo.platform === 'docker_controller') applyMaintenanceUI(await api('GET', '/api/maintenance/status'));
+      else startMaintenanceCountdown(duration * 60, intensity);
     }
   } catch (e) {
     setMaintenanceBtn(active);
@@ -2500,7 +2519,7 @@ async function pollEffectStates() {
     setRampBtn(ramp.active, ramp.last_tick);
     // feedDuration/feedIntensity are "start" settings — only loaded on readFromDevice
     applyFeedStatus(feed);
-    if (maintenance.active || maintenance.state === 'suspended') {
+    if (maintenance?.active || maintenance?.state === 'suspended') {
       applyMaintenanceUI(maintenance);
       _setIfUnfocused('maintenanceDuration', el => { el.value = maintenance.duration ?? 30; });
       _setIfUnfocused('maintenanceIntensity', el => { el.value = maintenance.intensity ?? 70; });
@@ -3052,6 +3071,46 @@ async function submitCommunityPreset() {
     window.open('https://github.com/bitbarista/k7-led-controller/issues/new', '_blank', 'noopener');
     setOk('GitHub issue opened — export the preset and paste it manually');
   }
+}
+
+async function readLampSchedule(button) {
+  button.disabled = true;
+  try {
+    const data = await api('GET', '/api/lamp/schedule');
+    downloadJson('k7-lamp-schedule-' + new Date(data.observed_at).toISOString().replaceAll(':', '-') + '.json', data);
+    setOk(data.matches_saved ? 'Lamp readback matches all 24 saved rows, mode and manual values.' :
+      'Lamp schedule downloaded. Compare it with the saved controller schedule in the same file.');
+  } catch(e) { setErr(e.message); }
+  finally { button.disabled = false; }
+}
+
+async function writeLampSchedule(button) {
+  button.disabled = true;
+  let attempted = false;
+  try {
+    if (_scheduleDirty) throw new Error('Save the controller schedule before writing it to the lamp.');
+    const data = await api('GET', '/api/lamp/schedule');
+    if (!data.schedule_known) throw new Error('No saved controller schedule is available.');
+    if (data.physical.device !== data.saved.device) throw new Error('Reconcile the detected lamp model before writing.');
+    if (data.matches_saved) {
+      setOk('The lamp already matches all 24 saved rows, mode and manual values.');
+      return;
+    }
+    const rows = data.saved.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
+    if (!confirm(`Write all 24 saved rows to the lamp and set its clock to the current UTC time? This writes to lamp storage and can change the light immediately.
+
+Rows changed: ${rows.length}. Lamp mode: ${data.physical.mode} → ${data.saved.mode}. Manual values: ${data.physical.manual.join(', ')} → ${data.saved.manual.join(', ')}.`)) return;
+    attempted = true;
+    const sent = await api('POST', '/api/lamp/schedule', {
+      saved_digest: data.saved_digest, physical_digest: data.physical_digest, confirm_utc_clock_write: true,
+    });
+    const readback = await api('GET', '/api/lamp/schedule');
+    const verified = readback.saved_digest === data.saved_digest && readback.matches_saved;
+    downloadJson('k7-lamp-write-readback.json', { ...readback, write: sent });
+    if (!verified) throw new Error('Readback differs from the submitted schedule, mode or manual values.');
+    setOk(`Readback matches all 24 rows, mode and manual values. UTC clock sent: ${sent.clock_utc}.`);
+  } catch(e) { setErr(e.message + (attempted ? ' Read the lamp before retrying.' : '')); }
+  finally { button.disabled = false; }
 }
 
 function chooseBackupImport() {

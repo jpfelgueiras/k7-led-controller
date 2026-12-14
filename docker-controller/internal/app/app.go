@@ -60,16 +60,18 @@ const (
 	commandReconcile commandKind = iota
 	commandPreview
 	commandClockSync
+	commandScheduleWrite
 )
 
 type queuedOutput struct {
-	generation uint64
-	channels   domain.Channels
-	command    string
-	kind       commandKind
-	lease      uint64
-	requestCtx context.Context
-	done       chan error
+	generation    uint64
+	channels      domain.Channels
+	command       string
+	kind          commandKind
+	lease         uint64
+	requestCtx    context.Context
+	done          chan error
+	scheduleWrite func(context.Context, uint64) error
 }
 
 type previewState struct {
@@ -102,10 +104,9 @@ type Application struct {
 	lastPushedAt time.Time
 	lastWarnings []string
 
-	timedDeadline   time.Time
-	timedSuspended  bool
-	timedModeStatus contracts.TimedModeStatus
-	preview         *previewState
+	timedDeadline  time.Time
+	timedSuspended bool
+	preview        *previewState
 
 	statusMu         sync.RWMutex
 	lampStatus       contracts.TransportStatus
@@ -212,7 +213,6 @@ func New(ctx context.Context, cfg config.Config, options Options) (*Application,
 			timedDeadline = monoNow.Add(remaining)
 		}
 	}
-	timedStatus := timedStatusFor(snapshot.Runtime.TimedMode, timedSuspended)
 	appCtx, cancel := context.WithCancel(context.Background())
 	a := &Application{
 		cfg: cfg, lamp: options.Lamp, engine: options.Engine, store: options.Store,
@@ -223,7 +223,7 @@ func New(ctx context.Context, cfg config.Config, options Options) (*Application,
 		output:        domain.OutputSnapshot{Desired: domain.Channels{}, DesiredAt: options.Clock.Now(), Unknown: true},
 		clockStatus:   clockStatus,
 		modelStatus:   contracts.ModelStatus{Configured: snapshot.Config.Model},
-		timedDeadline: timedDeadline, timedSuspended: timedSuspended, timedModeStatus: timedStatus,
+		timedDeadline: timedDeadline, timedSuspended: timedSuspended,
 		ready: contracts.ReadinessResponse{Status: "not_ready", Checks: contracts.ReadinessChecks{Configuration: "ready", Persistence: "starting", Automation: "starting"}},
 		ctx:   appCtx, cancel: cancel, done: make(chan struct{}), commands: make(chan queuedOutput, 1),
 		lastObservedWall: options.Clock.Now(), lastObservedMono: monoNow,
@@ -258,6 +258,26 @@ func timedStatusFor(mode *domain.TimedMode, suspended bool) contracts.TimedModeS
 	}
 	started, expires := mode.StartedAt, mode.ExpiresAt
 	return contracts.TimedModeStatus{State: state, Kind: mode.Kind, StartedAt: &started, ExpiresAt: &expires, Fault: fault}
+}
+
+// runtimeAtLocked projects the live monotonic timer onto the wall time used by
+// the automation engine. The persisted timestamps still govern restart recovery.
+func (a *Application) runtimeAtLocked(at time.Time) domain.RuntimeState {
+	runtime := a.snapshot.Runtime
+	if runtime.TimedMode == nil || a.timedSuspended {
+		return runtime
+	}
+	remaining := a.timedDeadline.Sub(a.monotonicNow())
+	if remaining <= 0 {
+		runtime.TimedMode = nil
+		return runtime
+	}
+	mode := *runtime.TimedMode
+	duration := mode.ExpiresAt.Sub(mode.StartedAt)
+	mode.ExpiresAt = at.Add(remaining)
+	mode.StartedAt = mode.ExpiresAt.Add(-duration)
+	runtime.TimedMode = &mode
+	return runtime
 }
 
 func defaultSnapshot(timezone string) domain.Snapshot {
@@ -410,7 +430,6 @@ func (a *Application) refreshClockStatus(at time.Time) bool {
 				a.timedDeadline = a.monotonicNow().Add(remaining)
 			}
 			a.timedSuspended = false
-			a.timedModeStatus = timedStatusFor(mode, false)
 		}
 	}
 	a.mu.Unlock()
@@ -550,6 +569,9 @@ func (a *Application) Readiness() contracts.ReadinessResponse {
 }
 
 func (a *Application) ControllerStatus() contracts.ControllerStatus {
+	a.mu.RLock()
+	timedStatus := timedStatusFor(a.snapshot.Runtime.TimedMode, a.timedSuspended)
+	a.mu.RUnlock()
 	a.statusMu.RLock()
 	defer a.statusMu.RUnlock()
 	status := contracts.ControllerStatus{
@@ -557,7 +579,6 @@ func (a *Application) ControllerStatus() contracts.ControllerStatus {
 		Automation: a.automationStatus, Output: a.output,
 	}
 	clockStatus, modelStatus, securityStatus := a.clockStatus, a.modelStatus, a.securityStatus
-	timedStatus := a.timedModeStatus
 	status.Clock = &clockStatus
 	status.Model = &modelStatus
 	status.TimedMode = &timedStatus
@@ -584,6 +605,10 @@ func (a *Application) run() {
 			a.statusMu.Unlock()
 			return
 		case queued := <-a.commands:
+			if queued.kind == commandScheduleWrite {
+				queued.done <- queued.scheduleWrite(queued.requestCtx, queued.generation)
+				continue
+			}
 			if queued.kind == commandClockSync {
 				err := a.executeClockSync(queued)
 				if queued.done != nil {
@@ -700,6 +725,7 @@ func (a *Application) evaluateSnapshot(at time.Time) (contracts.AutomationResult
 	a.mu.RLock()
 	snapshot := a.snapshot
 	generation := a.generation
+	runtime := a.runtimeAtLocked(at)
 	a.mu.RUnlock()
 	clock := a.currentClockStatus(at)
 	if clock.Validity != contracts.ClockValid {
@@ -711,7 +737,6 @@ func (a *Application) evaluateSnapshot(at time.Time) (contracts.AutomationResult
 	if mismatch {
 		return contracts.AutomationResult{}, generation, ErrModelMismatch
 	}
-	runtime := snapshot.Runtime
 	// The ESP32 Lunar scheduler can run in Manual mode. Probe the automatic
 	// schedule path for its configured window/schedule gate, then preserve that
 	// scheduler-derived active flag in the explicit Manual runtime state.
@@ -778,6 +803,8 @@ func (a *Application) scheduleIsKnown() bool {
 }
 
 func (a *Application) expireTimedMode(at time.Time) error {
+	a.mutationMu.Lock()
+	defer a.mutationMu.Unlock()
 	a.mu.RLock()
 	active := a.snapshot.Runtime.TimedMode
 	deadline, suspended := a.timedDeadline, a.timedSuspended
@@ -785,20 +812,10 @@ func (a *Application) expireTimedMode(at time.Time) error {
 	if active == nil || suspended || deadline.IsZero() || a.monotonicNow().Before(deadline) {
 		return nil
 	}
-	err := a.saveSnapshot(a.ctx, func(snapshot *domain.Snapshot) error {
-		if snapshot.Runtime.TimedMode != nil {
-			snapshot.Runtime.TimedMode = nil
-		}
+	return a.saveSnapshotLocked(a.ctx, func(snapshot *domain.Snapshot) error {
+		snapshot.Runtime.TimedMode = nil
 		return nil
 	})
-	if err == nil {
-		a.mu.Lock()
-		a.timedDeadline = time.Time{}
-		a.timedSuspended = false
-		a.timedModeStatus = timedStatusFor(nil, false)
-		a.mu.Unlock()
-	}
-	return err
 }
 func (a *Application) currentGeneration() uint64 {
 	a.mu.RLock()
@@ -909,7 +926,9 @@ func (a *Application) onLampRead(state domain.LampSnapshot) error {
 	a.statusMu.Unlock()
 	a.mu.Lock()
 	scheduleKnown := a.snapshot.ScheduleKnown
-	if !scheduleKnown && state.Model == a.snapshot.Config.Model {
+	// Only the untouched, in-memory default is provisional. Even a saved
+	// configuration with no schedule requires explicit model reconciliation.
+	if !scheduleKnown && (state.Model == a.snapshot.Config.Model || a.firstRun && a.generation == 0) {
 		next := a.snapshot
 		next.Config.Model = state.Model
 		next.Config.BaseSchedule = state.Schedule
@@ -932,6 +951,11 @@ func (a *Application) onLampRead(state domain.LampSnapshot) error {
 		a.snapshot = next
 		a.firstRun = false
 		a.generation++
+		a.statusMu.Lock()
+		a.modelStatus.Configured = state.Model
+		a.modelStatus.Mismatch = false
+		a.modelStatus.ReconciliationRequired = false
+		a.statusMu.Unlock()
 	}
 	a.lampName = state.Name
 	a.lastReadAt = state.ObservedAt
@@ -952,6 +976,10 @@ func (a *Application) onLampRead(state domain.LampSnapshot) error {
 func (a *Application) saveSnapshot(ctx context.Context, mutate func(*domain.Snapshot) error) error {
 	a.mutationMu.Lock()
 	defer a.mutationMu.Unlock()
+	return a.saveSnapshotLocked(ctx, mutate)
+}
+
+func (a *Application) saveSnapshotLocked(ctx context.Context, mutate func(*domain.Snapshot) error) error {
 	a.mu.RLock()
 	next := a.snapshot
 	a.mu.RUnlock()
@@ -982,16 +1010,13 @@ func (a *Application) saveSnapshot(ctx context.Context, mutate func(*domain.Snap
 		if a.clockIsValid() {
 			a.timedDeadline = a.monotonicNow().Add(remaining)
 			a.timedSuspended = false
-			a.timedModeStatus = timedStatusFor(next.Runtime.TimedMode, false)
 		} else {
 			a.timedDeadline = time.Time{}
 			a.timedSuspended = true
-			a.timedModeStatus = timedStatusFor(next.Runtime.TimedMode, true)
 		}
 	} else if next.Runtime.TimedMode == nil {
 		a.timedDeadline = time.Time{}
 		a.timedSuspended = false
-		a.timedModeStatus = timedStatusFor(nil, false)
 	}
 	a.mu.Unlock()
 	a.statusMu.Lock()
@@ -1022,7 +1047,7 @@ func (a *Application) queueAtKind(generation uint64, channels domain.Channels, c
 		var preserve *queuedOutput
 		select {
 		case old := <-a.commands:
-			if old.kind == commandClockSync {
+			if old.kind == commandClockSync || old.kind == commandScheduleWrite {
 				preserve = &old
 			}
 		default:
@@ -1061,8 +1086,12 @@ func (a *Application) SyncClock(ctx context.Context) error {
 	if !a.transportConnected() {
 		return errors.New("lamp transport is disconnected")
 	}
-	done := make(chan error, 1)
-	item := queuedOutput{generation: a.currentGeneration(), kind: commandClockSync, requestCtx: ctx, done: done}
+	return a.submitLampCommand(ctx, queuedOutput{generation: a.currentGeneration(), kind: commandClockSync})
+}
+
+func (a *Application) submitLampCommand(ctx context.Context, item queuedOutput) error {
+	item.requestCtx = ctx
+	item.done = make(chan error, 1)
 	a.commandsMu.Lock()
 	select {
 	case a.commands <- item:
@@ -1075,7 +1104,7 @@ func (a *Application) SyncClock(ctx context.Context) error {
 		return errors.New("application is shutting down")
 	}
 	select {
-	case err := <-done:
+	case err := <-item.done:
 		return err
 	case <-ctx.Done():
 		return ctx.Err()

@@ -203,3 +203,16 @@ The source establishes the steady-state behaviors below. “Immediate call” re
 - **Mock persistence:** in-memory implementation with injectable load/save failures; production atomic file implementation belongs to integration.
 - **Mock transport:** API/automation tests use a recording fake that records command type, sequence and payload; returns configurable errors and status.
 - **Mock application services:** API tests inject fake use-case interfaces; tests assert route shape, offline behavior and mapping of validation/unavailable/internal errors.
+
+### Explicit physical schedule access
+
+`GET /api/lamp/schedule` requires authentication and returns a fresh complete
+physical schedule and the saved controller schedule, their revision digests,
+and whether model, all 24 rows, manual values, and mode match. It does not
+replace local state. `POST /api/lamp/schedule` additionally requires CSRF and
+the reviewed `saved_digest`, `physical_digest`, and
+`confirm_utc_clock_write: true`. The app command owner checks both revisions
+and model, rejects an active timed mode or Preview, and rechecks the host clock
+before sending the single-attempt ALL_SET. The supplied time is the live UTC
+time. A send response leaves acknowledgement false. Read the schedule
+separately to verify the result and investigate any uncertain write.

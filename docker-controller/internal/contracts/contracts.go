@@ -154,7 +154,7 @@ type Lamp interface {
 	Preview(context.Context, domain.Channels) error
 	SetMode(context.Context, LampMode) error
 	SyncClock(context.Context, time.Time) error
-	PushSchedule(context.Context, domain.Schedule, domain.Channels, LampMode) error
+	PushSchedule(context.Context, domain.Schedule, domain.Channels, LampMode, time.Time) error
 	Status() TransportStatus
 }
 

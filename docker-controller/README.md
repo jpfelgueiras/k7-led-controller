@@ -112,3 +112,22 @@ A healthy container alone cannot establish that lighting automation is deliverin
 | DATA_DIR_ALLOW_FOREIGN_OWNER | Compose passes this option through with default false. It applies only to directory ownership. |
 
 [Backup, upgrade and rollback](../docs/docker-controller/backup-and-recovery.md) · [Troubleshooting](../docs/docker-controller/troubleshooting.md) · [Task 08 evidence](../docs/docker-controller/reports/08-native-linux-and-operator-evidence.md) · [Runtime contracts](../docs/docker-controller/interface-contracts.md)
+
+### Physical lamp schedule
+
+**Save to Controller** stores the schedule for Docker automation. **Read lamp
+schedule** downloads what the lamp currently reports alongside the saved
+controller schedule and compares all 24 rows, mode, and manual values.
+
+**Write saved schedule to lamp** is an explicit storage operation. It checks
+the reviewed controller and lamp revisions, requires a valid host clock and
+matching models, and sends a single ALL_SET containing the current UTC time
+of day. This can change lighting immediately. The UI then reads the lamp again
+and downloads the result. A transport send is unacknowledged. If the operation
+fails or its outcome is uncertain, read the lamp before retrying.
+
+Before a supervised write, keep both the controller backup and the physical
+readback. Restore the original physical rows, mode, and manual values using
+a newly authorized write with the current UTC clock. Keep the lamp's previous
+clock values out of the restoration. The controller can reconcile transient
+lighting independently of the lamp's stored schedule.

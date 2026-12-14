@@ -248,7 +248,7 @@ func TestRepeatedTimedModeStartDoesNotExtendExpiry(t *testing.T) {
 
 func TestTimedModeStatusReportsSuspensionWithoutWallClockCountdown(t *testing.T) {
 	status := &contracts.TimedModeStatus{State: contracts.TimedModeActive, Kind: domain.ModeFeed}
-	got := timedModeServiceStatus(status, contracts.ClockStatus{Validity: contracts.ClockInvalid, Fault: "clock invalid"}, domain.ModeFeed, 10, 60)
+	got := timedModeServiceStatus(status, time.Minute, contracts.ClockStatus{Validity: contracts.ClockInvalid, Fault: "clock invalid"}, domain.ModeFeed, 10, 60)
 	if got["state"] != contracts.TimedModeSuspended || got["active"] != nil || got["remaining"] != nil || got["remaining_available"] != false {
 		t.Fatalf("timed status fabricated an active countdown: %#v", got)
 	}
@@ -342,5 +342,47 @@ func TestEmptyLegacyProfileScheduleRemainsAccepted(t *testing.T) {
 	snapshot, saves := store.saved()
 	if saves != 1 || snapshot.Profiles["legacy"] == nil {
 		t.Fatalf("legacy profile was not persisted: saves=%d profiles=%v", saves, snapshot.Profiles)
+	}
+}
+
+func TestTimedModeCountdownUsesMonotonicDeadline(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	for _, kind := range []domain.TimedModeKind{domain.ModeFeed, domain.ModeMaintenance} {
+		t.Run(string(kind), func(t *testing.T) {
+			snapshot := knownSnapshot()
+			snapshot.Runtime.TimedMode = &domain.TimedMode{Kind: kind, StartedAt: now, ExpiresAt: now.Add(time.Minute), Intensity: 25}
+			clock := &auditClock{now: now.Add(15 * time.Second), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+			store := &testStore{snap: snapshot, exists: true}
+			lamp := &testLamp{}
+			mono := now
+			app, err := New(context.Background(), appConfig(t), Options{Lamp: lamp, Store: store, Clock: clock, MonotonicNow: func() time.Time { return mono }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			check := func(active bool, seconds int) {
+				t.Helper()
+				value, err := app.Get(context.Background(), string(kind))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := serviceMap(t, value)
+				if got["active"] != active || got["remaining"] != seconds || got["remaining_available"] != true {
+					t.Fatalf("unexpected countdown: %#v", got)
+				}
+			}
+			check(true, 45)
+			clock.now = clock.now.Add(-time.Hour)
+			mono = mono.Add(44*time.Second + 900*time.Millisecond)
+			check(true, 1)
+			result, err := app.evaluate(clock.Now())
+			if err != nil || result.Source != string(kind) {
+				t.Fatalf("output did not follow the countdown after a wall-clock step: source=%s err=%v", result.Source, err)
+			}
+			mono = mono.Add(100 * time.Millisecond)
+			check(false, 0)
+			if _, saves := store.saved(); saves != 0 || len(lamp.sets) != 0 {
+				t.Fatal("reading countdown caused a persistence write or lamp command")
+			}
+		})
 	}
 }

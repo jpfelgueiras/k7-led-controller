@@ -193,6 +193,8 @@ func TestInsecureDevelopmentRejectsNonLoopbackPeerIncludingHealth(t *testing.T) 
 
 func validMutationBody(path string) []byte {
 	switch path {
+	case "/api/lamp/schedule":
+		return []byte(validBody("lamp.schedule.write"))
 	case "/api/master":
 		return []byte(`{"value":50}`)
 	case "/api/preview", "/api/hand":
