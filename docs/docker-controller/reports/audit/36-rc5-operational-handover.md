@@ -10,7 +10,8 @@ exact AMD64 image with the December 13 13:00 UTC database and found zero
 vulnerabilities and secrets. ARM64 qualification is deferred.
 
 - Native Linux `make check`, `make test-race`, all 16 desktop/mobile browser
-  cases, and all 24 focused Wi-Fi runner tests passed. The two-minute Smooth
+  cases, all 24 focused Wi-Fi runner tests, and the synthetic systemd watchdog
+  scenarios passed. The two-minute Smooth
   Ramp evaluation interval matches the ESP32 and is fixed. The deterministic
   suites cover priority, expiry and restart, clock faults, reconnect
   reconciliation, and interactions between schedule modifiers.
@@ -18,12 +19,16 @@ vulnerabilities and secrets. ARM64 qualification is deferred.
   packaged image. A separate VM 111 instance at HTTPS port 18081 has a private
   copy of RC4 state and points at a closed loopback port. A process SIGTERM
   exercised automatic restart under `unless-stopped`. A Docker restart also
-  preserved authenticated access and the complete exported backup. No host
-  reboot or RC5 physical Wi-Fi failover was exercised. RC4 is retained.
+  preserved authenticated access and the complete exported backup. Feed and
+  Maintenance each resumed their countdown after a Docker restart without
+  resetting and returned to inactive on cancellation. No host reboot or RC5
+  physical Wi-Fi failover was exercised. RC4 is retained.
 - A fresh physical READ_ALL through the existing write-blocking relay matched
   all 24 backed-up rows. The lamp reported Manual with all six manual values
-  zero, where the earlier backup reported Auto. The two four-byte Maintenance
-  responses remain unclassified. Physical channel mapping and schedule write
+  zero, where the earlier backup reported Auto. The authenticated RC5 physical
+  readback, through the same write-blocking relay, matched all 24 rows, mode,
+  and manual values from the new baseline. The temporary RC5 readback instance
+  was stopped. The two four-byte Maintenance responses remain unclassified. Physical channel mapping and schedule write
   and restoration require separately supervised execution.
 - C-35 is still partial. The native `STA_UNSYNC` evidence and injected
   `STA_CLOCKERR` and query-error tests establish suppression and current-state
