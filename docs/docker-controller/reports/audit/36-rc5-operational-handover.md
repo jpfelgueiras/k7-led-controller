@@ -169,3 +169,22 @@ Home Assistant integration through MQTT. Other candidates are DLI monitoring
 and planning, PAR calibration and mapping, Spectrum Lock, Advanced
 Acclimation, lighting analytics, a configurable Smooth Ramp interval, and
 improved configuration backup and restoration.
+
+## RC6 AMD64 validation
+
+RC6 source is `07769f2949dac4f04552c5cac5dd2e9349fed45b`.
+The AMD64 manifest is
+`sha256:7ada73880b52b1bd3f73165201019c6f81e37406f7182650d9a20a8803cb1272`.
+The OCI archive SHA-256 is
+`85b13bb2eb19e93328335f0827286335e28ccd7c718afd7abd9aaeaa426b94c6`.
+SBOM and provenance were verified against that manifest. Native Linux
+`make check`, the Go race suite, all 18 browser cases and the isolated image
+smoke test passed. Trivy 0.77.0 reported zero vulnerabilities and secrets
+with the 13 December 13:00 UTC database.
+
+With owner approval, RC6 replaced the running RC5 instance on VM 111
+behind the existing time-limited READ_ALL-only relay. Native was selected
+offline on a copy of the RC5 data. Authenticated readback confirmed Auto,
+all 24 rows and all six manual values. The startup capture contained two
+outbound READ_ALL requests and no writes. RC5 and its original data remain
+available for rollback. The physical integration remains supervised.
