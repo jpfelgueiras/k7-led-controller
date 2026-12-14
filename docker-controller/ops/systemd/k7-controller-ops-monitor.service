@@ -1,0 +1,18 @@
+[Unit]
+Description=72-hour read-only K7 controller operational monitor
+After=network-online.target NetworkManager.service docker.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+UMask=0077
+Environment=K7_MONITOR_INTERVAL=300
+ExecStart=/usr/local/sbin/k7-controller-ops-monitor
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=multi-user.target
