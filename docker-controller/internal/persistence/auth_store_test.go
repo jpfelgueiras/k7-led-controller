@@ -60,13 +60,14 @@ func TestAuthStateStoreRejectsPlaintextMalformedAndFutureSchema(t *testing.T) {
 		})
 	}
 	path := filepath.Join(t.TempDir(), "auth.json")
-	if err := os.WriteFile(path, []byte(`{"schema_version":99,"password_hash":"x","session_key":"eA=="}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"schema_version":99,"password_hash":"x","session_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := NewAuthStateStore(path).LoadAuthState(context.Background()); err == nil {
 		t.Fatal("future persisted schema was accepted")
 	}
-	if err := os.WriteFile(path, []byte(`{"schema_version":1,"password_hash":"plaintext","session_key":"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}`), 0o600); err != nil {
+	// This deliberately invalid plaintext-password fixture uses only zero bytes, never a secret.
+	if err := os.WriteFile(path, []byte(`{"schema_version":1,"password_hash":"plaintext","session_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := NewAuthStateStore(path).LoadAuthState(context.Background()); err == nil {

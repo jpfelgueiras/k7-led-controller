@@ -34,7 +34,7 @@ func TestProcessOfflineStartupPersistentScheduleAndGracefulRestart(t *testing.T)
 
 	dataDir := t.TempDir()
 	secretDir := t.TempDir()
-	password := "stage10-process-test-password"
+	password := "synthetic-process-test-password"
 	passwordFile := filepath.Join(secretDir, "admin-password")
 	if err := os.WriteFile(passwordFile, []byte(password+"\n"), 0o600); err != nil {
 		t.Fatal(err)
