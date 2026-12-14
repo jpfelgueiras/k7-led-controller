@@ -79,29 +79,62 @@ gradual brightness change.
 
 ## Native Auto fallback
 
-The pre-Maintenance READ_ALL reported Auto with six manual registers at 50.
-The later read reported Manual with six zero registers and the same 24 rows.
-Maintenance entry and expiry each sent Hand (`0x1005`). Neither sent the
-ESP32's separate Change Mode to Auto (`0x1004`, payload `01`). The owner
-observed intensity restoration at expiry. The later Manual read confirms that
-the original Auto baseline was absent afterward. There is no immediate
-post-command mode read to identify which Hand frame caused the change.
+The original Maintenance test restored intensity using Hand (`0x1005`) and
+the later read showed Manual/zero. This session independently confirmed that
+Hand changed Auto to Manual and replaced the manual registers.
 
-RC5 sends Preview (`0x1006`) for the lease itself and reconciles the output
-with Hand at expiry or cancellation. Feed, Maintenance and scheduled effects
-also use Hand to apply desired output. The native schedule can remain stored
-while the lamp runs in Manual. A stopped controller, lost link or host power
-failure can therefore leave the lamp holding its last output. A graceful
-return to native Auto may be possible using the ESP32's Change Mode frame,
-which carries only the mode byte. Its effect and retention on this lamp still
-need separately authorized testing and physical readback. Native Auto with a transient Preview could preserve fallback during
-an outage if the lamp preserves Auto and resumes its own schedule. Verify that
-behavior before relying on it, including native schedule ticks, Wi-Fi loss
-and loss of controller power. Longer effects must account for native schedule
-ticks replacing a Preview. A final mode change can only help when the link
-and controller survive long enough to send it. Also verify the native
-schedule against the lamp clock across timezone and DST changes, since the
-controller evaluates schedules in local time and ALL_SET carries UTC.
+After a supervised short lamp power cycle with all controllers stopped and
+Wi-Fi disconnected, the owner observed the lamp resume its schedule. A
+read-only RC5 comparison verified Auto, all 24 rows and all six original
+manual values. This establishes recovery for the tested outage duration.
+
+ESP32 and PC Bridge both encode Change Mode as `AA A5 10 04 [mode] BB`,
+with `00` for Manual and `01` for Auto. The payload is only one byte.
+On this K7 Pro IV a single Auto frame following Hand left the lamp in Manual
+at 2% white. The first READ_ALL timed out. A later successful physical read
+showed unchanged rows and unchanged post-Hand manual registers, and the owner
+confirmed the test intensity held. This does not establish an applied mode
+change or the lamp clock's internal behavior.
+
+One 2% white Preview (`0x1006`) briefly changed visible output while Auto, all
+24 rows and all six manual registers stayed intact in the immediate and later
+physical reads. The owner observed scheduled lighting resume with no Hand
+restore. After the failed mode-only transition, one separately authorized
+ALL_SET restored the original Auto configuration at 10:00:07 UTC. A separate
+READ_ALL matched all rows and manual registers, and the owner confirmed
+scheduled lighting returned. RC5 runtime remains unchanged.
+
+### Proposed native-first behavior
+
+Default new native-first configurations to Auto. Keep explicit Manual and
+existing controller-managed configurations intact. Let the lamp own its
+published baseline. Avoid routine Hand output, ALL_SET and clock sync in
+native operation. Treat Preview as a temporary overlay while Auto is active
+and verify its duration across a native schedule tick before using it for
+Feed or Maintenance. Keep timed overrides that require sustained Hand
+disabled by default in native-first mode.
+
+A future verified mode-only restore should serialize overrides with a durable
+record of the prior intended mode and expiry. On cancellation, expiry,
+restart or reconnect, read the lamp first, restore only the intended state
+if needed, then physically verify mode and the complete configuration.
+Preserve explicit Manual and its values. Expose unresolved recovery as such.
+Do not replay stale overrides or infer restoration from TCP transmission.
+The observed mode-only failure blocks that restore path on this lamp. A
+controller, host or link failure during Hand can strand the lamp in Manual
+even if graceful restoration works on another firmware version.
+
+| Effect | Native-first treatment |
+| --- | --- |
+| Base schedule, presets and profiles, fixed schedule shift and static brightness scaling | Publish a reviewed 24-row schedule when explicitly requested. Channel visibility is display-only. |
+| Preview, Feed and Maintenance | Temporary overlays. Preview preserved Auto in the focused trial. Feed and Maintenance should stay off by default until their required timing can be achieved without surrendering Auto. |
+| Siesta, acclimation and seasonal shift | Schedule transformations in principle. A single reviewed snapshot can approximate them within the row and interpolation limits. Automatic changes across days or sharp in-day edges still need controller logic or new publishes. Keep them off by default in native-first mode. |
+| Smooth Ramp and Lunar | The current behavior depends on ongoing controller evaluations and Hand output. Keep them opt-in for controller-managed operation. |
+
+Check native interpolation and clock phase across schedule boundaries and DST
+before treating a transformed schedule as equivalent. The controller
+evaluates in local time and ALL_SET carries UTC. Avoid recurring persistent
+writes to emulate changing effects.
 
 ## Future work
 
