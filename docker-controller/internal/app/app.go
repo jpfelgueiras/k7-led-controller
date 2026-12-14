@@ -95,14 +95,17 @@ type Application struct {
 	log                 *slog.Logger
 	startedAt           time.Time
 
-	mutationMu   sync.Mutex
-	mu           sync.RWMutex
-	snapshot     domain.Snapshot
-	firstRun     bool
-	lampName     string
-	lastReadAt   time.Time
-	lastPushedAt time.Time
-	lastWarnings []string
+	mutationMu     sync.Mutex
+	outputPolicyMu sync.Mutex
+	mu             sync.RWMutex
+	snapshot       domain.Snapshot
+	firstRun       bool
+	lampName       string
+	lastReadAt     time.Time
+	physicalState  *domain.LampSnapshot
+	physicalStale  bool
+	lastPushedAt   time.Time
+	lastWarnings   []string
 
 	timedDeadline  time.Time
 	timedSuspended bool
@@ -295,7 +298,7 @@ func defaultSnapshot(timezone string) domain.Snapshot {
 		SchemaVersion: 1,
 		ScheduleKnown: false,
 		Config: domain.ControllerConfig{
-			Model: domain.ModelMini, BaseSchedule: schedule, MasterBrightness: 100,
+			OutputPolicy: domain.OutputNative, Model: domain.ModelMini, BaseSchedule: schedule, MasterBrightness: 100,
 			ChannelLimits: limits, ChannelVisibility: visible, Timezone: timezone,
 			Lunar:       domain.LunarSettings{Start: "18:30", End: "06:30", ClampStart: "18:00", ClampEnd: "08:00", MaxIntensity: 15, DayThreshold: 2},
 			Siesta:      domain.SiestaSettings{Start: "13:00", DurationMins: 90, Intensity: 25},
@@ -500,6 +503,9 @@ func (a *Application) Preview(ctx context.Context, request contracts.PreviewRequ
 	a.mu.RLock()
 	snap := a.snapshot
 	a.mu.RUnlock()
+	if !snap.Config.OutputPolicy.Managed() {
+		return contracts.PreviewLease{}, errManagedOutput
+	}
 	if !snap.ScheduleKnown || request.Channels.ValidateForModel(snap.Config.Model) != nil || !a.clockIsValid() || !a.transportConnected() || !a.outputEligible() {
 		return contracts.PreviewLease{}, errors.New("preview is unavailable until schedule, model, clock, and lamp are ready")
 	}
@@ -571,6 +577,7 @@ func (a *Application) Readiness() contracts.ReadinessResponse {
 func (a *Application) ControllerStatus() contracts.ControllerStatus {
 	a.mu.RLock()
 	timedStatus := timedStatusFor(a.snapshot.Runtime.TimedMode, a.timedSuspended)
+	operation := a.operationStatusLocked()
 	a.mu.RUnlock()
 	a.statusMu.RLock()
 	defer a.statusMu.RUnlock()
@@ -582,6 +589,11 @@ func (a *Application) ControllerStatus() contracts.ControllerStatus {
 	status.Clock = &clockStatus
 	status.Model = &modelStatus
 	status.TimedMode = &timedStatus
+	if a.lampStatus.Connection != contracts.ConnectionConnected {
+		operation.Synchronization = "unknown"
+		operation.Fallback = "unknown"
+	}
+	status.Operation = &operation
 	if securityStatus != nil {
 		copyStatus := *securityStatus
 		status.Security = &copyStatus
@@ -616,32 +628,14 @@ func (a *Application) run() {
 				}
 				continue
 			}
-			if queued.generation != a.currentGeneration() || !a.outputEligible() || !a.transportConnected() {
-				continue
-			}
-			if queued.kind == commandPreview {
-				a.mu.RLock()
-				lease := a.preview
-				validLease := lease != nil && lease.lease.Generation == queued.lease && a.monotonicNow().Before(lease.deadline)
-				a.mu.RUnlock()
-				if !validLease {
+			if sent, err := a.dispatchLighting(queued); sent {
+				if queued.kind == commandPreview && err == nil {
 					continue
 				}
-				a.recordAttempt(queued.channels)
-				err := a.lamp.Preview(a.ctx, queued.channels)
-				a.recordWriteResult(err, queued.channels, queued.command)
-				if err != nil {
-					a.invalidatePreview(false, "preview write failed")
-					a.markOutputUnknown()
-					nextEval = time.Time{}
-				}
-				continue
-			}
-			err := a.sendOutput(a.ctx, queued.channels, queued.command)
-			if err != nil {
-				nextEval = a.clock.Now().Add(5 * time.Second)
-			} else {
 				nextEval = time.Time{}
+				if err != nil && queued.kind != commandPreview {
+					nextEval = a.clock.Now().Add(5 * time.Second)
+				}
 			}
 		case <-ticker.C:
 			now := a.clock.Now()
@@ -704,7 +698,7 @@ func (a *Application) run() {
 				} else {
 					nextEval = result.NextEvaluationAt
 					a.setEvaluation(result, now)
-					needsSend := !a.outputKnownMatches(result.Desired) && a.shouldReassert(now)
+					needsSend := a.managesOutput() && !a.outputKnownMatches(result.Desired) && a.shouldReassert(now)
 					if needsSend {
 						if a.scheduleIsKnown() && a.transportConnected() {
 							a.queueAt(generation, result.Desired, result.Source)
@@ -840,6 +834,9 @@ func (a *Application) sendOutput(ctx context.Context, channels domain.Channels, 
 }
 
 func (a *Application) recordAttempt(channels domain.Channels) {
+	a.mu.Lock()
+	a.physicalStale = true
+	a.mu.Unlock()
 	now := a.clock.Now()
 	a.statusMu.Lock()
 	attempted := channels
@@ -959,6 +956,8 @@ func (a *Application) onLampRead(state domain.LampSnapshot) error {
 	}
 	a.lampName = state.Name
 	a.lastReadAt = state.ObservedAt
+	a.physicalState = &state
+	a.physicalStale = false
 	a.mu.Unlock()
 	if !wasConnected {
 		// A successful transition from disconnected to connected is a new
@@ -1155,6 +1154,9 @@ func (a *Application) executeClockSync(queued queuedOutput) error {
 }
 
 func (a *Application) schedulePush() {
+	if !a.managesOutput() {
+		return
+	}
 	result, generation, err := a.evaluateSnapshot(a.clock.Now())
 	if err != nil {
 		a.statusMu.Lock()

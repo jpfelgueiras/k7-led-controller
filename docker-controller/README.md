@@ -131,3 +131,29 @@ readback. Restore the original physical rows, mode, and manual values using
 a newly authorized write with the current UTC clock. Keep the lamp's previous
 clock values out of the restoration. The controller can reconcile transient
 lighting independently of the lamp's stored schedule.
+
+### Native lamp control
+
+New installations default to native lamp control. The controller reads the
+lamp and can save schedule edits locally. It leaves the lamp's physical
+mode and output alone at startup and after reconnection. Publish a reviewed
+schedule explicitly to change the lamp configuration. Publication sends all
+24 rows, manual values, the selected mode and fresh UTC clock fields.
+A separate read verifies the configuration. The lamp clock and physical
+light output are unavailable through that read.
+
+Existing configurations retain controller-managed output. The output control
+selector allows an explicit switch. In managed operation, the lamp can hold
+the last Hand value if the controller or Wi-Fi fails. Select native control
+and verify the physical mode before relying on native scheduling. If the
+lamp is in Manual, switching controller policy alone leaves it in Manual.
+The mode-only Auto command did not restore Auto on the tested K7 Pro IV.
+
+Base schedules, presets and explicit schedule edits are suitable for native
+publication. Bake static scaling or schedule optimization into the reviewed
+rows when needed. Preview, Feed and Maintenance require managed output in
+RC6. Smooth Ramp and Lunar require continuous controller operation. A fixed
+Siesta can be approximated in native rows if the boundaries fit, while
+Acclimation and Seasonal Shift change over days or seasons. Keep their live
+automation disabled for native operation. Publishing regularly to emulate
+these effects would repeatedly rewrite lamp storage and clock fields.

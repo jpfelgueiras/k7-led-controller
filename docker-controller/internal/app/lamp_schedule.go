@@ -42,14 +42,20 @@ func (s lampSchedule) digest() string {
 }
 
 func (a *Application) readPhysicalSchedule(ctx context.Context) (any, error) {
+	a.outputPolicyMu.Lock()
+	defer a.outputPolicyMu.Unlock()
+	a.mutationMu.Lock()
+	defer a.mutationMu.Unlock()
 	state, err := a.lamp.ReadState(ctx)
 	if err != nil {
 		return nil, apiUnavailable(err)
 	}
 	physical := lampScheduleData(state.Model, state.AutoMode, state.Schedule, state.Manual)
-	a.mu.RLock()
+	a.mu.Lock()
 	snapshot := a.snapshot
-	a.mu.RUnlock()
+	a.physicalState = &state
+	a.physicalStale = false
+	a.mu.Unlock()
 	saved := lampScheduleData(snapshot.Config.Model, snapshot.Runtime.ManualOutput == nil, snapshot.Config.BaseSchedule, snapshot.ManualChannels)
 	return map[string]any{
 		"physical": physical, "physical_digest": physical.digest(), "observed_at": state.ObservedAt,
@@ -111,6 +117,9 @@ func (a *Application) writePhysicalSchedule(ctx context.Context, body map[string
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		a.mu.Lock()
+		a.physicalStale = true
+		a.mu.Unlock()
 		a.markOutputUnknown()
 		a.log.Info("attempting lamp schedule write", "model", saved.Model, "utc_clock", at.Format("15:04:05"))
 		if err := a.lamp.PushSchedule(ctx, snapshot.Config.BaseSchedule, saved.Manual, saved.Mode, at); err != nil {

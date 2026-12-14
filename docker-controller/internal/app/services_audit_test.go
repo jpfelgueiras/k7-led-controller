@@ -227,7 +227,7 @@ func TestPersistenceFailureIsNotReportedAsInvalidInput(t *testing.T) {
 }
 
 func TestRepeatedTimedModeStartDoesNotExtendExpiry(t *testing.T) {
-	store := &testStore{}
+	store := &testStore{snap: knownSnapshot(), exists: true}
 	app := newTestApplication(t, store, &testLamp{})
 	body := serviceBody(t, `{"duration":10,"intensity":60}`)
 	if _, err := app.Command(context.Background(), "feed.start", body); err != nil {

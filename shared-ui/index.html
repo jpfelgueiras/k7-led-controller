@@ -690,6 +690,15 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
         <button class="btn-secondary-custom" onclick="exportBackup()" title="Save a full backup of all settings, schedules, and profiles" style="padding:5px 10px">Backup</button>
         <button class="btn-secondary-custom" onclick="chooseBackupImport()" title="Restore settings, schedules, and profiles from a backup file" style="padding:5px 10px">Restore</button>
       </div>
+    <section id="operationPolicyPanel" hidden>
+      <label for="operationPolicy">Lamp output control</label>
+      <select id="operationPolicy" onchange="saveOutputPolicy()">
+        <option value="native">Native lamp control</option>
+        <option value="controller">Controller-managed output</option>
+      </select>
+      <p id="operationPolicyStatus" role="status"></p>
+      <p id="operationPolicyError" role="alert"></p>
+    </section>
       <div class="preset-action-row cap-hidden" data-cap="physical_schedule">
           <button class="btn-secondary-custom" onclick="readLampSchedule(this)">Read lamp schedule</button>
           <button class="btn-secondary-custom" onclick="writeLampSchedule(this)">Write saved schedule to lamp</button>
@@ -2494,7 +2503,54 @@ function _setIfUnfocused(id, setter) {
   if (el && document.activeElement !== el) setter(el);
 }
 
+async function refreshOperationPolicy() {
+  if (platformInfo.platform !== 'docker_controller') return;
+  const panel = document.getElementById('operationPolicyPanel');
+  const select = document.getElementById('operationPolicy');
+  try {
+    const {operation} = await api('GET', '/api/controller/status');
+    if (!operation) return;
+    panel.hidden = false;
+    if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
+    const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
+    const sync = {matches:'Matches lamp', different:'Differs from lamp', unknown:'Unknown'};
+    const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback'};
+    const override = operation.override ? operation.override + (operation.remaining_seconds == null ? ' (time unknown)' : ' (' + operation.remaining_seconds + ' s remaining)') : 'none';
+    document.getElementById('operationPolicyStatus').textContent = [
+      'Intended mode: ' + mode(operation.intended_mode),
+      'Controller-managed output: ' + (operation.policy === 'controller' ? 'on' : 'off'),
+      'Last verified mode: ' + mode(operation.physical_mode),
+      'Configuration: ' + (sync[operation.configuration_sync] || 'Unknown'),
+      'Override: ' + override,
+      'Restoration: ' + (restoration[operation.restoration] || 'Unknown'),
+      'Autonomous fallback: ' + operation.autonomous_fallback
+    ].join(' · ');
+  } catch (_) {
+    if (!panel.hidden) document.getElementById('operationPolicyStatus').textContent = 'Lamp operating status unavailable';
+  }
+}
+
+async function saveOutputPolicy() {
+  const select = document.getElementById('operationPolicy');
+  const error = document.getElementById('operationPolicyError');
+  error.textContent = '';
+  select.disabled = true;
+  try {
+    if (select.value !== 'controller' || confirm('Controller-managed output can put the lamp in Manual. If the controller or Wi-Fi fails, the lamp may hold its last output. Enable controller-managed output?')) {
+      const result = await api('POST', '/api/config', {output_policy: select.value});
+      select.value = result.output_policy;
+    }
+  } catch (e) {
+    error.textContent = e.message || 'Could not change output control';
+  } finally {
+    select.disabled = false;
+    select.blur();
+    await refreshOperationPolicy();
+  }
+}
+
 async function pollEffectStates() {
+  void refreshOperationPolicy();
   try {
     const [ramp, feed, maintenance, siesta, acclimation, seasonal, lunar, master, warnings, outputStatus] = await Promise.all([
       capGet('smooth_ramp', '/api/ramp/status', 'ramp'),

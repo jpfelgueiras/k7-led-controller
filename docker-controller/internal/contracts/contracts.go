@@ -188,7 +188,20 @@ type ClockStatusProvider interface {
 	Status() ClockStatus
 }
 
+type OperationStatus struct {
+	Policy             domain.OutputPolicy `json:"policy"`
+	IntendedMode       LampMode            `json:"intended_mode"`
+	PhysicalMode       LampMode            `json:"physical_mode,omitempty"`
+	PhysicalObservedAt *time.Time          `json:"physical_observed_at,omitempty"`
+	Synchronization    string              `json:"configuration_sync"`
+	Fallback           string              `json:"autonomous_fallback"`
+	Restoration        string              `json:"restoration"`
+	Override           string              `json:"override,omitempty"`
+	Remaining          *int                `json:"remaining_seconds,omitempty"`
+}
+
 type ControllerStatus struct {
+	Operation  *OperationStatus      `json:"operation,omitempty"`
 	Version    string                `json:"version"`
 	Uptime     time.Duration         `json:"uptime"`
 	Lamp       TransportStatus       `json:"lamp"`

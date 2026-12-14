@@ -136,6 +136,32 @@ before treating a transformed schedule as equivalent. The controller
 evaluates in local time and ALL_SET carries UTC. Avoid recurring persistent
 writes to emulate changing effects.
 
+## RC6 Preview investigation
+
+Preview is `AA A5 10 06 [six channel bytes] BB`. The ESP32, PC Bridge and
+Android implementations send brightness values without duration or cancel
+fields. The ESP32 closes its per-operation TCP connection and states that
+a native schedule tick can supersede Preview. That interaction was not
+isolated in this physical trial.
+
+The supervised single 2% white Preview returned to scheduled lighting
+without cancellation after immediate TCP close. The owner estimated three
+to ten seconds. Two frames spaced 2.17 seconds apart showed no obvious
+extension. In a separate trial, the lamp returned to its schedule after
+Wi-Fi was disconnected about 0.11 seconds after dispatch. Complete
+readback after each trial or reassociation matched Auto, all 24 rows and all
+six manual registers. These observations establish brief autonomous return
+on the tested unit. The exact timeout, renewability and storage behavior
+remain unknown. No configuration change was observed. RC6 keeps temporary
+effects under the explicitly enabled managed policy.
+
+The owner previously saw a possible gradual change while the lamp was in
+Auto and Wi-Fi was disconnected. That does not resolve interpolation
+versus hourly steps. A fixed-exposure observation through several samples
+between unequal rows and across their boundary can distinguish them without
+sending commands. Smooth Ramp remains opt-in until its benefit relative to
+the native renderer can be measured.
+
 ## Future work
 
 After operational stability, prioritize Temperature Adaptive Lighting and

@@ -258,6 +258,7 @@ func (w testWriter) Write(p []byte) (int, error) {
 
 func TestOfflineStartupIsLiveAndPreservesIncompleteLampSchedule(t *testing.T) {
 	persisted := defaultSnapshot("Europe/Lisbon")
+	persisted.Config.OutputPolicy = ""
 	persisted.ScheduleKnown = true
 	for i := range persisted.Config.BaseSchedule {
 		persisted.Config.BaseSchedule[i].Channels = domain.Channels{10, 20, 30, 0, 0, 0}
@@ -414,6 +415,7 @@ func TestReconcilerDiscardsSupersededQueuedOutput(t *testing.T) {
 
 func knownSnapshot() domain.Snapshot {
 	snapshot := defaultSnapshot("Europe/Lisbon")
+	snapshot.Config.OutputPolicy = ""
 	snapshot.ScheduleKnown = true
 	for i := range snapshot.Config.BaseSchedule {
 		snapshot.Config.BaseSchedule[i].Channels = domain.Channels{10, 20, 30, 0, 0, 0}

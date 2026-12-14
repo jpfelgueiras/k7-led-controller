@@ -34,7 +34,7 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 	clockStatus := a.currentClockStatus(now)
 	switch resource {
 	case "config":
-		return map[string]any{"host": a.cfg.LampHost, "port": a.cfg.LampPort, "device": snapshot.Config.Model}, nil
+		return map[string]any{"host": a.cfg.LampHost, "port": a.cfg.LampPort, "device": snapshot.Config.Model, "output_policy": snapshot.Config.OutputPolicy.Effective()}, nil
 	case "state":
 		return map[string]any{"name": lampName, "device": snapshot.Config.Model, "mode": modeOf(snapshot.Runtime), "active_preset": snapshot.Config.ActivePreset, "first_run": firstRun, "schedule_shift_minutes": snapshot.Config.ScheduleShiftMinutes, "schedule": scheduleRows(snapshot.Config.BaseSchedule), "manual": snapshot.ManualChannels, "clock_set": clockStatus.Validity == contracts.ClockValid, "schedule_known": snapshot.ScheduleKnown, "last_read_at": optionalTime(lastRead), "last_pushed_at": optionalTime(lastPushed)}, nil
 	case "master":
@@ -184,6 +184,17 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 func (a *Application) Update(ctx context.Context, resource string, body map[string]json.RawMessage) (any, error) {
 	switch resource {
 	case "config":
+		if raw, exists := body["output_policy"]; exists {
+			var policy domain.OutputPolicy
+			if len(body) != 1 || json.Unmarshal(raw, &policy) != nil ||
+				(policy != domain.OutputNative && policy != domain.OutputManaged) {
+				return nil, apiInvalid(errors.New("send output_policy alone as native or controller"))
+			}
+			if err := a.changeOutputPolicy(ctx, policy); err != nil {
+				return nil, apiSaveFailure(err)
+			}
+			return a.Get(ctx, "config")
+		}
 		var host string
 		if decodeObject(body, "host", &host) == nil && host != a.cfg.LampHost {
 			return nil, apiInvalid(fmt.Errorf("lamp host is controlled by K7_HOST; update the environment and restart"))
@@ -297,6 +308,12 @@ func (a *Application) Update(ctx context.Context, resource string, body map[stri
 
 func (a *Application) Command(ctx context.Context, action string, body map[string]json.RawMessage) (any, error) {
 	switch action {
+	case "preview", "hand", "ramp.start", "ramp.tick", "feed.start", "maintenance.start", "lunar.start":
+		if !a.managesOutput() {
+			return nil, apiInvalid(errManagedOutput)
+		}
+	}
+	switch action {
 	case "lamp.schedule.read":
 		return a.readPhysicalSchedule(ctx)
 	case "lamp.schedule.write":
@@ -366,6 +383,9 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 			return nil, apiInvalid(err)
 		}
 		if err := a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
+			if !s.Config.OutputPolicy.Managed() {
+				return errManagedOutput
+			}
 			s.ManualChannels = channels
 			manual := channels
 			s.Runtime.ManualOutput = &manual
@@ -471,6 +491,9 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 		return map[string]bool{"ok": true}, nil
 	case "ramp.start", "ramp.stop", "ramp.tick":
 		if err := a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
+			if action != "ramp.stop" && !s.Config.OutputPolicy.Managed() {
+				return errManagedOutput
+			}
 			s.Runtime.SmoothRampActive = action != "ramp.stop"
 			s.Runtime.RampConsent = action != "ramp.stop"
 			return nil
@@ -502,6 +525,9 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 		timed := &domain.TimedMode{Kind: kind, StartedAt: now, ExpiresAt: now.Add(time.Duration(duration) * time.Minute), Intensity: uint8(intensity)}
 		alreadyActive := false
 		if err := a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
+			if !s.Config.OutputPolicy.Managed() {
+				return errManagedOutput
+			}
 			a.mu.RLock()
 			unexpired := a.timedSuspended || a.monotonicNow().Before(a.timedDeadline)
 			a.mu.RUnlock()
@@ -550,6 +576,9 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 			return nil, apiUnavailable(fmt.Errorf("automation engine does not support Lunar transitions"))
 		}
 		if err := a.saveServiceSnapshot(ctx, func(s *domain.Snapshot) error {
+			if action == "lunar.start" && !s.Config.OutputPolicy.Managed() {
+				return errManagedOutput
+			}
 			if action == "lunar.start" {
 				s.Runtime.LunarActive = true
 				s.Runtime.LunarStopped = false
@@ -591,7 +620,7 @@ func (a *Application) Capabilities(context.Context) (map[string]bool, error) {
 		"tracked_lunar": true, "acclimation": true, "seasonal_daylength": true,
 		"feed_mode": true, "maintenance_mode": true, "setup_portal": false,
 		"schedule_warnings": true, "output_status": true, "controller_status": true, "logs": false,
-		"persistent_controller_clock": true, "physical_schedule": true,
+		"persistent_controller_clock": false, "physical_schedule": true,
 	}, nil
 }
 

@@ -26,7 +26,7 @@ function api(page, path, body, includeToken = true) {
   }, { path, body, includeToken });
 }
 
-async function login(page, controller) {
+async function login(page, controller, managed = true) {
   await page.goto(controller.url);
   await expect(page.getByRole('heading', { name: 'Sign in to the controller' })).toBeVisible();
   expect((await api(page, '/api/controller/status')).status).toBe(401);
@@ -34,6 +34,7 @@ async function login(page, controller) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
   await waitForSchedule(page);
+  if (managed) expect((await api(page, '/api/config', { output_policy: 'controller' })).status).toBe(200);
 }
 
 async function waitForSchedule(page) {
@@ -232,4 +233,15 @@ test('controller save and physical schedule actions are separate', async ({ page
   const unavailable = await response;
   expect(unavailable.status()).toBe(503);
   expect((await unavailable.json()).error).toMatch(/unavailable/i);
+});
+
+test('native control is the default and managed effects require opt-in', async ({ page, controller }) => {
+  await login(page, controller, false);
+  await expect(page.getByLabel('Lamp output control')).toHaveValue('native');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Controller-managed output: off');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Last verified mode: unknown');
+  expect((await api(page, '/api/feed/start', {duration: 1, intensity: 10})).status).toBe(400);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByLabel('Lamp output control').selectOption('controller');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Controller-managed output: on');
 });

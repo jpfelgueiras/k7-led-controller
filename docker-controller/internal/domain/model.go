@@ -86,11 +86,30 @@ type TimedModeSettings struct {
 	MaintenanceIntensity       uint8  `json:"maintenance_intensity"`
 }
 
+type OutputPolicy string
+
+const (
+	OutputNative  OutputPolicy = "native"
+	OutputManaged OutputPolicy = "controller"
+)
+
+// Managed preserves the behavior of snapshots written before output policy existed.
+// Effective treats pre-RC6 snapshots as controller-managed.
+func (p OutputPolicy) Effective() OutputPolicy {
+	if p == "" {
+		return OutputManaged
+	}
+	return p
+}
+
+func (p OutputPolicy) Managed() bool { return p != OutputNative }
+
 type ControllerConfig struct {
-	Model                DeviceModel `json:"device"`
-	BaseSchedule         Schedule    `json:"schedule"`
-	ScheduleShiftMinutes int         `json:"schedule_shift_minutes"`
-	MasterBrightness     uint8       `json:"master_brightness"`
+	OutputPolicy         OutputPolicy `json:"output_policy,omitempty"`
+	Model                DeviceModel  `json:"device"`
+	BaseSchedule         Schedule     `json:"schedule"`
+	ScheduleShiftMinutes int          `json:"schedule_shift_minutes"`
+	MasterBrightness     uint8        `json:"master_brightness"`
 	// ChannelLimits and ChannelVisibility are legacy snapshot/profile fields.
 	// Active preferences remain UI-local and are applied once before schedule
 	// submission; the automation engine must not apply these fields again.
@@ -267,6 +286,11 @@ func (r RuntimeState) ValidateForModel(model DeviceModel) error {
 }
 
 func (c ControllerConfig) Validate() error {
+	switch c.OutputPolicy {
+	case "", OutputNative, OutputManaged:
+	default:
+		return fmt.Errorf("unsupported output policy %q", c.OutputPolicy)
+	}
 	if err := c.Model.Validate(); err != nil {
 		return err
 	}
