@@ -967,6 +967,7 @@ let rampActiveState = false;
 let warningsState = null;
 let scheduleShiftMinutes = 0;
 let outputStatusState = null;
+let controllerOutputPolicy = null;
 let lastLampReadAt = '';
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
@@ -1070,6 +1071,9 @@ async function loadCapabilities() {
       transport: info.transport || 'controller',
       capabilities: {...DEFAULT_CAPABILITIES, ...(info.capabilities || {})},
     };
+    if (platformInfo.platform === 'docker_controller') {
+      setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
+    }
   } catch(_) {
     if (_?.status === 401) throw _;
     if (authMode !== 'legacy') throw _;
@@ -2274,6 +2278,11 @@ function setLunarBtn(on) {
   const b = document.getElementById('lunarBtn');
   b.textContent = on ? 'ON' : 'OFF';
   b.className = 'fx-tog' + (on ? ' on-lunar' : '');
+  const nativeFirst = platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller';
+  b.disabled = nativeFirst && !on;
+  b.title = b.disabled ? 'Switch Lamp output control to Controller-managed output to activate Lunar'
+    : on ? 'Lunar cycle enabled — click to stop'
+      : 'Vary royal blue channel intensity with the lunar cycle';
 }
 
 function toggleFxSet(name) {
@@ -2333,6 +2342,7 @@ async function toggleRamp() {
 
 async function toggleLunar() {
   const on = document.getElementById('lunarBtn').classList.contains('on-lunar');
+  if (!on && platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller') return;
   setLunarBtn(!on);
   _suppressPoll('lunar');
   try {
@@ -2980,6 +2990,8 @@ async function refreshOperationPolicy() {
   try {
     const {operation, lamp, clock} = await api('GET', '/api/controller/status');
     if (!operation) return;
+    controllerOutputPolicy = operation.policy;
+    setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
     panel.hidden = false;
     if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
     const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';

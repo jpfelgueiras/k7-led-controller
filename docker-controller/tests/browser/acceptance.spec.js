@@ -237,6 +237,13 @@ test('native control is the default and managed effects require opt-in', async (
   await expect(page.locator('#operationPolicyStatus')).toContainText('Managed effects: unavailable (native-first operation)');
 });
 
+test('native-first disables Lunar start and explains the required output policy', async ({ page, controller }) => {
+  await login(page, controller, false);
+  const lunar = page.locator('#lunarBtn');
+  await expect(lunar).toBeDisabled();
+  await expect(lunar).toHaveAttribute('title', /Switch Lamp output control to Controller-managed output/);
+});
+
 test('operation panel distinguishes effects, pending restoration and READ_ALL Auto', async ({ page, controller }) => {
   await login(page, controller, false);
   let mockStatus = {

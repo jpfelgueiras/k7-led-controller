@@ -787,6 +787,7 @@ let rampActiveState = false;
 let chartMode = 'base';
 let warningsState = null;
 let outputStatusState = null;
+let controllerOutputPolicy = null;
 let previewTimer = null;
 let playHour = null;
 let _playTimer = null;
@@ -872,6 +873,9 @@ async function loadCapabilities() {
       transport: info.transport || 'controller',
       capabilities: {...DEFAULT_CAPABILITIES, ...(info.capabilities || {})},
     };
+    if (platformInfo.platform === 'docker_controller') {
+      setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
+    }
   } catch(_) {
     if (_?.status === 401) throw _;
     if (authMode !== 'legacy') throw _;
@@ -2431,8 +2435,11 @@ function setLunarBtn(active) {
   const btn  = document.getElementById('lunarBtn');
   pill.classList.toggle('active', active);
   btn.textContent = active ? 'ON' : 'OFF';
-  btn.title = active ? 'Lunar cycle enabled — click to stop'
-                     : 'Vary royal blue channel intensity with the lunar cycle';
+  const nativeFirst = platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller';
+  btn.disabled = nativeFirst && !active;
+  btn.title = btn.disabled ? 'Switch Lamp output control to Controller-managed output to activate Lunar'
+    : active ? 'Lunar cycle enabled — click to stop'
+      : 'Vary royal blue channel intensity with the lunar cycle';
 }
 
 function applyLunarUI(d) {
@@ -2466,6 +2473,7 @@ async function loadLunarStatus() {
 
 async function toggleLunar() {
   const active = document.getElementById('lunarPill').classList.contains('active');
+  if (!active && platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller') return;
   setLunarBtn(!active);
   try {
     await api('POST', active ? '/api/lunar/stop' : '/api/lunar/start');
@@ -2514,6 +2522,8 @@ async function refreshOperationPolicy() {
   try {
     const {operation, lamp, clock} = await api('GET', '/api/controller/status');
     if (!operation) return;
+    controllerOutputPolicy = operation.policy;
+    setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
     panel.hidden = false;
     if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
     const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
