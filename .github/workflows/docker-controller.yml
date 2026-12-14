@@ -77,6 +77,8 @@ jobs:
           cache-dependency-path: docker-controller/tests/browser/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .browsers
       - run: npm test
 
   image-security:
