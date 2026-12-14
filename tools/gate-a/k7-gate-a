@@ -572,11 +572,16 @@ def cleanup(run, sheet):
                 if wifi_up != read_json(run / "preflight.json")["wifi_up"]:
                     state = "up" if not wifi_up else "down"
                     command("ip", "link", "set", "dev", wifi, state, deadline=deadline, limit=2)
-            require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi reconnected during cleanup")
-            for family in ("-4", "-6"):
-                require(not any(route.get("dev") == wifi for route in
-                                routes(family, "route", "show", "table", "all", deadline=deadline)),
-                        "dedicated Wi-Fi still has a route")
+            # NetworkManager can withdraw the kernel route after deleting the profile.
+            # Keep the fallback guard in place while waiting for that withdrawal.
+            while time.monotonic() < deadline:
+                require(iw_link(wifi, deadline).strip() == "Not connected.", "Wi-Fi reconnected during cleanup")
+                if not any(route.get("dev") == wifi for family in ("-4", "-6") for route in
+                           routes(family, "route", "show", "table", "all", deadline=deadline)):
+                    break
+                time.sleep(0.25)
+            else:
+                raise TimeoutError("dedicated Wi-Fi still has a route")
         if (run / "preflight.json").exists():
             require(management(sheet, deadline) == read_json(run / "preflight.json")["management"],
                     "management routes or DNS differ after cleanup")

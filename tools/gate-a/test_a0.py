@@ -39,6 +39,36 @@ def sheet():
     }
 
 
+class CleanupTests(unittest.TestCase):
+    def test_waits_for_residual_wifi_route_before_removing_guard(self):
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root) / "11111111-1111-4111-8111-111111111111"
+            run.mkdir()
+            (run / "join-intent.json").touch()
+            (run / "guard-intent.json").touch()
+            table = a0.table_for(run)
+            seen = []
+
+            def command(tool, *args, **kwargs):
+                if tool == "nft" and args == ("list", "tables"):
+                    return subprocess.CompletedProcess(args, 0, stdout=f"table inet {table}\n")
+                if tool == "nft" and args[0] == "delete":
+                    seen.append("guard deleted")
+                return subprocess.CompletedProcess(args, 0, stdout="")
+
+            def routes(family, *args, **kwargs):
+                seen.append(family)
+                return [{"dev": "a0wifi"}] if family == "-4" and seen.count("-4") == 1 else []
+
+            with patch.object(a0, "command", side_effect=command), \
+                 patch.object(a0, "iw_link", return_value="Not connected."), \
+                 patch.object(a0, "routes", side_effect=routes), \
+                 patch.object(a0.time, "sleep"):
+                a0.cleanup(run, {"wifi": "a0wifi"})
+            self.assertTrue((run / "cleanup.json").is_file())
+            self.assertEqual(seen, ["-4", "-4", "-6", "guard deleted"])
+
+
 class ReadTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
