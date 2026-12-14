@@ -1,10 +1,10 @@
 # RC7 prioritized managed-effects validation
 
-Status: RC6 remains deployed and healthy. RC7 source commit d819fba passes
-make check, Go race tests, and 20 desktop/mobile browser cases. The native AMD64
-image is built and has passed an isolated startup/health smoke. Physical
-validation and deployment await one consolidated owner authorization. No lamp
-writes have been issued.
+Status: RC7 `rc7-d819fba` is deployed on VM 111 using a separate RC6 data copy.
+RC6 is stopped and its image, Compose configuration, and original data remain
+available for rollback. The supervised Siesta run and guarded restoration
+passed. Seasonal calculation was verified without a lamp write. Lunar and
+Smooth Ramp physical checks remain pending suitable schedule windows.
 
 ## Existing evidence and limits
 
@@ -94,12 +94,10 @@ no automatic retry; any later attempt requires a fresh read and explicit
 confirmation. The operation must never report success from local policy or
 command transmission alone.
 
-Do not deploy RC7 for physical validation until automated verification passes
-and the owner authorizes supervised validation. The output-policy transition,
-schedule-derived Manual output, each effect command, and any required ALL_SET
-restore require separate physical-write authorization. Restoration uses at
-most one ALL_SET per explicit attempt, only when fresh READ_ALL shows a
-mismatch; uncertain outcomes require a new read and explicit retry.
+During supervised validation, the owner authorized managed entry, effects,
+and guarded restoration. Restoration uses at most one ALL_SET per explicit
+attempt, only when fresh READ_ALL shows a mismatch; uncertain outcomes require
+a new read and explicit retry.
 
 ## RC7 build and automated checks
 
@@ -139,17 +137,36 @@ mismatch; uncertain outcomes require a new read and explicit retry.
   connectivity failure. Do not treat these effects as suitable for unattended
   operation without separate failure-recovery evidence.
 
-RC6 revision 07769f2 remains running and healthy on VM 111. The RC7 image is
-loaded in the VM image store under its separate rc7-d819fba tag; no RC7
-container is running there. Keep the existing RC6 Compose file and
-/var/lib/k7-controller/data unchanged. If deployment is approved, use a
-separate RC7 data copy. Rollback is stopping RC7 and starting RC6 again with
-the existing Compose file, RC6 image, and original data; do not point RC6 at
-RC7 data. The current native-first observation was not interrupted by the
-build or local smoke; record any approved version cutover as an observation
-interruption.
+RC7 is running healthy with restart policy `unless-stopped`; the existing
+Traefik URL returns verified HTTPS readiness. Its data is a separate copy of
+RC6's original files. RC6 remains stopped with restart policy `unless-stopped`;
+its original data hashes are unchanged. Rollback is to stop RC7 and start RC6
+with the existing Compose file, RC6 image, and original data. Never point RC6
+at the RC7 data copy. Record the version cutover as an interruption of the
+native-first observation period.
 
-Request one consolidated authorization before deploying RC7 on VM 111 or
-sending any physical lamp writes. Authorization should cover the managed-entry
-schedule-derived output, Lunar, Siesta, Seasonal Shift, Smooth Ramp, and the
-single guarded Auto restoration when needed. Until then, RC6 remains active.
+## Supervised RC7 results
+
+- Before managed entry, READ_ALL matched the original K7 Pro Auto baseline:
+  digest `3d393c46232a53fd1596f45806237328e31f1cbedbb155348aec5f481e242989`,
+  24 rows, and manual values `[50,50,50,50,50,50]`.
+- Managed entry sent schedule-derived `[15,45,45,35,45,10]`. READ_ALL showed
+  Manual mode, unchanged schedule rows, and manual registers matching the
+  command. The owner observed no visible difference, as expected for the same
+  channel values as native output.
+- Siesta ran with a two-minute configured window and 25% reduction. RC7
+  commanded `[11,34,34,26,34,8]`; physical readback showed Manual and 24
+  unchanged schedule rows. The owner confirmed a visible, expected change.
+  Siesta was disabled after the supervised 30-second observation.
+- Guarded restoration sent one ALL_SET at `2026-12-14T17:28:59Z`. Subsequent
+  READ_ALL verified Auto, all 24 original rows, original manual values, and
+  the original digest. `restoration_pending` cleared.
+- With native policy selected, enabling Seasonal Shift at maximum 15 minutes
+  returned the expected current calculation of `-15` minutes. Its original
+  disabled configuration was restored; physical Auto and the baseline digest
+  remained unchanged. This was calculation verification only.
+- Lunar was not physically activated: the saved schedule does not permit
+  lunar output until its low-light rows begin at 21:00 local time. Smooth Ramp
+  was not physically activated: the only qualifying transition is 08:00 to
+  09:00, outside this supervised window. Do not shift or rewrite the saved
+  schedule to manufacture test windows. No optical measurement was made.
