@@ -94,7 +94,7 @@ jobs:
           driver-opts: image=moby/buildkit:v0.35.2
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: '0.77.0'
+          version: 'v0.77.0'
       - name: Build AMD64 and ARM64 OCI archive with SBOM and provenance
         run: |
           if [[ "$GITHUB_REF" == refs/tags/docker-v* ]]; then
