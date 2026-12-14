@@ -30,3 +30,5 @@ Multi-architecture OCI builds and image scans require Docker Buildx and Trivy. U
 ## Pull requests
 
 Open a pull request against the repository default branch. Include a short purpose, affected components, compatibility impact, validation performed, known limits and any migration or rollback notes. Distinguish simulator tests, inherited behavior and physical evidence. Never claim a lamp model or firmware is verified beyond the exact physical test performed.
+
+For Docker-controller work, upstream submissions are a separate step from this fork's release. Follow the [upstream contribution strategy](docs/docker-controller/upstream-contribution-strategy.md).
