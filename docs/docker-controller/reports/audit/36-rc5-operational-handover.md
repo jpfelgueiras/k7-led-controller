@@ -37,11 +37,11 @@ vulnerabilities and secrets. ARM64 qualification is deferred.
   lamp at its previous level, and the time-discipline status cannot prove
   absolute clock accuracy. These limits are observable during supervision and
   remain material to unattended operation. Gate A remains open and NO-GO.
-- VM 114 remains at the disposable isolated baseline without a default route,
-  loaded containers, images, or Docker volumes. Its retained RC3 OCI archive
-  was copied outside the VM and matched the original SHA-256. Prior validation
-  evidence is already retained in the Stage 13 reports. No running controller
-  depends on this VM. Permanent decommissioning still requires owner approval.
+- Before decommissioning VM 114, its retained RC3 OCI archive was copied
+  outside the VM and matched the original SHA-256. Prior validation evidence
+  is retained in the Stage 13 reports. With owner approval, VM 114 was shut
+  down and deleted. The VM configuration, disk, cloud-init volume and
+  snapshot were verified absent. RC4 and RC5 remained live on VM 111.
 
 ## Future work
 
