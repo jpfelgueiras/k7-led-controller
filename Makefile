@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build packaging-test check fmt-check require-clean compose-build image-oci image-scan
+.PHONY: test test-race vet build packaging-test check fmt-check require-clean compose-build image-oci image-scan image-push
 
 CONTROLLER_DIR := docker-controller
 VERSION ?= dev
@@ -44,13 +44,27 @@ require-clean:
 	@if test -n "$$(git status --porcelain)"; then echo "release images require a clean source tree" >&2; exit 1; fi
 
 compose-build: require-clean
-	docker compose --project-directory $(CONTROLLER_DIR) -f $(CONTROLLER_DIR)/docker-compose.yml build
+	docker compose --project-directory $(CONTROLLER_DIR) \
+		-f $(CONTROLLER_DIR)/docker-compose.yml \
+		-f $(CONTROLLER_DIR)/docker-compose.build.yml build
 
 image-scan:
 	python3 $(CONTROLLER_DIR)/scripts/image_scan.py \
 		--archive "$(IMAGE_ARCHIVE)" \
 		--output-dir "$(IMAGE_SCAN_DIR)" \
 		--trivy "$(TRIVY)"
+
+image-push: require-clean
+	@test -n "$(IMAGE)" || { echo "set IMAGE to the reviewed GHCR repository" >&2; exit 1; }
+	docker buildx build --platform $(IMAGE_ARCHES) \
+		--tag $(IMAGE):$(VERSION) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg SOURCE_REVISION=$(SOURCE_REVISION) \
+		--build-arg SOURCE_DATE=$(SOURCE_DATE) \
+		--build-arg SOURCE_DATE_EPOCH=$(SOURCE_DATE_EPOCH) \
+		--sbom=true --provenance=mode=max \
+		--push \
+		--file $(CONTROLLER_DIR)/Dockerfile .
 
 check: fmt-check vet test packaging-test build
 

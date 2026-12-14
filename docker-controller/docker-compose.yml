@@ -1,14 +1,6 @@
 services:
   k7-controller:
-    build:
-      context: ..
-      dockerfile: docker-controller/Dockerfile
-      args:
-        VERSION: ${VERSION:-dev}
-        SOURCE_REVISION: ${SOURCE_REVISION:?Run make compose-build or set an exact source revision}
-        SOURCE_DATE: ${SOURCE_DATE:?Run make compose-build or set a reproducible source date}
-        SOURCE_DATE_EPOCH: ${SOURCE_DATE_EPOCH:?Run make compose-build or set a source timestamp}
-    image: k7-controller:local
+    image: ${K7_IMAGE:-k7-controller:local}
     network_mode: host
     restart: unless-stopped
     stop_grace_period: 20s

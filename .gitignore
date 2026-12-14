@@ -13,6 +13,7 @@ local.properties
 *.yaml
 *.yml
 !.github/**/*.yml
+!docker-controller/docker-compose*.yml
 .env
 profiles.json
 lightning_schedule.json

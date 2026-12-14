@@ -23,13 +23,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 CONTROLLER = ROOT / "docker-controller"
 DOCKERFILE = CONTROLLER / "Dockerfile"
 COMPOSE = CONTROLLER / "docker-compose.yml"
+COMPOSE_BUILD = CONTROLLER / "docker-compose.build.yml"
 IGNORE = ROOT / ".dockerignore"
 MAIN = CONTROLLER / "cmd" / "k7-controller" / "main.go"
 MAKEFILE = ROOT / "Makefile"
 IMAGE_SCAN_SCRIPT = CONTROLLER / "scripts" / "image_scan.py"
 
 
-def compose_config(*, http_host: str | None) -> subprocess.CompletedProcess[str]:
+def compose_config(*, http_host: str | None, build_overlay: bool = True) -> subprocess.CompletedProcess[str]:
     docker = shutil.which("docker")
     if docker is None:
         raise unittest.SkipTest("Docker Compose is required for Compose regression checks")
@@ -39,7 +40,7 @@ def compose_config(*, http_host: str | None) -> subprocess.CompletedProcess[str]
         "HTTP_HOST", "HTTP_PORT", "DATA_PATH", "SECRETS_PATH", "K7_HOST", "K7_PORT",
         "K7_BIND_IP", "K7_CONNECT_TIMEOUT", "K7_RESPONSE_TIMEOUT", "TZ", "LOG_LEVEL",
         "VERSION", "SOURCE_REVISION", "SOURCE_DATE", "SOURCE_DATE_EPOCH", "SECURITY_MODE",
-        "TLS_CERT_FILE", "TLS_KEY_FILE", "ADMIN_PASSWORD_FILE", "TRUSTED_PROXY_CIDRS",
+        "TLS_CERT_FILE", "TLS_KEY_FILE", "ADMIN_PASSWORD_FILE", "TRUSTED_PROXY_CIDRS", "K7_IMAGE",
     ):
         env.pop(key, None)
     env.update(
@@ -52,13 +53,18 @@ def compose_config(*, http_host: str | None) -> subprocess.CompletedProcess[str]
             "TLS_CERT_FILE": "/tmp/controller.crt",
             "TLS_KEY_FILE": "/tmp/controller.key",
             "ADMIN_PASSWORD_FILE": "/tmp/admin-password",
+            "K7_IMAGE": "k7-controller:local",
         }
     )
     if http_host is not None:
         env["HTTP_HOST"] = http_host
 
+    command = [docker, "compose", "--env-file", os.devnull, "-f", str(COMPOSE)]
+    if build_overlay:
+        command.extend(("-f", str(COMPOSE_BUILD)))
+    command.extend(("config", "--format", "json"))
     return subprocess.run(
-        [docker, "compose", "--env-file", os.devnull, "-f", str(COMPOSE), "config", "--format", "json"],
+        command,
         cwd=CONTROLLER,
         env=env,
         text=True,
@@ -162,13 +168,20 @@ class PackagingRegressionTests(unittest.TestCase):
                 self.assertTrue((ROOT / source).is_file())
                 self.assertIn(source.split("/")[0], dockerfile)
 
+    def test_runtime_compose_does_not_require_build_metadata(self) -> None:
+        result = compose_config(http_host="192.0.2.10", build_overlay=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        service = json.loads(result.stdout)["services"]["k7-controller"]
+        self.assertEqual(service["image"], "k7-controller:local")
+        self.assertNotIn("build", service)
+
     def test_compose_fails_closed_without_http_host(self) -> None:
         result = compose_config(http_host=None)
         self.assertNotEqual(result.returncode, 0, "Compose must reject an unset HTTP_HOST")
         self.assertIn("HTTP_HOST", result.stderr)
 
     def test_runtime_contract_timeout_health_storage_and_host_network(self) -> None:
-        result = compose_config(http_host="192.0.2.10")
+        result = compose_config(http_host="192.0.2.10", build_overlay=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         service = json.loads(result.stdout)["services"]["k7-controller"]
         self.assertEqual(service["network_mode"], "host")
@@ -260,6 +273,10 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("IMAGE_SCAN_DIR ?= $(CONTROLLER_DIR)/build/image-scan", make)
         self.assertIn("TRIVY ?= trivy", make)
         self.assertIn("scripts/image_scan.py", make)
+        self.assertIn("image-push: require-clean", make)
+        self.assertIn("--tag $(IMAGE):$(VERSION)", make)
+        self.assertIn("--push", make)
+        self.assertIn('test -n "$(IMAGE)"', make)
         self.assertTrue(IMAGE_SCAN_SCRIPT.is_file())
         self.assertIn('--archive "$(IMAGE_ARCHIVE)"', make)
         self.assertIn('--output-dir "$(IMAGE_SCAN_DIR)"', make)
@@ -297,6 +314,8 @@ class ReleasePackagingTests(unittest.TestCase):
 
     def test_compose_keeps_host_network_and_hardened_runtime(self) -> None:
         text = COMPOSE.read_text()
+        self.assertIn("image: ${K7_IMAGE:-k7-controller:local}", text)
+        self.assertNotIn("build:", text)
         for marker in (
             "network_mode: host",
             'HTTP_HOST: ${HTTP_HOST:?Set HTTP_HOST',
