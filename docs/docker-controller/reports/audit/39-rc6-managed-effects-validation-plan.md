@@ -1,8 +1,10 @@
 # RC7 prioritized managed-effects validation
 
-Status: RC6 remains deployed. RC7 source passes make check, Go race tests, and
-20 desktop/mobile browser cases. RC7 AMD64 image build and physical validation
-are pending. No physical writes have been issued.
+Status: RC6 remains deployed and healthy. RC7 source commit d819fba passes
+make check, Go race tests, and 20 desktop/mobile browser cases. The native AMD64
+image is built and has passed an isolated startup/health smoke. Physical
+validation and deployment await one consolidated owner authorization. No lamp
+writes have been issued.
 
 ## Existing evidence and limits
 
@@ -99,6 +101,28 @@ restore require separate physical-write authorization. Restoration uses at
 most one ALL_SET per explicit attempt, only when fresh READ_ALL shows a
 mismatch; uncertain outcomes require a new read and explicit retry.
 
+## RC7 build and automated checks
+
+- Source: d819fbae5ad0cd36d0650dec4c508a1cb9f50910; image version
+  rc7-d819fba. Build ran on VM 111's native x86_64 Buildx builder with SBOM
+  and provenance enabled.
+- AMD64 manifest: sha256:cfaf384cb025d699fcf4adeb65ace2b1680c8eb0b475754cf34155c5080c83e3
+- Image config: sha256:5228fdfa620a973f1b15a9d0c640567646f44350c0a11e577c18c1175ccdd188
+- OCI index: sha256:9efaf2b3c85ae184dc3de7d8b392a99023911676e32e32ad2d6ac5281852ea1c
+- OCI archive SHA-256: 8f4007d98e76c364306e4f5154ae948759d03f7135b8243c194d5385fb4549ad
+- make check and make test-race passed. Playwright passed 20/20 desktop and
+  mobile cases. Packaging tests had one Buildx/daemon-dependent skip.
+- Trivy 0.77 vulnerability scan of the exact AMD64 image found zero
+  vulnerabilities. The repository image-scan wrapper requires both amd64 and
+  arm64, so it was not used for this AMD64-only qualification. No ARM64
+  qualification was performed.
+- Isolated local Docker smoke used the AMD64 image under emulation on an ARM64
+  Docker Desktop host, network_mode none, UID/GID 10001, read-only root, and
+  temporary data/secrets. Docker health was healthy; liveness/readiness and UI
+  returned 200; unauthenticated controller status returned 401. K7 target was
+  loopback port 1, so physical lamp access was impossible. This is not a native
+  VM startup test or physical validation.
+
 ## Operational suitability
 
 - Native Auto remains the lamp-owned normal schedule mode.
@@ -115,8 +139,17 @@ mismatch; uncertain outcomes require a new read and explicit retry.
   connectivity failure. Do not treat these effects as suitable for unattended
   operation without separate failure-recovery evidence.
 
-RC6 image and persistent data remain the rollback baseline. RC7 must use a
-separate data copy for supervised validation. No RC7 image has been deployed.
-Request one consolidated owner authorization after the native AMD64 image and
-automated verification evidence are complete. Until then, do not deploy RC7 or
-send physical lamp writes.
+RC6 revision 07769f2 remains running and healthy on VM 111. The RC7 image is
+loaded in the VM image store under its separate rc7-d819fba tag; no RC7
+container is running there. Keep the existing RC6 Compose file and
+/var/lib/k7-controller/data unchanged. If deployment is approved, use a
+separate RC7 data copy. Rollback is stopping RC7 and starting RC6 again with
+the existing Compose file, RC6 image, and original data; do not point RC6 at
+RC7 data. The current native-first observation was not interrupted by the
+build or local smoke; record any approved version cutover as an observation
+interruption.
+
+Request one consolidated authorization before deploying RC7 on VM 111 or
+sending any physical lamp writes. Authorization should cover the managed-entry
+schedule-derived output, Lunar, Siesta, Seasonal Shift, Smooth Ramp, and the
+single guarded Auto restoration when needed. Until then, RC6 remains active.
