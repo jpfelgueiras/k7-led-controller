@@ -2,7 +2,7 @@ name: Docker Controller
 
 on:
   push:
-    branches: [master, release/**]
+    branches: [master]
     paths:
       - 'docker-controller/**'
       - 'shared-ui/**'
