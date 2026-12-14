@@ -209,10 +209,26 @@ The source establishes the steady-state behaviors below. “Immediate call” re
 `GET /api/lamp/schedule` requires authentication and returns a fresh complete
 physical schedule and the saved controller schedule, their revision digests,
 and whether model, all 24 rows, manual values, and mode match. It does not
-replace local state. `POST /api/lamp/schedule` additionally requires CSRF and
+replace local state. While a native restoration is pending, it also returns
+the persisted `restore_target` and `restore_target_digest`.
+`POST /api/lamp/schedule` additionally requires CSRF and
 the reviewed `saved_digest`, `physical_digest`, and
 `confirm_utc_clock_write: true`. The app command owner checks both revisions
 and model, rejects an active timed mode or Preview, and rechecks the host clock
 before sending the single-attempt ALL_SET. The supplied time is the live UTC
 time. A send response leaves acknowledgement false. Read the schedule
 separately to verify the result and investigate any uncertain write.
+
+`POST /api/lamp/restore-native` requires authentication, CSRF, a fresh
+`restore_target_digest`, a fresh `physical_digest`, and
+`confirm_utc_clock_write: true`. It is only valid when native policy has a
+persisted physical restoration pending and no managed effect is active. The
+app rechecks the model, saved target, current physical digest, and valid host
+clock. If READ_ALL already shows exact Auto, schedule, and manual values, it
+clears pending without writing. Otherwise it sends one ALL_SET with the
+persisted target, Auto mode, and fresh UTC, then performs READ_ALL. The response
+reports `verified: true` only after exact physical model, Auto, 24-row schedule,
+and six manual-register verification. If the send/readback is uncertain or
+differs, `restoration_pending` stays persisted and visible in operation status;
+there is no automatic ALL_SET retry. A later attempt requires a fresh read and
+explicit confirmation.

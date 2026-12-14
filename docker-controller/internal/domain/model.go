@@ -141,10 +141,20 @@ type TimedMode struct {
 	Intensity uint8         `json:"intensity"`
 }
 
+// NativeRestoreTarget captures the persisted schedule and manual registers
+// before the controller temporarily takes ownership of lamp output.
+type NativeRestoreTarget struct {
+	Model    DeviceModel `json:"device"`
+	Schedule Schedule    `json:"schedule"`
+	Manual   Channels    `json:"manual"`
+}
+
 type RuntimeState struct {
-	ManualOutput     *Channels `json:"manual_output,omitempty"`
-	SmoothRampActive bool      `json:"smooth_ramp_active"`
-	RampConsent      bool      `json:"ramp_consent"`
+	ManualOutput         *Channels            `json:"manual_output,omitempty"`
+	SmoothRampActive     bool                 `json:"smooth_ramp_active"`
+	RampConsent          bool                 `json:"ramp_consent"`
+	NativeRestorePending bool                 `json:"native_restore_pending,omitempty"`
+	NativeRestoreTarget  *NativeRestoreTarget `json:"native_restore_target,omitempty"`
 	// LunarActive preserves the ESP32's explicitly active Lunar task state,
 	// independently of the automatic configuration and stop override.
 	LunarActive  bool       `json:"lunar_active"`
@@ -194,6 +204,13 @@ func (s Snapshot) Validate() error {
 	}
 	if err := s.Runtime.ValidateForModel(s.Config.Model); err != nil {
 		return err
+	}
+	if s.Runtime.NativeRestorePending {
+		target := s.Runtime.NativeRestoreTarget
+		if s.Config.OutputPolicy.Effective() != OutputNative || !s.ScheduleKnown || target == nil ||
+			target.Model != s.Config.Model || target.Schedule != s.Config.BaseSchedule || target.Manual != s.ManualChannels {
+			return errors.New("pending native restoration requires the original model, schedule, and manual values to remain unchanged")
+		}
 	}
 	return nil
 }
@@ -280,6 +297,20 @@ func (r RuntimeState) ValidateForModel(model DeviceModel) error {
 	if r.ManualOutput != nil {
 		if err := r.ManualOutput.ValidateForModel(model); err != nil {
 			return fmt.Errorf("manual output: %w", err)
+		}
+	}
+	if r.NativeRestorePending && r.NativeRestoreTarget == nil {
+		return errors.New("native restoration cannot be pending without a saved target")
+	}
+	if target := r.NativeRestoreTarget; target != nil {
+		if target.Model != model {
+			return errors.New("native restoration target model differs from configured model")
+		}
+		if err := target.Schedule.ValidateForModel(target.Model); err != nil {
+			return fmt.Errorf("native restoration schedule: %w", err)
+		}
+		if err := target.Manual.ValidateForModel(target.Model); err != nil {
+			return fmt.Errorf("native restoration manual channels: %w", err)
 		}
 	}
 	return nil

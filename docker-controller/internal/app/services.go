@@ -318,6 +318,8 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 		return a.readPhysicalSchedule(ctx)
 	case "lamp.schedule.write":
 		return a.writePhysicalSchedule(ctx, body)
+	case "lamp.restore.native":
+		return a.restoreNativeAuto(ctx, body)
 	case "lamp.read":
 		state, err := a.lamp.ReadState(ctx)
 		if err != nil {

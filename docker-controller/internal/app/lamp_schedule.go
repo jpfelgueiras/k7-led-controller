@@ -57,11 +57,18 @@ func (a *Application) readPhysicalSchedule(ctx context.Context) (any, error) {
 	a.physicalStale = false
 	a.mu.Unlock()
 	saved := lampScheduleData(snapshot.Config.Model, snapshot.Runtime.ManualOutput == nil, snapshot.Config.BaseSchedule, snapshot.ManualChannels)
-	return map[string]any{
+	result := map[string]any{
 		"physical": physical, "physical_digest": physical.digest(), "observed_at": state.ObservedAt,
 		"saved": saved, "saved_digest": saved.digest(), "schedule_known": snapshot.ScheduleKnown,
 		"matches_saved": snapshot.ScheduleKnown && physical == saved,
-	}, nil
+		"restoration_pending": snapshot.Runtime.NativeRestorePending,
+	}
+	if target := snapshot.Runtime.NativeRestoreTarget; target != nil {
+		restore := lampScheduleData(target.Model, true, target.Schedule, target.Manual)
+		result["restore_target"] = restore
+		result["restore_target_digest"] = restore.digest()
+	}
+	return result, nil
 }
 
 func (a *Application) writePhysicalSchedule(ctx context.Context, body map[string]json.RawMessage) (any, error) {
