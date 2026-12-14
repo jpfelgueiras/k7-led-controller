@@ -43,6 +43,66 @@ vulnerabilities and secrets. ARM64 qualification is deferred.
   down and deleted. The VM configuration, disk, cloud-init volume and
   snapshot were verified absent. RC4 and RC5 remained live on VM 111.
 
+## Supervised physical validation
+
+On 14 December, the owner confirmed white, blue, green, violet on the
+UV-labelled slot, cyan and red in wire order. Each used a single 2% channel
+and returned visually to off. White was confirmed with Preview and the other
+slots with bounded Hand pulses and a guarded zero restore. The first cyan
+Hand attempt timed out, followed by a confirmed zero restoration and one
+successful supervised retry. Visual colour does not measure wavelength.
+
+RC5 wrote a 1% red test value to the 02:00 row in Manual with zero manual
+values, then restored the original schedule in Auto with all six manual
+registers at 50. Both single-attempt ALL_SET frames carried fresh UTC fields
+at 08:43:39 and 08:43:51 UTC respectively. Independent physical reads verified
+all 24 rows, mode and manual values after each write. READ_ALL does not report
+the lamp clock, and the control replies do not establish acknowledgement.
+
+With the write relay stopped, the physical Wi-Fi link was disconnected.
+RC5 stayed ready and the authenticated lamp read returned 503. RC5 reported
+the lamp disconnected on its regular probe, and Ethernet retained the
+management default route. The previous RC4 supervisor left its nftables guard
+in place when route withdrawal lagged. RC5's cleanup verified disconnection,
+route withdrawal and management routing before clearing that guard. The
+read-only supervisor then associated again and RC5 restarted against its
+persisted data. Authenticated physical readback again matched Auto, all 24
+rows and the six manual values. This exercises the combined controller restart
+and physical reassociation with output blocked.
+
+With RC4 and both RC5 instances stopped from 08:46:34 UTC, the read-only
+Wi-Fi guard remained active. A passive 08:47–09:02 capture across the 09:00
+schedule point recorded no outbound lamp TCP traffic. The three inbound
+packets had no payload and were TCP connection closes. The owner had
+observed the lamp remain lit after Wi-Fi was disconnected, with a possible
+gradual brightness change.
+
+## Native Auto fallback
+
+The pre-Maintenance READ_ALL reported Auto with six manual registers at 50.
+The later read reported Manual with six zero registers and the same 24 rows.
+Maintenance entry and expiry each sent Hand (`0x1005`). Neither sent the
+ESP32's separate Change Mode to Auto (`0x1004`, payload `01`). The owner
+observed intensity restoration at expiry. The later Manual read confirms that
+the original Auto baseline was absent afterward. There is no immediate
+post-command mode read to identify which Hand frame caused the change.
+
+RC5 sends Preview (`0x1006`) for the lease itself and reconciles the output
+with Hand at expiry or cancellation. Feed, Maintenance and scheduled effects
+also use Hand to apply desired output. The native schedule can remain stored
+while the lamp runs in Manual. A stopped controller, lost link or host power
+failure can therefore leave the lamp holding its last output. A graceful
+return to native Auto may be possible using the ESP32's Change Mode frame,
+which carries only the mode byte. Its effect and retention on this lamp still
+need separately authorized testing and physical readback. Native Auto with a transient Preview could preserve fallback during
+an outage if the lamp preserves Auto and resumes its own schedule. Verify that
+behavior before relying on it, including native schedule ticks, Wi-Fi loss
+and loss of controller power. Longer effects must account for native schedule
+ticks replacing a Preview. A final mode change can only help when the link
+and controller survive long enough to send it. Also verify the native
+schedule against the lamp clock across timezone and DST changes, since the
+controller evaluates schedules in local time and ALL_SET carries UTC.
+
 ## Future work
 
 After operational stability, prioritize Temperature Adaptive Lighting and
