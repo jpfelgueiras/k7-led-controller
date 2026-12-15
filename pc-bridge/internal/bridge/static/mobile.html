@@ -520,7 +520,7 @@ dialog.fr-dialog .fr-skip { padding:4px 0; background:none; border:none; color:v
     <div id="sliderRows"></div>
     <div class="apply-row">
       <button class="btn-apply" onclick="saveManual()">Apply to Lamp</button>
-      <button class="btn-apply" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>
+      <div data-k7-ui-slot="preview-controls"></div>
     </div>
   </div>
 </div>
@@ -910,15 +910,14 @@ let channelBrightness = {};
 const CHANNEL_CAPS_KEY = 'k7-channelCaps';
 const hiddenChannels = new Set();
 function readChannelCapPrefs() {
-  try { const value = JSON.parse(localStorage.getItem(CHANNEL_CAPS_KEY) || '{}'); return value && typeof value === 'object' ? value : {}; }
-  catch(_) { return {}; }
+  return window.K7UIExtensions.call('channelPreferences')?.caps || {};
 }
 function persistChannelCap(ch) {
-  const all = readChannelCapPrefs();
-  all[cfg.device] = {...(all[cfg.device] || {}), [ch]: channelBrightness[ch]};
-  localStorage.setItem(CHANNEL_CAPS_KEY, JSON.stringify(all));
+  window.K7UIExtensions.call('saveChannelPreferences', cfg.device, channelBrightness, [...hiddenChannels]);
 }
-function persistHiddenChannels() { localStorage.setItem('k7-hiddenChannels', JSON.stringify([...hiddenChannels])); }
+function persistHiddenChannels() {
+  window.K7UIExtensions.call('saveChannelPreferences', cfg.device, channelBrightness, [...hiddenChannels]);
+}
 // Master + colour sliders start locked so scrolling can't nudge them; the
 // choice is remembered between sessions (defaults to locked when unset).
 let slidersLocked = localStorage.getItem('k7-slidersLocked') !== '0';
@@ -938,7 +937,6 @@ let lastLampReadAt = '';
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
 const DEFAULT_CAPABILITIES = {
-  physical_schedule: false,
   read_lamp: true,
   push_schedule: true,
   manual_preview: true,
@@ -973,7 +971,8 @@ const DEFAULT_STATUS = {
 
 function cap(name) {
   if (name.includes('|')) return name.split('|').some(part => cap(part.trim()));
-  if (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status')
+  if (window.K7UIExtensions.has('request') &&
+      (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status'))
     return platformInfo.capabilities?.[name] === true;
   return platformInfo.capabilities?.[name] !== false;
 }
@@ -997,6 +996,16 @@ function openWifiSettings() {
 async function onDeviceChange() {
   const previous = cfg.device || 'k7mini';
   const device = document.getElementById('deviceSel').value;
+  if (!window.K7UIExtensions.has('deviceChange')) {
+    cfg.device = device;
+    api('POST', '/api/config', {device: cfg.device}).catch(() => {});
+    resetCaps();
+    buildSliders();
+    buildChannelCaps();
+    buildNowBars();
+    if (document.getElementById('schedCollapse').classList.contains('open')) buildSchedTable();
+    return;
+  }
   try {
     const extensionDevice = await window.K7UIExtensions.call('deviceChange', {device, previous, label:DEVICES[device].label});
     if (extensionDevice === false) { document.getElementById('deviceSel').value = previous; return; }
@@ -1036,7 +1045,8 @@ async function loadCapabilities() {
     };
     void window.K7UIExtensions.call('capabilitiesLoaded', platformInfo);
   } catch(_) {
-    if (_?.status === 401) throw _;
+    if (window.K7UIExtensions.has('request') || _?.status === 401) throw _;
+    platformInfo = {platform:'esp32', transport:'controller', capabilities:{...DEFAULT_CAPABILITIES}};
   }
   applyCapabilityUI();
 }
@@ -1466,7 +1476,7 @@ function buildPushBase() {
   return schedule.map(row => {
     const r = [row[0], row[1]];
     chList.forEach((ch, ci) => {
-      if (hiddenChannels.has(ch)) { r.push(0); return; }
+      if (channelVisibilityEnabled() && hiddenChannels.has(ch)) { r.push(0); return; }
       const cap = channelBrightness[ch] ?? 100;
       r.push(Math.min(100, Math.round((row[2 + ci] || 0) * cap / peaks[ci])));
     });
@@ -1476,18 +1486,20 @@ function buildPushBase() {
 }
 
 function buildManualPersisted() {
-  const out = Array(6).fill(0);
-  chs().forEach((ch, i) => {
-    out[i] = hiddenChannels.has(ch) ? 0 : Math.min(100, Math.round((manual[i] || 0) * (channelBrightness[ch] ?? 100) / 100));
-  });
-  return out;
+  return window.K7UIExtensions.call('manualPayload', manual, chs(),
+    channelBrightness, [...hiddenChannels]) || manual;
 }
-function buildManualPreview() { return buildManualPersisted(); }
+function buildManualPreview() { return manual; }
 
 let activePreviewLease = null;
 let previewRequestVersion = 0;
-async function sendPreviewLease(channels) {
-  return window.K7UIExtensions.call('preview', channels);
+async function sendPreviewLease(channels, kind = 'manual', alreadyScaled = false) {
+  const prepared = window.K7UIExtensions.call('previewPayload', kind, channels,
+    {device:cfg.device, channels:chs(), caps:channelBrightness,
+      hidden:[...hiddenChannels], schedule, alreadyScaled});
+  if (Array.isArray(prepared)) channels = prepared;
+  if (window.K7UIExtensions.has('preview')) return window.K7UIExtensions.call('preview', channels);
+  return api('POST', '/api/preview', {channels});
 }
 
 
@@ -1504,6 +1516,7 @@ function capEffective(ch) {
 function buildChannelCaps() {
   const el = document.getElementById('chanCaps');
   if (!el) return;
+  const visibility = channelVisibilityEnabled();
   el.innerHTML = chs().map((ch, i) => {
     const c   = CH[ch];
     const eff = capEffective(ch);
@@ -1511,7 +1524,7 @@ function buildChannelCaps() {
     return `<div class="ch-row">
       <div class="ch-swatch" style="background:${c.css}"></div>
       <span class="ch-name">${c.label}</span>
-      <button class="visibility-toggle${hidden ? ' off' : ''}" type="button" title="Show/hide this channel" aria-pressed="${!hidden}" onclick="toggleChannelVisibility('${ch}')">${hidden ? '○' : '◉'}</button>
+      ${visibility ? `<button class="visibility-toggle${hidden ? ' off' : ''}" type="button" title="Show/hide this channel" aria-pressed="${!hidden}" onclick="toggleChannelVisibility('${ch}')">${hidden ? '○' : '◉'}</button>` : ''}
       <input type="range" class="ch-slider" min="0" max="100" value="${eff}"
              style="accent-color:${c.css};--ch-color:${c.css}"
              oninput="onCapSlider(${i}, this.value)">
@@ -1522,9 +1535,14 @@ function buildChannelCaps() {
 }
 
 function toggleChannelVisibility(ch) {
+  if (!channelVisibilityEnabled()) return;
   if (hiddenChannels.has(ch)) hiddenChannels.delete(ch); else hiddenChannels.add(ch);
   persistHiddenChannels();
   buildChannelCaps(); updateChart(); updateNowBars();
+}
+
+function channelVisibilityEnabled() {
+  return window.K7UIExtensions.call('channelVisibilityEnabled') === true;
 }
 
 // Keep cap slider positions in sync when master changes (display only).
@@ -2070,6 +2088,7 @@ async function toggleFeed() {
       const duration  = parseInt(document.getElementById('feedDuration').value)  || 15;
       const intensity = parseInt(document.getElementById('feedIntensity').value) || 80;
       await api('POST', '/api/feed/start', { duration, intensity });
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startFeedCountdown(duration * 60);
       await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     }
   } catch(e) { setFeedBtn(on); setErr(e.message); }
@@ -2088,6 +2107,7 @@ async function toggleMaintenance() {
       const intensity = parseInt(document.getElementById('maintenanceIntensity').value) || 70;
       await api('POST', '/api/maintenance/start', { duration, intensity });
       clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0); setFeedBtn(false);
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startMaintenanceCountdown(duration * 60, intensity);
       await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     }
   } catch(e) { setMaintenanceBtn(on); setErr(e.message); }
@@ -2319,8 +2339,7 @@ function onPresetChange() {
   if(v.startsWith('preset:'))       p = presets[v.slice(7)];
   else if(v.startsWith('profile:')) p = savedProfiles[v.slice(8)];
   if(!p) return;
-  if(p.device && p.device !== cfg.device) { setErr(`Profile is for ${p.device}; reconcile the controller model before loading it.`); return; }
-  if(p.device && p.device !== cfg.device) { setErr(`Profile is for ${p.device}; reconcile the controller model before loading it.`); return; }
+  if(window.K7UIExtensions.call('profileDeviceMatches', p, cfg.device) === false) return;
   if(p.schedule) schedule = p.schedule.map(r => Array.isArray(r)?r:Object.values(r));
   if(p.manual)   manual   = p.manual;
   resetCaps();
@@ -3010,15 +3029,14 @@ function stopPlayDay() {
   document.getElementById('playBtn').textContent = '▶ Play day';
   document.getElementById('playBtn').classList.remove('play-active');
   if (mobileChart) mobileChart.update('none');
-  cancelActivePreview().catch(() => {});
+  if (window.K7UIExtensions.has('cancelPreview')) cancelActivePreview().catch(() => {});
+  else pushSchedule().catch(() => {});
 }
 function sendPlayPreviewMins(mins) {
-  const chs = DEVICES[cfg.device]?.channels || DEVICES.k7mini.channels;
-  const channels = Array.from({length: 6}, (_, i) => {
-    if (i >= chs.length) return 0;
-    return hiddenChannels.has(chs[i]) ? 0 : previewValueAtMins(mins, chs[i], i);
-  });
-  return sendPreviewLease(channels);
+  const activeChannels = DEVICES[cfg.device]?.channels || DEVICES.k7mini.channels;
+  const channels = Array.from({length: 6}, (_, i) =>
+    i < activeChannels.length ? effectiveChartValueAtMins(mins, activeChannels[i], i) : 0);
+  return sendPreviewLease(channels, 'schedule', true);
 }
 
 // Per-channel cap expressed as a multiplier on the base schedule. 1.0 when the
@@ -3098,7 +3116,8 @@ function updateChart() {
   if (!mobileChart) return;
   const chs   = DEVICES[cfg.device]?.channels || DEVICES.k7mini.channels;
   const light = document.documentElement.getAttribute('data-theme') === 'light';
-  const datasets = chs.filter(ch => !hiddenChannels.has(ch)).map(ch => {
+  const visibleChannels = chs.filter(ch => !channelVisibilityEnabled() || !hiddenChannels.has(ch));
+  const datasets = visibleChannels.map(ch => {
     const ci = chs.indexOf(ch);
     const [r,g,b] = CH[ch].rgb;
     const lineColor = (ch === 'white' && light) ? '#888888' : CH[ch].css;
@@ -3266,7 +3285,7 @@ function toggleTheme() {
   const extensionInit = await window.K7UIExtensions.call('initialize');
   if (extensionInit === false) return;
   if (extensionInit && extensionInit.platform) platformInfo = extensionInit;
-  try { JSON.parse(localStorage.getItem('k7-hiddenChannels') || '[]').forEach(ch => hiddenChannels.add(ch)); } catch(_) {}
+  (window.K7UIExtensions.call('channelPreferences')?.hidden || []).forEach(ch => hiddenChannels.add(ch));
   const savedTheme = localStorage.getItem('k7-theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
   document.getElementById('themeBtn').textContent = savedTheme === 'light' ? '🌙' : '☀';
@@ -3290,7 +3309,7 @@ function toggleTheme() {
 window.addEventListener('storage', event => {
   if (event.key === 'k7-hiddenChannels') {
     hiddenChannels.clear();
-    try { JSON.parse(event.newValue || '[]').forEach(ch => hiddenChannels.add(ch)); } catch(_) {}
+    (window.K7UIExtensions.call('channelPreferences')?.hidden || []).forEach(ch => hiddenChannels.add(ch));
     buildChannelCaps(); updateChart(); updateColorStrip();
   }
   if (event.key === CHANNEL_CAPS_KEY) {

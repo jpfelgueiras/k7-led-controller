@@ -36,6 +36,7 @@
         <button id="writeLampSchedule" type="button" class="btn-secondary-custom">Write saved schedule to lamp</button>
       </div>
     </section>`;
+  const previewControls = '<button type="button" class="btn-primary-custom" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>';
 
   function showAuth(message, error = '') {
     const dialog = document.getElementById('dockerAuthDialog');
@@ -65,9 +66,11 @@
     }
     const header = document.querySelector('[data-k7-ui-slot="header"]');
     const settings = document.querySelector('[data-k7-ui-slot="controller-settings"]');
-    if (!header || !settings) throw new Error('Shared UI is missing a required K7 extension slot');
+    const preview = document.querySelector('[data-k7-ui-slot="preview-controls"]');
+    if (!header || !settings || !preview) throw new Error('Shared UI is missing a required K7 extension slot');
     header.innerHTML = '<button id="dockerLogout" type="button" class="hdr-btn">Log out</button>';
     settings.innerHTML = template;
+    preview.innerHTML = previewControls;
     document.body.insertAdjacentHTML('beforeend', authDialog);
     const logout = document.getElementById('dockerLogout');
     logout.addEventListener('click', logoutSession);
@@ -341,6 +344,42 @@
     }
     return true;
   }
+  function manualPayload(values, channels, caps, hidden) {
+    const output = Array(6).fill(0);
+    channels.forEach((channel, index) => {
+      output[index] = hidden.includes(channel) ? 0 :
+        Math.min(100, Math.round((values[index] || 0) * (caps[channel] ?? 100) / 100));
+    });
+    return output;
+  }
+  function previewPayload(kind, values, context) {
+    const output = Array.from(values);
+    const peaks = context.channels.map((_, index) =>
+      Math.max(0, ...context.schedule.map(item => item[2 + index] || 0)));
+    context.channels.forEach((channel, index) => {
+      if (context.hidden.includes(channel)) { output[index] = 0; return; }
+      if (kind === 'manual') {
+        output[index] = Math.min(100, Math.round((values[index] || 0) * (context.caps[channel] ?? 100) / 100));
+      } else if (kind === 'schedule' && !context.alreadyScaled) {
+        output[index] = Math.min(100, Math.round((values[index] || 0) * (context.caps[channel] ?? 100) / Math.max(1, peaks[index])));
+      }
+    });
+    return output;
+  }
+  function channelVisibilityEnabled() { return true; }
+  function channelPreferences() {
+    try {
+      const caps = JSON.parse(localStorage.getItem('k7-channelCaps') || '{}');
+      const hidden = JSON.parse(localStorage.getItem('k7-hiddenChannels') || '[]');
+      return {caps: caps && typeof caps === 'object' ? caps : {}, hidden: Array.isArray(hidden) ? hidden : []};
+    } catch(_) { return {caps:{}, hidden:[]}; }
+  }
+  function saveChannelPreferences(device, caps, hidden) {
+    const prefs = channelPreferences();
+    prefs.caps[device] = {...(prefs.caps[device] || {}), ...caps};
+    localStorage.setItem('k7-channelCaps', JSON.stringify(prefs.caps));
+    localStorage.setItem('k7-hiddenChannels', JSON.stringify(hidden));
+  }
 
   window.K7UIExtensions.register({
     apiVersion:1,
@@ -356,5 +395,11 @@
     capabilityUI,
     nativeFirst,
     readDevice,
+    profileDeviceMatches,
+    manualPayload,
+    previewPayload,
+    channelVisibilityEnabled,
+    channelPreferences,
+    saveChannelPreferences,
   });
 })();

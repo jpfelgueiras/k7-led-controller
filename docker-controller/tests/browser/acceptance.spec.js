@@ -80,6 +80,20 @@ for (const [model, count] of [['k7mini', 3], ['k7pro', 6]]) {
     await blueEye.click();
     await expect(white).toHaveValue('45');
     await expect(blueEye).toHaveClass(/\boff\b/);
+    const previewPayloads = await page.evaluate(() => {
+      manual = [80, 70, 30, 20, 10, 5];
+      const context = {device:cfg.device, channels:DEVICES[cfg.device].channels, caps:channelBrightness,
+        hidden:[...hiddenChannels], schedule:typeof scheduleBase === 'undefined' ? schedule : scheduleBase, alreadyScaled:false};
+      return {
+        persistedManual:buildManualPersisted(),
+        manualPreview:window.K7UIExtensions.call('previewPayload', 'manual', manual, context),
+        schedulePreview:window.K7UIExtensions.call('previewPayload', 'schedule', [46, 0, 24, 25, 26, 27], context),
+      };
+    });
+    expect(previewPayloads.persistedManual[0]).toBe(36);
+    expect(previewPayloads.persistedManual[1]).toBe(0);
+    expect(previewPayloads.manualPreview.slice(0, count)).toEqual([36, 0, 7, 5, 3, 1].slice(0, count));
+    expect(previewPayloads.schedulePreview.slice(0, count)).toEqual([45, 0, 24, 25, 26, 27].slice(0, count));
     const before = (await api(page, '/api/state')).data;
     expect(before.schedule).toEqual(schedule);
 
@@ -310,6 +324,7 @@ test('shared UI keeps its platform path when no extension is registered', async 
       static register() {}
       update() {}
       destroy() {}
+      resize() {}
       getDatasetMeta() { return { data: [] }; }
     }
     NativeChartStub.defaults = { font: {} };
@@ -322,4 +337,103 @@ test('shared UI keeps its platform path when no extension is registered', async 
   expect(await page.evaluate(() => window.K7UIExtensions.call('initialize'))).toBeUndefined();
   await expect(page.locator('#authDialog')).toHaveCount(0);
   await expect(page.locator('#operationPolicyPanel')).toHaveCount(0);
+});
+
+async function openWithoutExtension(page, controller) {
+  await page.route('**/static/docker-ui.js', route => route.fulfill({
+    status: 200, contentType: 'text/javascript', body: '',
+  }));
+  await page.route('**/static/docker-ui.css', route => route.fulfill({
+    status: 200, contentType: 'text/css', body: '',
+  }));
+  await page.addInitScript(() => {
+    if (typeof Chart !== 'undefined') return;
+    class NativeChartStub {
+      constructor(_context, config = {}) { this.data = config.data || {}; this.options = config.options || {}; }
+      static register() {}
+      update() {}
+      destroy() {}
+      resize() {}
+      getDatasetMeta() { return { data: [] }; }
+    }
+    NativeChartStub.defaults = { font: {} };
+    window.Chart = NativeChartStub;
+  });
+  await page.goto(controller.url);
+  await expect(page.locator('#statusMsg')).toBeVisible();
+}
+
+test('native fallback preserves capability, output, schedule, Preview and restoration behavior', async ({ page, controller, isMobile }) => {
+  await openWithoutExtension(page, controller);
+  const result = await page.evaluate(async () => {
+    const calls = [];
+    api = async (method, url, body) => { calls.push({method, url, body}); return {}; };
+    const nativeApi = api;
+    api = async () => { throw new Error('offline'); };
+    await loadCapabilities();
+    const capabilities = {platform:platformInfo.platform, logs:cap('logs'), physicalSchedule:cap('physical_schedule'), outputStatus:cap('output_status')};
+    api = nativeApi;
+
+    cfg.device = 'k7mini';
+    const channels = DEVICES[cfg.device].channels;
+    channelBrightness[channels[0]] = 50;
+    scheduleBase = Array.from({length:24}, (_, hour) => [hour, 0, 100, 100, 100, 0, 0, 0]);
+    schedule = scheduleBase.map(row => [...row]);
+    manual = [80, 70, 60, 0, 0, 0];
+    const manualOutput = buildManualPersisted();
+    const scheduleOutput = buildPushBase()[0];
+    await sendPreviewLease(manual, 'manual');
+    const manualPreview = calls.at(-1);
+    await sendPlayPreviewMins(0);
+    const schedulePreview = calls.at(-1);
+    stopPlayDay();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return {capabilities, manualOutput, scheduleOutput, manualPreview, schedulePreview,
+      restored: calls.some(call => call.url === '/api/push')};
+  });
+  expect(result.capabilities).toEqual({platform:'esp32', logs:true, physicalSchedule:true, outputStatus:true});
+  expect(result.manualOutput[0]).toBe(80);
+  expect(result.scheduleOutput[2]).toBe(50);
+  expect(result.manualPreview.body.channels[0]).toBe(80);
+  expect(result.schedulePreview.body.channels[0]).toBe(isMobile ? 50 : 100);
+  if (await page.locator('#chanCaps').count()) await expect(page.locator('.visibility-toggle')).toHaveCount(0);
+  expect(result.restored).toBe(true);
+});
+
+test('native fallback retains timed-mode countdowns and device/profile workflows', async ({ page, controller, isMobile }) => {
+  await openWithoutExtension(page, controller);
+  const result = await page.evaluate(async (isMobile) => {
+    const calls = [];
+    api = async (method, url, body) => { calls.push({method, url, body}); return {}; };
+    setFeedBtn(false);
+    document.getElementById('feedDuration').value = '1';
+    await toggleFeed();
+    const feed = {remaining:feedRemaining, interval:feedCountdownInterval};
+
+    setMaintenanceBtn(false);
+    document.getElementById('maintenanceDuration').value = '1';
+    await toggleMaintenance();
+    const maintenance = {remaining:maintenanceRemaining, interval:maintenanceCountdownInterval, feedRemaining};
+
+    document.getElementById('deviceSel').value = 'k7pro';
+    await onDeviceChange();
+    const selectedDevice = cfg.device;
+    savedProfiles = {legacy:{device:'k7mini', scheduleBase:Array.from({length:24}, (_, hour) => [hour,0,10,20,30,0,0,0]), manual:[11,12,13,0,0,0]}};
+    const preset = document.getElementById('presetSel');
+    const option = document.createElement('option');
+    option.value = isMobile ? 'profile:legacy' : 'saved:legacy';
+    option.textContent = 'Legacy profile';
+    preset.append(option);
+    preset.value = option.value;
+    onPresetChange();
+    return {feed, maintenance, selectedDevice, loadedManual:manual[0], calls};
+  }, isMobile);
+  expect(result.feed.remaining).toBe(60);
+  expect(result.feed.interval).not.toBeNull();
+  expect(result.maintenance.remaining).toBe(60);
+  expect(result.maintenance.interval).not.toBeNull();
+  expect(result.maintenance.feedRemaining).toBe(0);
+  expect(result.selectedDevice).toBe('k7pro');
+  expect(result.loadedManual).toBe(11);
+  expect(result.calls.some(call => call.url === '/api/config')).toBe(true);
 });

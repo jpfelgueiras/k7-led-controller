@@ -16,7 +16,7 @@ func TestAssembleIsDeterministicAndRequiresHooks(t *testing.T) {
 	if err := os.MkdirAll(extension, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	page := `<!doctype html><script src="/static/ui-extensions.js"></script><!-- K7-UI-EXTENSION-SLOT --><div data-k7-ui-slot="header"></div><div data-k7-ui-slot="controller-settings"></div>`
+	page := `<!doctype html><script src="/static/ui-extensions.js"></script><!-- K7-UI-EXTENSION-SLOT --><div data-k7-ui-slot="header"></div><div data-k7-ui-slot="controller-settings"></div><div data-k7-ui-slot="preview-controls"></div>`
 	for _, name := range []string{"index.html", "mobile.html"} {
 		if err := os.WriteFile(filepath.Join(source, name), []byte(page), 0o644); err != nil {
 			t.Fatal(err)

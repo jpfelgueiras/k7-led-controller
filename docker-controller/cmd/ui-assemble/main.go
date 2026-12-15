@@ -53,7 +53,7 @@ func assemble(source, extension, output string) error {
 		if strings.Count(string(data), extensionMarker) != 1 {
 			return fmt.Errorf("%s must contain exactly one %s integration point", page, extensionMarker)
 		}
-		for _, hook := range []string{`<script src="/static/ui-extensions.js"></script>`, `data-k7-ui-slot="header"`, `data-k7-ui-slot="controller-settings"`} {
+		for _, hook := range []string{`<script src="/static/ui-extensions.js"></script>`, `data-k7-ui-slot="header"`, `data-k7-ui-slot="controller-settings"`, `data-k7-ui-slot="preview-controls"`} {
 			if !strings.Contains(string(data), hook) {
 				return fmt.Errorf("%s is missing required shared UI hook %s", page, hook)
 			}

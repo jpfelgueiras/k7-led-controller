@@ -16,7 +16,8 @@ Hooks currently used by the pages are `initialize()`,
 the shared UI uses its same-origin JSON request. A `true` result from
 `nativeFirst()` or `timedModeStatus()` indicates that the extension handled
 that platform-specific behavior. Layouts expose
-`data-k7-ui-slot="header"` and `data-k7-ui-slot="controller-settings"` for
+`data-k7-ui-slot="header"`, `data-k7-ui-slot="controller-settings"`, and
+`data-k7-ui-slot="preview-controls"` for
 platform-owned controls. These slots and the hook registry are platform-neutral;
 Docker endpoints, authentication, operational status, output policy, preview
 leases, and physical schedule actions live under `docker-controller/web/`.

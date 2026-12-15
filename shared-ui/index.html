@@ -407,7 +407,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
 
     <!-- Right now -->
     <div class="card">
-      <div class="card-title" id="nowTitle">Desired output · lamp output unverified</div>
+      <div class="card-title" id="nowTitle">Right now</div>
       <div id="nowBars"></div>
     </div>
 
@@ -442,7 +442,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
     </div>
 
     <!-- Checks -->
-    <div class="card" style="margin-top:10px" data-cap="schedule_warnings">
+    <div class="card" style="margin-top:10px" data-cap="logs">
       <div class="card-title">Checks</div>
       <div class="warn-list" id="warningsList"></div>
     </div>
@@ -453,7 +453,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
       <div id="sliderRows"></div>
       <div style="margin-top:14px">
         <button class="btn-primary-custom" onclick="saveManual()">Apply to Device</button>
-        <button class="btn-primary-custom" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>
+        <div data-k7-ui-slot="preview-controls"></div>
       </div>
     </div>
 
@@ -765,18 +765,14 @@ let lastLampReadAt = '';
 const hiddenChannels = new Set();
 const CHANNEL_CAPS_KEY = 'k7-channelCaps';
 function readChannelCapPrefs() {
-  try { const value = JSON.parse(localStorage.getItem(CHANNEL_CAPS_KEY) || '{}'); return value && typeof value === 'object' ? value : {}; }
-  catch(_) { return {}; }
+  return window.K7UIExtensions.call('channelPreferences')?.caps || {};
 }
 function persistChannelCap(ch) {
-  const all = readChannelCapPrefs();
-  all[cfg.device] = {...(all[cfg.device] || {}), [ch]: channelBrightness[ch]};
-  localStorage.setItem(CHANNEL_CAPS_KEY, JSON.stringify(all));
+  window.K7UIExtensions.call('saveChannelPreferences', cfg.device, channelBrightness, [...hiddenChannels]);
 }
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
 const DEFAULT_CAPABILITIES = {
-  physical_schedule: false,
   read_lamp: true,
   push_schedule: true,
   manual_preview: true,
@@ -811,7 +807,8 @@ const DEFAULT_STATUS = {
 
 function cap(name) {
   if (name.includes('|')) return name.split('|').some(part => cap(part.trim()));
-  if (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status')
+  if (window.K7UIExtensions.has('request') &&
+      (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status'))
     return platformInfo.capabilities?.[name] === true;
   return platformInfo.capabilities?.[name] !== false;
 }
@@ -841,7 +838,8 @@ async function loadCapabilities() {
     };
     void window.K7UIExtensions.call('capabilitiesLoaded', platformInfo);
   } catch(_) {
-    if (_?.status === 401) throw _;
+    if (window.K7UIExtensions.has('request') || _?.status === 401) throw _;
+    platformInfo = {platform:'esp32', transport:'controller', capabilities:{...DEFAULT_CAPABILITIES}};
   }
   applyCapabilityUI();
 }
@@ -933,6 +931,15 @@ function onHostChange() {
 async function onDeviceChange() {
   const previous = cfg.device || 'k7mini';
   const device = document.getElementById('deviceSel').value;
+  if (!window.K7UIExtensions.has('deviceChange')) {
+    cfg.device = device;
+    api('POST','/api/config', cfg).catch(()=>{});
+    hiddenChannels.clear();
+    DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = 100; });
+    renderSliders(); renderChannelScales(); updateChart(); updateColorStrip(); updateNowBars();
+    loadPresets();
+    return;
+  }
   const extensionDevice = await window.K7UIExtensions.call('deviceChange', {device, previous, label:DEVICES[device].label});
   if (extensionDevice === false) { document.getElementById('deviceSel').value = previous; return; }
   try {
@@ -1065,18 +1072,20 @@ function buildPushBase() {
 }
 
 function buildManualPersisted() {
-  const out = Array(6).fill(0);
-  DEVICES[cfg.device].channels.forEach((ch, i) => {
-    out[i] = hiddenChannels.has(ch) ? 0 : Math.min(100, Math.round((manual[i] || 0) * (channelBrightness[ch] ?? 100) / 100));
-  });
-  return out;
+  return window.K7UIExtensions.call('manualPayload', manual, DEVICES[cfg.device].channels,
+    channelBrightness, [...hiddenChannels]) || manual;
 }
-function buildManualPreview() { return buildManualPersisted(); }
+function buildManualPreview() { return manual; }
 
 let activePreviewLease = null;
 let previewRequestVersion = 0;
-async function sendPreviewLease(channels) {
-  return window.K7UIExtensions.call('preview', channels);
+async function sendPreviewLease(channels, kind = 'manual', alreadyScaled = false) {
+  const prepared = window.K7UIExtensions.call('previewPayload', kind, channels,
+    {device:cfg.device, channels:DEVICES[cfg.device].channels, caps:channelBrightness,
+      hidden:[...hiddenChannels], schedule:scheduleBase, alreadyScaled});
+  if (Array.isArray(prepared)) channels = prepared;
+  if (window.K7UIExtensions.has('preview')) return window.K7UIExtensions.call('preview', channels);
+  return api('POST', '/api/preview', {channels});
 }
 
 
@@ -1175,25 +1184,24 @@ function stopPlayDay() {
   document.getElementById('playBtn').textContent = '▶ Play day';
   document.getElementById('playBtn').classList.remove('play-active');
   if (chart) chart.update('none');
-  cancelActivePreview().catch(() => {});
+  if (window.K7UIExtensions.has('cancelPreview')) cancelActivePreview().catch(() => {});
+  else pushSchedule().catch(() => {});
 }
 
 function sendPlayPreviewMins(mins) {
   const chs = DEVICES[cfg.device].channels;
   const channels = Array.from({length: 6}, (_, i) => {
     if (i >= chs.length) return 0;
-    const value = chartEffectiveValueAtMins(mins, i);
-    const peak = Math.max(1, ...scheduleBase.map(row => row[2 + i] || 0));
-    return hiddenChannels.has(chs[i]) ? 0 : Math.min(100, Math.round(value * (channelBrightness[chs[i]] ?? 100) / peak));
+    return chartEffectiveValueAtMins(mins, i);
   });
-  return sendPreviewLease(channels);
+  return sendPreviewLease(channels, 'schedule');
 }
 
 // ── Manual: live preview ──────────────────────────────────────────────────────
 function triggerPreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
-    try { await sendPreviewLease(buildManualPreview()); } catch(_){}
+    try { await sendPreviewLease(buildManualPreview(), 'manual'); } catch(_){}
   }, 280);
 }
 
@@ -1976,6 +1984,7 @@ async function toggleFeed() {
       const duration  = parseInt(document.getElementById('feedDuration').value)  || 15;
       const intensity = parseInt(document.getElementById('feedIntensity').value) || 80;
       await api('POST', '/api/feed/start', { duration, intensity });
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startFeedCountdown(duration * 60);
       await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     }
   } catch(e) { setFeedBtn(active); setErr(e.message); }
@@ -2057,6 +2066,7 @@ async function toggleMaintenance() {
       feedRemaining = 0;
       updateFeedSub(0);
       setFeedBtn(false);
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startMaintenanceCountdown(duration * 60, intensity);
       await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     }
   } catch (e) {
@@ -2517,7 +2527,7 @@ function onPresetChange() {
     activePresetKey = val; localStorage.setItem('k7-activePreset', val); setOk(`Preset loaded: ${p.name} — click Push to apply`);
   } else if (val.startsWith('saved:')) {
     const name = val.slice(6); const p = savedProfiles[name]; if (!p) return;
-    if (p.device && p.device !== cfg.device) { setErr(`Profile is for ${p.device}; reconcile the controller model before loading it.`); return; }
+    if (window.K7UIExtensions.call('profileDeviceMatches', p, cfg.device) === false) return;
     document.getElementById('presetDesc').textContent = p.device !== cfg.device ? `⚠ Saved for ${p.device}` : `Saved profile`;
     document.getElementById('deleteProfileBtn').style.display = '';
     scheduleBase = p.scheduleBase.map(row => [...row]); manual = [...(p.manual || manual)];
