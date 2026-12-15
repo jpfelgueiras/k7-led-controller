@@ -25,3 +25,5 @@ Docker host networking means Docker does not provide per-container port publishi
 Standalone mode serves HTTPS itself. The certificate must cover HTTP_HOST. Trusted-proxy mode requires explicit TRUSTED_PROXY_CIDRS and application authentication remains enabled. Forwarded metadata is trusted only from a configured peer, and the proxy must overwrite forwarded headers. Restrict backend access to those peers. For a proxy on the same host, prefer a loopback listener. When using a non-loopback listener, configure proxy peer ranges so the local health check is trusted.
 
 Insecure-development mode is loopback-only HTTP with authentication and is not suitable for LAN service.
+
+The release rehearsal used host networking inside an isolated Docker Desktop LinuxKit VM with HTTP and the simulated lamp bound to loopback. Prior simulator-only Linux veth checks exercised route selection, link loss/recovery and firewall fallback. These checks do not qualify native Debian/Ubuntu Ethernet/Wi-Fi routing or physical lamp access; verify the host's actual routes before deployment.

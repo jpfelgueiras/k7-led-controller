@@ -22,7 +22,8 @@ Backup import restores configuration into native-first idle state only. It does 
 - [x] Controller checks, Go race suite, browser acceptance, PC Bridge checks, shared UI synchronization and preset generation checks passed for the integration candidate.
 - [x] AMD64 and ARM64 OCI images built with SBOM and provenance; Trivy vulnerability and secret scans passed for both architectures.
 - [x] Independent release review completed; the review found no confirmed merge-blocking implementation defect and identified remaining release gates.
-- [ ] Focused non-production Linux host-network rehearsal covers clean install, persistent state/auth, restart, configuration upgrade, backup/rollback, source binding and route isolation.
+- [x] Isolated Docker Desktop LinuxKit host-network simulator rehearsal passed clean install, authentication, persistent profile/auth state, stop/start, configuration-preserving image upgrade, cold data backup/restore rollback, and loopback source binding. HTTP_HOST, K7_HOST and K7_BIND_IP were all 127.0.0.1; no physical route was used. Existing simulator-only Linux veth evidence covers simulated route selection, link loss/recovery and firewall fallback.
+- [ ] Native Debian/Ubuntu Ethernet/Wi-Fi route qualification remains unverified; this rehearsal does not establish physical Wi-Fi or lamp compatibility.
 - [ ] Supervised physical validation of the exact candidate completed under separate authorization. See [the procedure](supervised-physical-validation.md). No lamp deployment or writes are authorized by this draft.
 - [ ] Release approval, immutable image digest review and separately gated publication completed.
 
