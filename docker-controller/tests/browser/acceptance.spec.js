@@ -290,3 +290,36 @@ test('operation panel distinguishes effects, pending restoration and READ_ALL Au
   await expect(page.locator('#nativeRestorePanel')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Restore lamp to native Auto'})).toBeVisible();
 });
+
+test('shared UI keeps its platform path when no extension is registered', async ({ page, controller }) => {
+  await page.route('**/static/docker-ui.js', route => route.fulfill({
+    status: 200, contentType: 'text/javascript', body: '',
+  }));
+  await page.route('**/static/docker-ui.css', route => route.fulfill({
+    status: 200, contentType: 'text/css', body: '',
+  }));
+  // The native hosts provide chart support outside the shared page. Model that
+  // host-provided global so this smoke checks the shared extension fallback.
+  await page.addInitScript(() => {
+    if (typeof Chart !== 'undefined') return;
+    class NativeChartStub {
+      constructor(_context, config = {}) {
+        this.data = config.data || {};
+        this.options = config.options || {};
+      }
+      static register() {}
+      update() {}
+      destroy() {}
+      getDatasetMeta() { return { data: [] }; }
+    }
+    NativeChartStub.defaults = { font: {} };
+    window.Chart = NativeChartStub;
+  });
+
+  await page.goto(controller.url);
+  await expect(page.locator('#statusMsg')).toBeVisible();
+  expect(await page.evaluate(() => window.K7UIExtensions.has('initialize'))).toBe(false);
+  expect(await page.evaluate(() => window.K7UIExtensions.call('initialize'))).toBeUndefined();
+  await expect(page.locator('#authDialog')).toHaveCount(0);
+  await expect(page.locator('#operationPolicyPanel')).toHaveCount(0);
+});
