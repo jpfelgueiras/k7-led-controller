@@ -1,0 +1,97 @@
+# Linux Docker controller
+
+Standalone Go controller for Noo-Psyche K7 Mini and K7 Pro lamps. It runs without a browser session, serves the canonical shared interface on the management LAN and talks to the lamp over host-managed Wi-Fi. This is an unofficial community project, not endorsed by Noo-Psyche.
+
+## Release status
+
+Proposed first version: v0.1.0-rc.1, pending independent review and release approval. No stable release or public image is available. Supervised physical evidence exists for one K7 Pro IV lamp and selected operations only. This pre-release is not an unattended aquarium safety system; read the [known limitations](../docs/docker-controller/known-limitations.md).
+
+## Host requirements
+
+- Linux AMD64 or ARM64, Docker Engine and Compose v2.
+- Ethernet on the management LAN and separate host-managed Wi-Fi associated with the lamp AP.
+- Trusted system clock and valid IANA timezone.
+- Specific LAN address for HTTP_HOST and an HTTPS certificate covering it, or a separately secured trusted proxy.
+- Persistent local filesystem supporting file and directory fsync.
+
+The container uses Linux host networking. The host manages Wi-Fi, routing and IP assignment. The lamp Wi-Fi link must not install a default route or home DNS. The controller does not bridge, forward or NAT between interfaces. The web server binds only to the exact HTTP_HOST and HTTP_PORT.
+
+## Prepare a deployment
+
+1. Check out a reviewed source commit or approved release tag.
+2. Copy docker-controller/.env.example to docker-controller/.env.
+3. Set HTTP_HOST, HTTP_PORT, TZ, and absolute host paths in DATA_PATH and SECRETS_PATH.
+4. Initialize DATA_PATH for UID/GID 10001:10001 with mode 0750. Never loosen permissions to pass validation.
+5. Put TLS certificate and private key in SECRETS_PATH. The key must be readable by UID 10001 and mode 0400 or 0600; the certificate must cover HTTP_HOST.
+6. Generate and save the bootstrap password in your password manager, then write it to the mounted secrets file. The bootstrap file is read only when /data/auth.json has no authentication state.
+
+Example directory and TLS setup:
+
+```sh
+sudo install -d -o 10001 -g 10001 -m 0750 /srv/k7-controller/data
+sudo install -d -o 10001 -g 10001 -m 0750 /srv/k7-controller/secrets
+sudo install -o 10001 -g 10001 -m 0400 controller.crt /srv/k7-controller/secrets/tls.crt
+sudo install -o 10001 -g 10001 -m 0400 controller.key /srv/k7-controller/secrets/tls.key
+```
+
+To create the bootstrap file without echoing the value or placing it in shell history, disable shell tracing, paste the password from your password manager at the hidden prompt, then clear the variable:
+
+```sh
+umask 077
+set +x
+read -r -s -p "Password manager value: " ADMIN_PASSWORD
+printf '\n'
+printf '%s' "$ADMIN_PASSWORD" | sudo tee /srv/k7-controller/secrets/admin-password >/dev/null
+unset ADMIN_PASSWORD
+sudo chown 10001:10001 /srv/k7-controller/secrets/admin-password
+sudo chmod 0400 /srv/k7-controller/secrets/admin-password
+```
+
+Set DATA_PATH and SECRETS_PATH in .env to these paths. Keep .env, private keys, password files and backups out of source control and untrusted storage.
+
+## Build and start
+
+A local Compose build records exact source metadata from the reviewed clean tree. Run it before starting the runtime Compose file:
+
+```sh
+make compose-build VERSION=v0.1.0-rc.1
+docker compose --project-directory docker-controller -f docker-controller/docker-compose.yml up -d
+docker compose --project-directory docker-controller -f docker-controller/docker-compose.yml ps
+docker compose --project-directory docker-controller -f docker-controller/docker-compose.yml logs --tail=100 k7-controller
+```
+
+The build-only overlay is docker-controller/docker-compose.build.yml. Routine start, stop, logs and health commands use docker-controller/docker-compose.yml and do not need build metadata. For a published image, set K7_IMAGE in .env to its reviewed tag or digest and pull before starting.
+
+After review and explicit release approval, the gated publisher expects a Git tag named `docker-v0.1.0-rc.1`; it publishes the image under the corresponding `v0.1.0-rc.1` tag. Neither tag nor image exists yet.
+
+Open the configured HTTPS address and log in with the bootstrap password. GET /health/live and GET /health/ready are local liveness/readiness checks. Authenticated GET /api/controller/status reports lamp, output, clock, model and automation status. Lamp disconnection does not fail local liveness or readiness.
+
+## Operating modes
+
+New controller data uses native-first operation. The service reads and stores lamp state but does not silently take output control, force Auto or publish schedules. Controller-managed output is an explicit choice and is required for continuous automation and managed effects. Enabling managed output requires a fresh physical read matching the saved Auto schedule. Returning to native Auto requires a guarded restore after reviewing saved and physical state and confirming the lamp clock operation.
+
+Preview, Feed, Maintenance, Siesta, Acclimation, Seasonal Shift, Lunar and Smooth Ramp have different firmware and connectivity behavior. Managed effects require the live lamp link. Stop effects and verify physical readback before disconnecting or upgrading. If connectivity fails, the lamp can retain its last manual output and a timed stop or Auto restoration may not happen.
+
+### Stop, restart and power loss
+
+The controller does not automatically restore native Auto when it receives SIGTERM. Docker `stop`, a controlled container restart, or a host reboot during controller-managed operation may leave the lamp holding its last commanded output if restoration cannot complete. An already selected Manual output is not overwritten during shutdown. A pending guarded restoration remains pending for review after startup.
+
+Before a planned stop, restart, or host shutdown, stop managed effects, use the guarded native restoration flow while the controller and lamp are connected, and verify the full physical readback before stopping the service. Do not treat Docker shutdown or a successful health check as proof that the lamp returned to Auto.
+
+Unexpected process termination and power loss cannot run cleanup code. A lamp-network failure can prevent a guarded restore; uncertain writes are not retried automatically. The lamp's behavior in these cases depends on firmware and has not been established across models. These limits apply even when Docker itself restarts the container.
+
+## Reverse proxy
+
+Standalone mode serves HTTPS and requires application login. Trusted-proxy mode also retains application login. Configure only immediate proxy peer CIDRs; make the proxy overwrite forwarded host/scheme/client headers and firewall the backend so only configured proxy peers can reach it. Prefer loopback HTTP_HOST for a same-host proxy. Do not trust forwarding headers from arbitrary LAN clients.
+
+Insecure-development mode is loopback-only HTTP, retains authentication and is visibly reported. Do not use it for LAN deployments.
+
+## Backup, upgrades and checks
+
+Before upgrade, stop the container and make a protected cold copy of /data, image identity and configuration. Keep a pre-upgrade copy until the new version has passed local health, login and configuration checks. Older binaries must not be started against newer data.
+
+A UI backup import restores schedules, profiles and effect configuration into native-first local state. It does not publish to the lamp or resume saved manual output, active effects, timed modes or consent. Review and explicitly publish the imported schedule after comparing it with the lamp. The auth database and deployment secrets are not included.
+
+Run make check and make test-race for Go, packaging and race checks. Browser tests are documented in tests/browser/README.md. Multi-architecture OCI builds and scans are separate release checks. Temperature Adaptive Lighting, DLI, MQTT and Home Assistant are outside this release scope.
+
+See the [architecture](../docs/docker-controller/architecture.md), [networking](../docs/docker-controller/networking.md), [feature parity](../docs/docker-controller/feature-parity.md), [backup and recovery](../docs/docker-controller/backup-and-recovery.md), [security](../docs/docker-controller/security.md) and [troubleshooting](../docs/docker-controller/troubleshooting.md).

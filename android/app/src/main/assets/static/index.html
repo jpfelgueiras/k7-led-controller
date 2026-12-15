@@ -63,7 +63,6 @@ body {
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 #statusMsg { font-size: 0.8rem; color: var(--muted); }
 .version-chip { display:none; align-items:center; min-height:22px; padding:2px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--muted); font-size:0.74rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
-
 /* ── three-column grid ── */
 .grid-b {
   display: grid; grid-template-columns: 320px minmax(260px, 1fr) 330px;
@@ -310,6 +309,8 @@ dialog.fr-dialog .fr-btns { display:flex; gap:8px; justify-content:flex-end; }
 dialog.fr-dialog .fr-save { padding:7px 20px; background:var(--accent,#3a8fd8); color:#fff; border:none; border-radius:6px; cursor:pointer; font-family:inherit; font-size:0.9rem; font-weight:600; }
 dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid var(--border); border-radius:6px; color:var(--muted); cursor:pointer; font-family:inherit; font-size:0.88rem; }
 </style>
+<script src="/static/ui-extensions.js"></script>
+<!-- K7-UI-EXTENSION-SLOT -->
 </head>
 <body>
 
@@ -320,6 +321,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
   <div class="status-dot busy" id="dot"></div>
   <span id="statusMsg">Connecting…</span>
   <div style="flex:1"></div>
+  <div data-k7-ui-slot="header"></div>
   <a href="/?view=mobile" style="font-size:0.8rem;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 9px;line-height:1">Mobile</a>
   <button id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark theme"
           style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:0.95rem;cursor:pointer;line-height:1">☀</button>
@@ -451,6 +453,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
       <div id="sliderRows"></div>
       <div style="margin-top:14px">
         <button class="btn-primary-custom" onclick="saveManual()">Apply to Device</button>
+        <div data-k7-ui-slot="preview-controls"></div>
       </div>
     </div>
 
@@ -671,6 +674,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
         <button class="btn-secondary-custom" onclick="exportBackup()" title="Save a full backup of all settings, schedules, and profiles" style="padding:5px 10px">Backup</button>
         <button class="btn-secondary-custom" onclick="chooseBackupImport()" title="Restore settings, schedules, and profiles from a backup file" style="padding:5px 10px">Restore</button>
       </div>
+    <div data-k7-ui-slot="controller-settings"></div>
     </div>
 
     <!-- Actions -->
@@ -759,6 +763,13 @@ let savedProfiles = {};
 let activePresetKey = '';
 let lastLampReadAt = '';
 const hiddenChannels = new Set();
+const CHANNEL_CAPS_KEY = 'k7-channelCaps';
+function readChannelCapPrefs() {
+  return window.K7UIExtensions.call('channelPreferences')?.caps || {};
+}
+function persistChannelCap(ch) {
+  window.K7UIExtensions.call('saveChannelPreferences', cfg.device, channelBrightness, [...hiddenChannels]);
+}
 let platformInfo = { platform:'esp32', transport:'controller', capabilities:{} };
 
 const DEFAULT_CAPABILITIES = {
@@ -796,6 +807,9 @@ const DEFAULT_STATUS = {
 
 function cap(name) {
   if (name.includes('|')) return name.split('|').some(part => cap(part.trim()));
+  if (window.K7UIExtensions.has('request') &&
+      (name === 'schedule_warnings' || name === 'output_status' || name === 'controller_status'))
+    return platformInfo.capabilities?.[name] === true;
   return platformInfo.capabilities?.[name] !== false;
 }
 
@@ -809,7 +823,9 @@ function cloneDefaultStatus(name) {
 
 async function capGet(capability, url, fallbackName) {
   if (!cap(capability)) return cloneDefaultStatus(fallbackName);
-  try { return await api('GET', url); } catch(_) { return cloneDefaultStatus(fallbackName); }
+  try { return await api('GET', url); } catch(_) {
+    return cloneDefaultStatus(fallbackName);
+  }
 }
 
 async function loadCapabilities() {
@@ -820,7 +836,9 @@ async function loadCapabilities() {
       transport: info.transport || 'controller',
       capabilities: {...DEFAULT_CAPABILITIES, ...(info.capabilities || {})},
     };
+    void window.K7UIExtensions.call('capabilitiesLoaded', platformInfo);
   } catch(_) {
+    if (window.K7UIExtensions.has('request') || _?.status === 401) throw _;
     platformInfo = {platform:'esp32', transport:'controller', capabilities:{...DEFAULT_CAPABILITIES}};
   }
   applyCapabilityUI();
@@ -892,13 +910,17 @@ function renderWarnings(d) {
     </div>`).join('');
 }
 
+async function responseJSON(response) { return response.json().catch(() => ({})); }
+
 async function api(method, url, body) {
-  const opts = { method, headers:{'Content-Type':'application/json'} };
-  if (body !== undefined) opts.body = JSON.stringify(body);
-  const r = await fetch(url, opts);
-  const d = await r.json();
-  if (!r.ok || d.error) throw new Error(d.error || r.statusText);
-  return d;
+  const extended = await window.K7UIExtensions.call('request', {method, url, body});
+  if (extended && extended.handled) return extended.value;
+  const options = {method, credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}};
+  if (body !== undefined) options.body = JSON.stringify(body);
+  const response = await fetch(url, options);
+  const data = await responseJSON(response);
+  if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+  return data;
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -906,17 +928,29 @@ function onHostChange() {
   cfg.host = document.getElementById('hostInput').value.trim();
   api('POST','/api/config', cfg).catch(()=>{});
 }
-function onDeviceChange() {
-  cfg.device = document.getElementById('deviceSel').value;
-  api('POST','/api/config', cfg).catch(()=>{});
-  hiddenChannels.clear();
-  DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = 100; });
-  renderSliders();
-  renderChannelScales();
-  updateChart();
-  updateColorStrip();
-  updateNowBars();
-  loadPresets();
+async function onDeviceChange() {
+  const previous = cfg.device || 'k7mini';
+  const device = document.getElementById('deviceSel').value;
+  if (!window.K7UIExtensions.has('deviceChange')) {
+    cfg.device = device;
+    api('POST','/api/config', cfg).catch(()=>{});
+    hiddenChannels.clear();
+    DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = 100; });
+    renderSliders(); renderChannelScales(); updateChart(); updateColorStrip(); updateNowBars();
+    loadPresets();
+    return;
+  }
+  const extensionDevice = await window.K7UIExtensions.call('deviceChange', {device, previous, label:DEVICES[device].label});
+  if (extensionDevice === false) { document.getElementById('deviceSel').value = previous; return; }
+  try {
+    const body = extensionDevice || {...cfg, device};
+    await api('POST','/api/config', body);
+    cfg.device = device;
+    await readFromDevice();
+  } catch(e) {
+    document.getElementById('deviceSel').value = previous;
+    setErr(e.message);
+  }
 }
 
 // ── Mode toggle ───────────────────────────────────────────────────────────────
@@ -935,7 +969,7 @@ function applyModeUI() {
   document.getElementById('modeToggle').checked = isAuto;
   const pb = document.getElementById('pushBtn');
   if (pb) {
-    pb.textContent = isAuto ? '⬆ Push' : '⬆ Apply';
+    pb.textContent = isAuto ? (cap('physical_schedule') ? 'Save to Controller' : '⬆ Push') : '⬆ Apply';
     pb.onclick = isAuto ? pushSchedule : saveManual;
   }
 }
@@ -954,9 +988,14 @@ async function readFromDevice() {
       capGet('smooth_ramp|siesta_baked_schedule', '/api/siesta/status', 'siesta'),
       capGet('acclimation', '/api/acclimation/status', 'acclimation'),
       capGet('seasonal_daylength', '/api/seasonal/status', 'seasonal'),
-      capGet('logs', '/api/warnings/status', 'warnings'),
-      cap('logs') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
+      capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
+      cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
+    const extensionDevice = window.K7UIExtensions.call('readDevice', s);
+    if (extensionDevice && Object.hasOwn(DEVICES, extensionDevice)) {
+      cfg.device = extensionDevice;
+      document.getElementById('deviceSel').value = cfg.device;
+    }
     syncClockIfNeeded(s);
     mode            = s.mode;
     const rawPreset = s.active_preset || localStorage.getItem('k7-activePreset') || '';
@@ -998,6 +1037,7 @@ async function readFromDevice() {
       if (feedStatus.duration  != null) document.getElementById('feedDuration').value  = feedStatus.duration;
       if (feedStatus.intensity != null) document.getElementById('feedIntensity').value = feedStatus.intensity;
     }
+    applyFeedStatus(feedStatus);
     applyMaintenanceUI(maintenanceStatus);
     applySiestaUI(siestaStatus);
     applyAcclimationUI(acclimationStatus);
@@ -1031,6 +1071,29 @@ function buildPushBase() {
   });
 }
 
+function buildManualPersisted() {
+  return window.K7UIExtensions.call('manualPayload', manual, DEVICES[cfg.device].channels,
+    channelBrightness, [...hiddenChannels]) || manual;
+}
+function buildManualPreview() { return manual; }
+
+let activePreviewLease = null;
+let previewRequestVersion = 0;
+async function sendPreviewLease(channels, kind = 'manual', alreadyScaled = false) {
+  const prepared = window.K7UIExtensions.call('previewPayload', kind, channels,
+    {device:cfg.device, channels:DEVICES[cfg.device].channels, caps:channelBrightness,
+      hidden:[...hiddenChannels], schedule:scheduleBase, alreadyScaled});
+  if (Array.isArray(prepared)) channels = prepared;
+  if (window.K7UIExtensions.has('preview')) return window.K7UIExtensions.call('preview', channels);
+  return api('POST', '/api/preview', {channels});
+}
+
+
+async function cancelActivePreview() {
+  return window.K7UIExtensions.call('cancelPreview');
+}
+
+
 async function pushSchedule() {
   if (isPCBridge() && !lastLampReadAt) {
     setErr('Read from lamp first');
@@ -1041,7 +1104,7 @@ async function pushSchedule() {
   try {
     const pushBase = buildPushBase();
     await api('POST','/api/push', {
-      manual,
+      manual: buildManualPersisted(),
       schedule: pushBase,
       mode,
       active_preset: activePresetKey,
@@ -1076,8 +1139,8 @@ async function saveManual() {
   setBusy('Saving…');
   try {
     await api('POST','/api/push', {
-      manual,
-      schedule: scheduleBase,
+      manual: buildManualPersisted(),
+      schedule: buildPushBase(),
       mode:'manual',
       schedule_shift_minutes: signedShiftMinutes(),
     });
@@ -1121,7 +1184,8 @@ function stopPlayDay() {
   document.getElementById('playBtn').textContent = '▶ Play day';
   document.getElementById('playBtn').classList.remove('play-active');
   if (chart) chart.update('none');
-  pushSchedule().catch(() => {});
+  if (window.K7UIExtensions.has('cancelPreview')) cancelActivePreview().catch(() => {});
+  else pushSchedule().catch(() => {});
 }
 
 function sendPlayPreviewMins(mins) {
@@ -1130,14 +1194,14 @@ function sendPlayPreviewMins(mins) {
     if (i >= chs.length) return 0;
     return chartEffectiveValueAtMins(mins, i);
   });
-  return api('POST', '/api/preview', { channels });
+  return sendPreviewLease(channels, 'schedule');
 }
 
 // ── Manual: live preview ──────────────────────────────────────────────────────
 function triggerPreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
-    try { await api('POST','/api/preview', { channels: manual }); } catch(_){}
+    try { await sendPreviewLease(buildManualPreview(), 'manual'); } catch(_){}
   }, 280);
 }
 
@@ -1185,7 +1249,9 @@ function updateNowBars() {
   const mins  = now.getHours() * 60 + now.getMinutes();
   const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   const title = document.getElementById('nowTitle');
-  if (title) title.textContent = `Right now · ${timeStr}`;
+  if (title) title.textContent = outputStatusState?.clock_valid === false
+    ? 'Output unavailable · clock fault'
+    : `Desired output · lamp output unverified · ${timeStr}`;
   const chs = DEVICES[cfg.device].channels;
   const outClass = outputStatusClass();
   container.innerHTML = '';
@@ -1197,17 +1263,16 @@ function updateNowBars() {
       <div class="ch-dot" style="background:${CH[ch].css}"></div>
       <span style="font-size:0.78rem">${CH[ch].label}</span>
       <span class="out-dot ${outClass}"></span>
-      <div class="now-track"><div class="now-fill" style="width:${v}%;background:${CH[ch].css}"></div></div>
-      <span class="now-pct">${v}%</span>`;
+      <div class="now-track"><div class="now-fill" style="width:${v ?? 0}%;background:${CH[ch].css}"></div></div>
+      <span class="now-pct">${v == null ? '—' : `${v}%`}</span>`;
     container.appendChild(row);
   });
 }
 
 function currentNowValue(mins, ci) {
-  const sent = outputStatusState?.sent;
-  if (outputStatusState?.has_sent && Array.isArray(sent)) {
-    return Math.max(0, Math.min(100, parseInt(sent[ci] ?? 0) || 0));
-  }
+  if (outputStatusState?.actual_known && Array.isArray(outputStatusState.actual))
+    return Math.max(0, Math.min(100, parseInt(outputStatusState.actual[ci] ?? 0) || 0));
+  if (outputStatusState?.clock_valid === false) return null;
   const target = outputStatusState?.target;
   if (outputStatusState?.has_target && Array.isArray(target)) {
     return Math.max(0, Math.min(100, parseInt(target[ci] ?? 0) || 0));
@@ -1216,10 +1281,10 @@ function currentNowValue(mins, ci) {
 }
 
 function outputStatusClass() {
-  if (!outputStatusState?.has_target && !outputStatusState?.has_sent) return 'out-est';
-  if (!outputStatusState?.last_write_ok && outputStatusState?.has_target) return 'out-fail';
-  if (outputStatusState?.has_sent && outputStatusState?.last_write_ok) return 'out-ok';
-  return 'out-pending';
+  if (outputStatusState?.actual_known && outputStatusState?.acknowledged) return 'out-ok';
+  if (outputStatusState?.attempt_status === 'failed' || outputStatusState?.connection === 'disconnected') return 'out-fail';
+  if (outputStatusState?.has_sent) return 'out-pending';
+  return 'out-est';
 }
 
 // ── Chart ─────────────────────────────────────────────────────────────────────
@@ -1694,6 +1759,7 @@ function renderChannelScales() {
       const v = parseInt(e.target.value);
       channelBrightness[ch] = masterBrightness > 0
         ? Math.min(100, Math.round(v * 100 / masterBrightness)) : v;
+      persistChannelCap(ch);
       document.getElementById(`chscale_${ch}`).textContent = v + '%';
       applyMaster(); updateChart(); updateColorStrip();
     });
@@ -1734,7 +1800,8 @@ function resetMaster() {
   const chs = DEVICES[cfg.device].channels;
   chs.forEach((ch, ci) => {
     const peak = Math.max(0, ...scheduleBase.map(row => row[2+ci]));
-    channelBrightness[ch] = peak > 0 ? peak : 100;
+    const saved = readChannelCapPrefs()[cfg.device]?.[ch];
+    channelBrightness[ch] = Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) : (peak > 0 ? peak : 100);
   });
   const sl = document.getElementById('masterSlider'); if (sl) sl.value = 100;
   const mv = document.getElementById('masterVal');    if (mv) mv.textContent = '100%';
@@ -1779,7 +1846,7 @@ async function _autoPushMaster() {
     const pushBase = buildPushBase();
     await api('POST','/api/master', {value: masterBrightness});
     await api('POST','/api/push',   {
-      manual,
+      manual: buildManualPersisted(),
       schedule: pushBase,
       mode,
       schedule_shift_minutes: signedShiftMinutes(),
@@ -1885,13 +1952,24 @@ function updateFeedSub(secs) {
 
 function startFeedCountdown(secs) {
   clearInterval(feedCountdownInterval);
+  const deadline = performance.now() + secs * 1000;
   feedRemaining = secs;
   updateFeedSub(feedRemaining);
   feedCountdownInterval = setInterval(() => {
-    feedRemaining = Math.max(0, feedRemaining - 1);
+    feedRemaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     updateFeedSub(feedRemaining);
     if (feedRemaining === 0) { clearInterval(feedCountdownInterval); feedCountdownInterval = null; setFeedBtn(false); }
   }, 1000);
+}
+
+function applyFeedStatus(d) {
+  if (!d) return;
+  if (window.K7UIExtensions.call('timedModeStatus', 'feed', d) === true) return;
+  const active = !!d?.active;
+  setFeedBtn(active);
+  clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0;
+  if (active) startFeedCountdown(d.remaining);
+  else updateFeedSub(0);
 }
 
 async function toggleFeed() {
@@ -1901,11 +1979,13 @@ async function toggleFeed() {
     if (active) {
       clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0);
       await api('POST', '/api/feed/stop');
+      await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     } else {
       const duration  = parseInt(document.getElementById('feedDuration').value)  || 15;
       const intensity = parseInt(document.getElementById('feedIntensity').value) || 80;
       await api('POST', '/api/feed/start', { duration, intensity });
-      startFeedCountdown(duration * 60);
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startFeedCountdown(duration * 60);
+      await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     }
   } catch(e) { setFeedBtn(active); setErr(e.message); }
 }
@@ -1934,10 +2014,11 @@ function updateMaintenanceSub(secs, intensity) {
 
 function startMaintenanceCountdown(secs, intensity) {
   clearInterval(maintenanceCountdownInterval);
+  const deadline = performance.now() + secs * 1000;
   maintenanceRemaining = secs;
   updateMaintenanceSub(maintenanceRemaining, intensity);
   maintenanceCountdownInterval = setInterval(() => {
-    maintenanceRemaining = Math.max(0, maintenanceRemaining - 1);
+    maintenanceRemaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     updateMaintenanceSub(maintenanceRemaining, document.getElementById('maintenanceIntensity').value);
     if (maintenanceRemaining === 0) {
       clearInterval(maintenanceCountdownInterval);
@@ -1952,9 +2033,11 @@ function applyMaintenanceUI(d) {
   if (!d) return;
   if (d.duration != null) document.getElementById('maintenanceDuration').value = d.duration;
   if (d.intensity != null) document.getElementById('maintenanceIntensity').value = d.intensity;
-  setMaintenanceBtn(!!d.active);
-  if (d.active) {
-    startMaintenanceCountdown(d.remaining ?? ((d.duration ?? 30) * 60), d.intensity ?? 70);
+  if (window.K7UIExtensions.call('timedModeStatus', 'maintenance', d) === true) return;
+  const active = !!d.active;
+  setMaintenanceBtn(active);
+  if (active) {
+    startMaintenanceCountdown(d.remaining, d.intensity ?? 70);
   } else {
     clearInterval(maintenanceCountdownInterval);
     maintenanceCountdownInterval = null;
@@ -1973,6 +2056,7 @@ async function toggleMaintenance() {
       maintenanceRemaining = 0;
       updateMaintenanceSub(0);
       await api('POST', '/api/maintenance/stop');
+      await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     } else {
       const duration = parseInt(document.getElementById('maintenanceDuration').value) || 30;
       const intensity = parseInt(document.getElementById('maintenanceIntensity').value) || 70;
@@ -1982,7 +2066,8 @@ async function toggleMaintenance() {
       feedRemaining = 0;
       updateFeedSub(0);
       setFeedBtn(false);
-      startMaintenanceCountdown(duration * 60, intensity);
+      if (!window.K7UIExtensions.has('refreshTimedMode')) startMaintenanceCountdown(duration * 60, intensity);
+      await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     }
   } catch (e) {
     setMaintenanceBtn(active);
@@ -2092,7 +2177,8 @@ async function onSiestaChange() {
 function updateAcclimationHint(d) {
   const hint = document.getElementById('acHint');
   if (!hint) return;
-  if (d?.enabled) hint.textContent = `Today runs at ${d.current_percent ?? 100}% of the base schedule. Recovery completes over ${d.duration_days ?? 21} days.`;
+  if (d?.status_available === false) hint.textContent = 'Clock unavailable; current acclimation progress cannot be calculated.';
+  else if (d?.enabled) hint.textContent = `Today runs at ${d.current_percent ?? 100}% of the base schedule. Recovery completes over ${d.duration_days ?? 21} days.`;
   else hint.textContent = 'Starts dimmer, then recovers gradually back to 100% over the chosen number of days.';
 }
 
@@ -2110,7 +2196,7 @@ function applyAcclimationUI(d) {
   _setIfUnfocused('acStartPercent', el => { el.value = d.start_percent ?? 70; });
   _setIfUnfocused('acDurationDays', el => { el.value = d.duration_days ?? 21; });
   document.getElementById('acclimationSub').textContent = d.enabled
-    ? `Today ${d.current_percent ?? 100}% · ${d.days_remaining ?? 0}d left`
+    ? (d.status_available === false ? 'Clock unavailable' : `Today ${d.current_percent ?? 100}% · ${d.days_remaining ?? 0}d left`)
     : 'Off';
   updateAcclimationHint(d);
   updateChart();
@@ -2137,6 +2223,7 @@ async function onAcclimationChange() {
 function updateSeasonalHint(d) {
   const hint = document.getElementById('ssHint');
   if (!hint) return;
+  if (d?.status_available === false) { hint.textContent = 'Clock unavailable; the current seasonal shift cannot be calculated.'; return; }
   const shift = parseInt(d?.current_shift_minutes ?? 0) || 0;
   const sign = shift >= 0 ? '+' : '';
   if (d?.enabled) hint.textContent = `Today the whole schedule is shifted ${sign}${shift} minutes. Positive is later; negative is earlier.`;
@@ -2157,7 +2244,8 @@ function applySeasonalUI(d) {
   _setIfUnfocused('ssMaxShift', el => { el.value = d.max_shift_minutes ?? 60; });
   const shift = parseInt(d.current_shift_minutes ?? 0) || 0;
   const sign = shift >= 0 ? '+' : '';
-  document.getElementById('seasonalSub').textContent = d.enabled ? `Today ${sign}${shift} min` : 'Off';
+  document.getElementById('seasonalSub').textContent = d.enabled
+    ? (d.status_available === false ? 'Clock unavailable' : `Today ${sign}${shift} min`) : 'Off';
   updateSeasonalHint(d);
   updateChart();
   updateColorStrip();
@@ -2191,7 +2279,9 @@ function lunarWindow(d) {
 function updateLunarWindowHint(d) {
   const hint = document.getElementById('lmWindowHint');
   if (!hint) return;
-  if (!cap('tracked_lunar')) {
+  if (d?.status_available === false) {
+    hint.textContent = 'Clock unavailable; current lunar phase and window cannot be calculated.';
+  } else if (!cap('tracked_lunar')) {
     hint.textContent = `Fixed nightly moonlight. This is baked into the lamp schedule when you Push; it does not track moonrise or moon phase after the PC closes.`;
   } else if (d?.track_moonrise) {
     const shift = d.shift_minutes || 0;
@@ -2208,8 +2298,11 @@ function setLunarBtn(active) {
   const btn  = document.getElementById('lunarBtn');
   pill.classList.toggle('active', active);
   btn.textContent = active ? 'ON' : 'OFF';
-  btn.title = active ? 'Lunar cycle enabled — click to stop'
-                     : 'Vary royal blue channel intensity with the lunar cycle';
+  const nativeFirst = window.K7UIExtensions.call('nativeFirst') === true;
+  btn.disabled = nativeFirst && !active;
+  btn.title = btn.disabled ? 'Switch Lamp output control to Controller-managed output to activate Lunar'
+    : active ? 'Lunar cycle enabled — click to stop'
+      : 'Vary royal blue channel intensity with the lunar cycle';
 }
 
 function applyLunarUI(d) {
@@ -2227,12 +2320,13 @@ function applyLunarUI(d) {
   document.getElementById('lmTimeWrap').style.display = d.enabled ? '' : 'none';
   document.getElementById('lmClampWrap').style.display = d.enabled && d.track_moonrise ? '' : 'none';
   updateLunarWindowHint(d);
-  if (d.phase_name != null) {
+  if (d.status_available !== false && d.phase_name != null) {
     const tonight = Math.round((d.max_intensity || 15) * (d.illumination || 0) / 100);
     const win = lunarWindow(d);
     document.getElementById('lunarTonight').textContent =
       `${moonEmoji(d.phase||0)} ${d.phase_name} · ${win.start}-${win.end} · blue tonight: ${tonight}%`;
   }
+  if (d.status_available === false) document.getElementById('lunarTonight').textContent = 'Clock unavailable · lunar status not calculated';
   if (chart) updateChart();
 }
 
@@ -2242,6 +2336,7 @@ async function loadLunarStatus() {
 
 async function toggleLunar() {
   const active = document.getElementById('lunarPill').classList.contains('active');
+  if (!active && window.K7UIExtensions.call('nativeFirst') === true) return;
   setLunarBtn(!active);
   try {
     await api('POST', active ? '/api/lunar/stop' : '/api/lunar/start');
@@ -2283,7 +2378,13 @@ function _setIfUnfocused(id, setter) {
   if (el && document.activeElement !== el) setter(el);
 }
 
+async function refreshOperationPolicy() {
+  return window.K7UIExtensions.call('refreshControllerStatus');
+}
+
+
 async function pollEffectStates() {
+  void refreshOperationPolicy();
   try {
     const [ramp, feed, maintenance, siesta, acclimation, seasonal, lunar, master, warnings, outputStatus] = await Promise.all([
       capGet('smooth_ramp', '/api/ramp/status', 'ramp'),
@@ -2294,8 +2395,8 @@ async function pollEffectStates() {
       capGet('seasonal_daylength', '/api/seasonal/status', 'seasonal'),
       capGet('tracked_lunar|fixed_lunar', '/api/lunar/status', 'lunar'),
       api('GET', '/api/master').catch(() => cloneDefaultStatus('master')),
-      capGet('logs', '/api/warnings/status', 'warnings'),
-      cap('logs') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
+      capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
+      cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
     outputStatusState = outputStatus;
     const masterSlider = document.getElementById('masterSlider');
@@ -2307,19 +2408,13 @@ async function pollEffectStates() {
     }
     setRampBtn(ramp.active, ramp.last_tick);
     // feedDuration/feedIntensity are "start" settings — only loaded on readFromDevice
-    if (feed.active) {
-      setFeedBtn(true);
-      if (!feedCountdownInterval || feedRemaining === 0) startFeedCountdown(feed.remaining);
-    } else if (!feed.active && document.getElementById('feedPill').classList.contains('active')) {
-      setFeedBtn(false); clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0);
-    }
-    if (maintenance.active) {
-      setMaintenanceBtn(true);
-      if (!maintenanceCountdownInterval || maintenanceRemaining === 0) startMaintenanceCountdown(maintenance.remaining, maintenance.intensity);
+    applyFeedStatus(feed);
+    if (maintenance?.active) {
+      applyMaintenanceUI(maintenance);
       _setIfUnfocused('maintenanceDuration', el => { el.value = maintenance.duration ?? 30; });
       _setIfUnfocused('maintenanceIntensity', el => { el.value = maintenance.intensity ?? 70; });
-    } else if (!maintenance.active && document.getElementById('maintenancePill').classList.contains('active')) {
-      setMaintenanceBtn(false); clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null; maintenanceRemaining = 0; updateMaintenanceSub(0, maintenance.intensity ?? 70);
+    } else {
+      applyMaintenanceUI(maintenance);
     }
     siestaState = siesta;
     setSiestaAvailability(siestaAvailable(ramp.active));
@@ -2345,7 +2440,7 @@ async function pollEffectStates() {
     _setIfUnfocused('acStartPercent', el => { el.value = acclimation.start_percent ?? 70; });
     _setIfUnfocused('acDurationDays', el => { el.value = acclimation.duration_days ?? 21; });
     document.getElementById('acclimationSub').textContent = acclimation.enabled
-      ? `Today ${acclimation.current_percent ?? 100}% · ${acclimation.days_remaining ?? 0}d left`
+      ? (acclimation.status_available === false ? 'Clock unavailable' : `Today ${acclimation.current_percent ?? 100}% · ${acclimation.days_remaining ?? 0}d left`)
       : 'Off';
     updateAcclimationHint(acclimation);
     seasonalState = seasonal;
@@ -2432,12 +2527,12 @@ function onPresetChange() {
     activePresetKey = val; localStorage.setItem('k7-activePreset', val); setOk(`Preset loaded: ${p.name} — click Push to apply`);
   } else if (val.startsWith('saved:')) {
     const name = val.slice(6); const p = savedProfiles[name]; if (!p) return;
+    if (window.K7UIExtensions.call('profileDeviceMatches', p, cfg.device) === false) return;
     document.getElementById('presetDesc').textContent = p.device !== cfg.device ? `⚠ Saved for ${p.device}` : `Saved profile`;
     document.getElementById('deleteProfileBtn').style.display = '';
     scheduleBase = p.scheduleBase.map(row => [...row]); manual = [...(p.manual || manual)];
     markScheduleDirty();
     masterBrightness = p.masterBrightness ?? 100; dayShift = p.dayShift ?? 0;
-    DEVICES[cfg.device].channels.forEach(ch => { channelBrightness[ch] = p.channelBrightness?.[ch] ?? 100; });
     const sl = document.getElementById('masterSlider'); if (sl) sl.value = masterBrightness;
     const mv = document.getElementById('masterVal');    if (mv) mv.textContent = masterBrightness + '%';
     const sv = document.getElementById('shiftVal');
@@ -2457,7 +2552,7 @@ async function saveProfile() {
     await api('POST', '/api/profiles', {
       name: key, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();
@@ -2613,7 +2708,7 @@ async function saveImportedPresetAsProfile(p) {
   await api('POST', '/api/profiles', {
     name: key, device: cfg.device,
     scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-    channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+    masterBrightness, dayShift,
   });
   savedProfiles = await api('GET', '/api/profiles');
   rebuildPresetDropdown();
@@ -2654,7 +2749,7 @@ async function savePreset() {
     await api('POST', '/api/profiles', {
       name: key, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();
@@ -2904,14 +2999,16 @@ async function exportBackup() {
 async function onBackupImport(event) {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (!confirm(`Import backup "${file.name}"? This will overwrite the controller's saved config, state, lunar settings, and profiles.`))
+  if (!confirm(`Import backup "${file.name}"? This replaces saved controller settings and schedule and requires native-first idle operation. It will not change the lamp or resume saved Manual output, timed modes, effects, or Smooth Ramp. Review and publish the imported schedule separately.`))
     return;
   setBusy('Importing backup…');
   try {
     const text = await file.text();
     const backup = JSON.parse(text);
     const resp = await api('POST', '/api/backup', backup);
-    setOk(resp.reboot_recommended ? 'Backup imported. Reloading… reboot recommended if lamp connection settings changed.' : 'Backup imported. Reloading…');
+    let message = resp.schedule_publication_required ? 'Backup imported. The schedule remains local; review and publish it separately.' : 'Backup imported.';
+    if (resp.reboot_recommended) message += ' Reboot recommended if lamp connection settings changed.';
+    setOk(`${message} Reloading…`);
     setTimeout(() => location.reload(), 700);
   } catch(e) {
     setErr(e.message);
@@ -2920,6 +3017,9 @@ async function onBackupImport(event) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
+  const extensionInit = await window.K7UIExtensions.call('initialize');
+  if (extensionInit === false) return;
+  if (extensionInit && extensionInit.platform) platformInfo = extensionInit;
   const savedTheme = localStorage.getItem('k7-theme') || 'dark';
   document.documentElement.setAttribute('data-theme', savedTheme);
   document.getElementById('themeBtn').textContent = savedTheme === 'light' ? '🌙' : '☀';
@@ -2985,9 +3085,14 @@ window.addEventListener('storage', e => {
     renderChannelScales();
     updateChart();
   }
+  if (e.key === CHANNEL_CAPS_KEY) {
+    const all = readChannelCapPrefs();
+    for (const [ch, value] of Object.entries(all[cfg.device] || {})) if (Number.isFinite(value)) channelBrightness[ch] = value;
+    renderChannelScales(); applyMaster(); updateChart(); updateColorStrip(); updateNowBars();
+  }
 });
 
-init();
+init().catch(error => setErr(error.message));
 
 function isScheduleBlank(sched) {
   return !sched || sched.every(row => row.slice(2).every(v => !v));
@@ -3010,7 +3115,7 @@ async function firstRunSave() {
     await api('POST', '/api/profiles', {
       name, device: cfg.device,
       scheduleBase: scheduleBase.map(row => [...row]), manual: [...manual],
-      channelBrightness: {...channelBrightness}, masterBrightness, dayShift,
+      masterBrightness, dayShift,
     });
     savedProfiles = await api('GET', '/api/profiles');
     rebuildPresetDropdown();

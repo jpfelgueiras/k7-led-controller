@@ -1,0 +1,144 @@
+name: Docker Controller
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'docker-controller/**'
+      - 'shared-ui/**'
+      - 'community-presets/**'
+      - 'pc-bridge/internal/bridge/presets.json'
+      - 'pc-bridge/internal/k7tcp/**'
+      - 'Makefile'
+      - 'tools/sync_shared_ui.py'
+      - '.github/workflows/docker-controller.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'docker-controller/**'
+      - 'shared-ui/**'
+      - 'community-presets/**'
+      - 'pc-bridge/internal/bridge/presets.json'
+      - 'pc-bridge/internal/k7tcp/**'
+      - 'Makefile'
+      - 'tools/sync_shared_ui.py'
+      - '.github/workflows/docker-controller.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a reviewed docker-v* tag to GHCR after all checks pass
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  go-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: docker-controller/go.mod
+      - name: Run formatting, vet, unit, packaging, and build checks
+        run: make check
+      - name: Run race tests
+        run: make test-race
+      - name: Verify canonical UI and preset compatibility
+        run: |
+          python3 tools/sync_shared_ui.py --check
+          python3 tools/generate_pc_bridge_presets.py --check
+      - name: Check Go dependencies and standard library advisories
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        working-directory: docker-controller
+
+  browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docker-controller/tests/browser
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: docker-controller/go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: docker-controller/tests/browser/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .browsers
+      - run: npm test
+
+  image-security:
+    needs: [go-checks, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          version: v0.39.1
+          driver-opts: image=moby/buildkit:v0.35.2
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: 'v0.77.0'
+      - name: Build AMD64 and ARM64 OCI archive with SBOM and provenance
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/docker-v* ]]; then
+            VERSION="${GITHUB_REF_NAME#docker-}"
+          else
+            VERSION="ci-${GITHUB_SHA}"
+          fi
+          make image-oci VERSION="$VERSION"
+      - name: Scan the exact multi-platform archive
+        run: make image-scan
+      - name: Preserve scanner report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docker-controller-image-scan-${{ github.sha }}
+          path: docker-controller/build/image-scan/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && startsWith(github.ref, 'refs/tags/docker-v')
+    needs: [go-checks, browser, image-security]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          version: v0.39.1
+          driver-opts: image=moby/buildkit:v0.35.2
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish reviewed AMD64 and ARM64 image with attestations
+        env:
+          SOURCE_TAG: ${{ github.ref_name }}
+          GHCR_IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          VERSION="${SOURCE_TAG#docker-}"
+          make image-push VERSION="$VERSION" IMAGE="$GHCR_IMAGE"

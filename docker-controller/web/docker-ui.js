@@ -1,0 +1,408 @@
+// K7 UI extension API: 1
+(() => {
+  'use strict';
+  let authMode = 'unknown';
+  let csrfToken = null;
+  let outputPolicy = 'native';
+  let previewVersion = 0;
+  let previewLease = null;
+
+  const authDialog = `
+    <dialog class="auth-dialog" id="dockerAuthDialog">
+      <form id="dockerAuthForm">
+        <h2>Sign in to the controller</h2>
+        <p id="dockerAuthMessage">Authentication is required to manage this controller.</p>
+        <label for="dockerAuthPassword">Password</label>
+        <input id="dockerAuthPassword" type="password" autocomplete="current-password" required>
+        <div class="auth-error" id="dockerAuthError" role="status"></div>
+        <button type="submit" class="btn-primary-custom" style="width:100%">Sign in</button>
+      </form>
+    </dialog>`;
+  const template = `
+    <section id="operationPolicyPanel" hidden>
+      <label for="operationPolicy">Lamp output control</label>
+      <select id="operationPolicy">
+        <option value="native">Native lamp control</option>
+        <option value="controller">Controller-managed output</option>
+      </select>
+      <p id="operationPolicyStatus" role="status"></p>
+      <p id="operationPolicyError" role="alert"></p>
+      <div id="nativeRestorePanel" hidden>
+        <p>Physical Auto restoration is pending. The guarded restore may send one full ALL_SET and UTC clock value, then requires READ_ALL verification.</p>
+        <button id="restoreNativeBtn" type="button" class="btn-danger-custom">Restore lamp to native Auto</button>
+      </div>
+      <div id="physicalScheduleControls">
+        <button id="readLampSchedule" type="button" class="btn-secondary-custom">Read lamp schedule</button>
+        <button id="writeLampSchedule" type="button" class="btn-secondary-custom">Write saved schedule to lamp</button>
+      </div>
+    </section>`;
+  const previewControls = '<button type="button" class="btn-primary-custom" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>';
+
+  function showAuth(message, error = '') {
+    const dialog = document.getElementById('dockerAuthDialog');
+    if (!dialog) return;
+    document.getElementById('dockerAuthMessage').textContent = message;
+    document.getElementById('dockerAuthError').textContent = error;
+    if (!dialog.open) dialog.showModal();
+  }
+  async function responseJSON(response) { return response.json().catch(() => ({})); }
+  async function csrf() {
+    let response, data;
+    try {
+      response = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
+      data = await responseJSON(response);
+    } catch (error) {
+      authMode = 'unavailable';
+      showAuth('Controller authentication is unavailable. Protected controller access is blocked.', error.message || 'Authentication service could not be reached.');
+      return false;
+    }
+    if (response.ok && data.csrf_token) { csrfToken = data.csrf_token; return true; }
+    return false;
+  }
+  async function initialize() {
+    if (typeof Chart === 'undefined') {
+      await loadScript('/static/vendor/chart.umd.min.js');
+      await loadScript('/static/vendor/chartjs-plugin-dragdata.min.js');
+    }
+    const header = document.querySelector('[data-k7-ui-slot="header"]');
+    const settings = document.querySelector('[data-k7-ui-slot="controller-settings"]');
+    const preview = document.querySelector('[data-k7-ui-slot="preview-controls"]');
+    if (!header || !settings || !preview) throw new Error('Shared UI is missing a required K7 extension slot');
+    header.innerHTML = '<button id="dockerLogout" type="button" class="hdr-btn">Log out</button>';
+    settings.innerHTML = template;
+    preview.innerHTML = previewControls;
+    document.body.insertAdjacentHTML('beforeend', authDialog);
+    const logout = document.getElementById('dockerLogout');
+    logout.addEventListener('click', logoutSession);
+    document.getElementById('dockerAuthForm').addEventListener('submit', submitLogin);
+    document.getElementById('operationPolicy').addEventListener('change', saveOutputPolicy);
+    document.getElementById('restoreNativeBtn').addEventListener('click', event => restoreNativeAuto(event.currentTarget));
+    document.getElementById('readLampSchedule').addEventListener('click', event => readLampSchedule(event.currentTarget));
+    document.getElementById('writeLampSchedule').addEventListener('click', event => writeLampSchedule(event.currentTarget));
+    document.getElementById('dockerLogout').style.display = '';
+    // The dialog is mounted beside the settings so it remains in the document
+    // on desktop and mobile while following the same platform theme.
+    const dialog = document.getElementById('dockerAuthDialog');
+    document.body.appendChild(dialog);
+    let response, data;
+    try {
+      response = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
+      data = await responseJSON(response);
+    } catch (error) {
+      authMode = 'unavailable';
+      showAuth('Controller authentication is unavailable. Protected controller access is blocked.', error.message || 'Authentication service could not be reached.');
+      return false;
+    }
+    if (response.ok && data.csrf_token) {
+      csrfToken = data.csrf_token;
+      authMode = 'required';
+      return true;
+    }
+    if (response.status === 401) {
+      authMode = 'required';
+      showAuth('Sign in to continue. Your password and session token are never stored in this browser.');
+      return false;
+    }
+    if (response.status === 404) {
+      const discovery = await fetch('/api/capabilities', {credentials:'same-origin', cache:'no-store'});
+      const info = await responseJSON(discovery);
+      if (discovery.ok && ['esp32','pc_bridge'].includes(info.platform)) {
+        authMode = 'legacy';
+        return {platform:info.platform, transport:info.transport || 'controller', capabilities:info.capabilities || {}};
+      }
+    }
+    authMode = 'unavailable';
+    showAuth('Controller authentication is unavailable. Protected controller access is blocked.', `Authentication setup failed (HTTP ${response.status}).`);
+    return false;
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Unable to load required chart support'));
+      document.head.appendChild(script);
+    });
+  }
+  async function submitLogin(event) {
+    event.preventDefault();
+    const input = document.getElementById('dockerAuthPassword');
+    const password = input.value;
+    document.getElementById('dockerAuthError').textContent = '';
+    try {
+      const response = await fetch('/auth/login', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password})});
+      const data = await responseJSON(response);
+      if (!response.ok || !data.ok) throw new Error(data.error || `Sign in failed (HTTP ${response.status}).`);
+      input.value = '';
+      if (!await csrf()) throw new Error('Sign in succeeded, but the CSRF session could not be refreshed.');
+      location.reload();
+    } catch (error) {
+      input.value = '';
+      document.getElementById('dockerAuthError').textContent = error.message;
+    }
+  }
+  async function logoutSession() {
+    try {
+      const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken || ''}, body:'{}'});
+      const data = await responseJSON(response);
+      if (!response.ok || !data.ok) throw Object.assign(new Error(data.error || `Sign out failed (HTTP ${response.status}).`), {status:response.status});
+      csrfToken = null;
+      location.reload();
+    } catch (error) {
+      if (error.status === 401) showAuth('Your session expired. Sign in again to continue.');
+      else if (window.setErr) window.setErr(error.message);
+    }
+  }
+  async function request({method, url, body}) {
+    if (authMode === 'legacy') return undefined;
+    if (authMode !== 'required') throw new Error('Controller authentication has not been established.');
+    if (!csrfToken && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())) {
+      showAuth('Sign in to continue.');
+      throw new Error('Sign in is required.');
+    }
+    const headers = {'Content-Type':'application/json'};
+    if (!['GET','HEAD','OPTIONS'].includes(method.toUpperCase())) headers['X-CSRF-Token'] = csrfToken;
+    const options = {method, headers, credentials:'same-origin', cache:'no-store'};
+    if (body !== undefined) options.body = JSON.stringify(body);
+    const response = await fetch(url, options);
+    const data = await responseJSON(response);
+    if (response.status === 401) {
+      csrfToken = null;
+      showAuth('Your session expired. Sign in again to continue.');
+      throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
+    }
+    if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+    return {handled:true, value:data};
+  }
+
+  async function preview(channels) {
+    const version = ++previewVersion;
+    const result = await window.api('POST', '/api/preview', {channels, duration_ms:10000});
+    const lease = result && result.preview;
+    if (version !== previewVersion) {
+      if (lease?.generation) { try { await window.api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch (_) {} }
+      return;
+    }
+    previewLease = lease && lease.generation ? lease : null;
+    return previewLease;
+  }
+  async function cancelPreview() {
+    ++previewVersion;
+    const lease = previewLease;
+    previewLease = null;
+    if (!lease?.generation) return;
+    try { await window.api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch (_) {}
+  }
+
+  async function refreshControllerStatus() {
+    const panel = document.getElementById('operationPolicyPanel');
+    if (!panel) return;
+    try {
+      const {operation, lamp, clock} = await window.api('GET', '/api/controller/status');
+      if (!operation) return;
+      outputPolicy = operation.policy;
+      panel.hidden = false;
+      const select = document.getElementById('operationPolicy');
+      if (!select.disabled && document.activeElement !== select) select.value = outputPolicy;
+      const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
+      const sync = operation.policy === 'native'
+        ? {matches:'Physical Auto and schedule match', different:'Physical mode or schedule differs', unknown:'Unknown'}
+        : {matches:'Managed output matches controller configuration', different:'Managed output differs from controller configuration', unknown:'Unknown'};
+      const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
+      const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
+      const effects = operation.override ? [(effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ` (${operation.remaining_seconds} s remaining)`)] : [];
+      const available = operation.policy !== 'controller' ? 'unavailable (native-first operation)' : !lamp || lamp.connection !== 'connected' ? 'unavailable (lamp disconnected)' : !clock || clock.validity !== 'valid' ? 'unavailable (host clock untrusted)' : 'available while controller and lamp remain connected';
+      const verified = operation.physical_mode === 'auto' && operation.configuration_sync === 'matches';
+      document.getElementById('operationPolicyStatus').textContent = [
+        `Intended mode: ${mode(operation.intended_mode)}`,
+        `Controller-managed output: ${operation.policy === 'controller' ? 'on' : 'off'}`,
+        `Last READ_ALL mode: ${mode(operation.physical_mode)}`,
+        `Native Auto: ${verified ? 'verified for active mode and schedule' : 'not verified'}`,
+        `Configuration: ${sync[operation.configuration_sync] || 'Unknown'}`,
+        ...(operation.policy === 'native' ? ['Saved manual preferences: retained independently'] : []),
+        `Active effects: ${effects.length ? effects.join(', ') : 'none'}`,
+        `Managed effects: ${available}`,
+        `Restoration: ${restoration[operation.restoration] || 'Unknown'}`,
+        `Autonomous fallback: ${operation.autonomous_fallback}`,
+      ].join(' · ');
+      document.getElementById('nativeRestorePanel').hidden = operation.restoration !== 'restoration_pending';
+      return operation;
+    } catch (_) {
+      document.getElementById('nativeRestorePanel').hidden = true;
+      if (!panel.hidden) document.getElementById('operationPolicyStatus').textContent = 'Lamp operating status unavailable';
+    }
+  }
+  async function saveOutputPolicy() {
+    const select = document.getElementById('operationPolicy');
+    const error = document.getElementById('operationPolicyError');
+    error.textContent = '';
+    select.disabled = true;
+    try {
+      if (select.value !== 'controller' || confirm('Controller-managed output can put the lamp in Manual. If the controller or Wi-Fi fails, the lamp may hold its last output. Enable controller-managed output?')) {
+        const result = await window.api('POST', '/api/config', {output_policy:select.value});
+        select.value = result.output_policy;
+      }
+    } catch (e) { error.textContent = e.message || 'Could not change output control'; }
+    finally { select.disabled = false; select.blur(); await refreshControllerStatus(); }
+  }
+
+  async function readLampSchedule(button) {
+    button.disabled = true;
+    try {
+      const data = await window.api('GET', '/api/lamp/schedule');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      window.downloadJson(`k7-lamp-readback-${stamp}.json`, data);
+      window.setOk(`Physical schedule readback downloaded (${data.physical?.schedule?.length || 0} rows).`);
+    } catch (error) { window.setErr(error.message); }
+    finally { button.disabled = false; }
+  }
+  async function writeLampSchedule(button) {
+    button.disabled = true;
+    let attempted = false;
+    try {
+      const data = await window.api('GET', '/api/lamp/schedule');
+      if (!data.saved || !Array.isArray(data.saved.schedule) || data.saved.schedule.length !== 24) throw new Error('A complete saved 24-hour schedule is required before publishing.');
+      if (data.physical.device !== data.saved.device) throw new Error('Lamp model differs from the saved schedule model. Reconcile the model first.');
+      const rows = data.saved.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
+      if (!confirm(`Publish the saved schedule to the lamp with one ALL_SET and the current UTC clock? This can change the aquarium lighting immediately.\n\nRows changed: ${rows.length}. Lamp mode: ${data.physical.mode} → ${data.saved.mode}. Manual values: ${data.physical.manual.join(', ')} → ${data.saved.manual.join(', ')}.`)) return;
+      attempted = true;
+      const sent = await window.api('POST', '/api/lamp/schedule', {saved_digest:data.saved_digest, physical_digest:data.physical_digest, confirm_utc_clock_write:true});
+      const readback = await window.api('GET', '/api/lamp/schedule');
+      const verified = readback.saved_digest === data.saved_digest && readback.matches_saved;
+      window.downloadJson('k7-lamp-write-readback.json', {...readback, write:sent});
+      if (!verified) throw new Error('Readback differs from the submitted schedule, mode or manual values.');
+      window.setOk(`Readback matches all 24 rows, mode and manual values. UTC clock sent: ${sent.clock_utc}.`);
+    } catch (error) { window.setErr(error.message + (attempted ? ' Read the lamp before retrying.' : '')); }
+    finally { button.disabled = false; }
+  }
+  async function restoreNativeAuto(button) {
+    button.disabled = true;
+    let attempted = false;
+    try {
+      const data = await window.api('GET', '/api/lamp/schedule');
+      const target = data.restore_target;
+      if (!data.restoration_pending || !target || !data.restore_target_digest) throw new Error('No verified native restoration target is available.');
+      if (data.physical.device !== target.device) throw new Error('Lamp model differs from the saved native target.');
+      if (data.physical_digest === data.restore_target_digest) {
+        if (!confirm('READ_ALL already matches native Auto, all 24 original rows, and all six manual registers. Clear the local pending state without sending ALL_SET?')) return;
+      } else {
+        const rows = target.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
+        if (!confirm(`Restore native Auto with one ALL_SET containing the saved schedule and manual registers, plus the current UTC clock? The lamp light may change immediately.\n\nRows differing from target: ${rows.length}. Mode: ${data.physical.mode} → auto. Manual values: ${data.physical.manual.join(', ')} → ${target.manual.join(', ')}. The operation will only clear pending after READ_ALL verifies every value.`)) return;
+      }
+      attempted = true;
+      const result = await window.api('POST', '/api/lamp/restore-native', {restore_target_digest:data.restore_target_digest, physical_digest:data.physical_digest, confirm_utc_clock_write:true});
+      const readback = await window.api('GET', '/api/lamp/schedule');
+      const sameRows = target.schedule.length === 24 && target.schedule.every((row, i) => row.length === readback.physical.schedule[i]?.length && row.every((value, j) => value === readback.physical.schedule[i][j]));
+      const sameManual = target.manual.length === 6 && target.manual.every((value, i) => value === readback.physical.manual[i]);
+      const verified = result.verified === true && !readback.restoration_pending && readback.physical_digest === data.restore_target_digest && readback.physical.mode === 'auto' && sameRows && sameManual;
+      if (!verified) throw new Error('Physical restoration did not pass complete readback verification; pending state remains visible.');
+      window.setOk('READ_ALL verified physical Auto, all 24 original rows, and all six manual registers.');
+      await refreshControllerStatus();
+    } catch (error) { window.setErr(error.message + (attempted ? ' Read lamp status before any retry.' : '')); }
+    finally { button.disabled = false; }
+  }
+
+  async function deviceChange({device, label = device}) {
+    if (!confirm(`Reconcile the controller for ${label}? This validates model-specific schedule data before any output.`)) return false;
+    return {device, reconcile:true};
+  }
+  async function refreshTimedMode(kind) {
+    const status = await window.api('GET', `/api/${kind}/status`);
+    if (typeof window.applyTimedModeStatus === 'function') window.applyTimedModeStatus(kind, status);
+    else if (kind === 'feed' && typeof window.applyFeedStatus === 'function') window.applyFeedStatus(status);
+    else if (kind === 'maintenance' && typeof window.applyMaintenanceUI === 'function') window.applyMaintenanceUI(status);
+  }
+  function timedModeStatus(kind, status) {
+    if (!status) return false;
+    const unavailable = status.state === 'suspended' || status.remaining_available === false ||
+      (status.active && !Number.isFinite(status.remaining));
+    if (!unavailable) return false;
+    const feed = kind === 'feed';
+    const active = !!status.active || status.state === 'suspended';
+    if (feed) window.setFeedBtn(active); else window.setMaintenanceBtn(active);
+    if (feed) { clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; }
+    else { clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null; maintenanceRemaining = 0; }
+    const label = feed ? 'feedSub' : 'maintenanceSub';
+    document.getElementById(label).textContent = status.state === 'suspended'
+      ? 'Suspended · clock unavailable'
+      : `Active · remaining time unavailable${feed ? '' : ` · ${status.intensity ?? 70}%`}`;
+    return true;
+  }
+  function capabilitiesLoaded() {
+    if (typeof window.setLunarBtn === 'function') window.setLunarBtn(!!(window.lunarState && (window.lunarState.enabled || window.lunarState.active)));
+  }
+  function capabilityUI() {
+    const button = document.getElementById('pushBtn');
+    const note = document.querySelector('.cap-note');
+    if (button) button.textContent = 'Save to Controller';
+    if (note) note.textContent = 'Master applies live. Colour caps apply when you save to the controller. Tap the lock to adjust.';
+  }
+  function nativeFirst() { return outputPolicy !== 'controller'; }
+  function readDevice(state) { return state && state.device ? state.device : undefined; }
+  function profileDeviceMatches(profile, currentDevice) {
+    if (profile?.device && currentDevice && profile.device !== currentDevice) {
+      window.setErr(`Profile is for ${profile.device}; reconcile the controller model before loading it.`);
+      return false;
+    }
+    return true;
+  }
+  function manualPayload(values, channels, caps, hidden) {
+    const output = Array(6).fill(0);
+    channels.forEach((channel, index) => {
+      output[index] = hidden.includes(channel) ? 0 :
+        Math.min(100, Math.round((values[index] || 0) * (caps[channel] ?? 100) / 100));
+    });
+    return output;
+  }
+  function previewPayload(kind, values, context) {
+    const output = Array.from(values);
+    const peaks = context.channels.map((_, index) =>
+      Math.max(0, ...context.schedule.map(item => item[2 + index] || 0)));
+    context.channels.forEach((channel, index) => {
+      if (context.hidden.includes(channel)) { output[index] = 0; return; }
+      if (kind === 'manual') {
+        output[index] = Math.min(100, Math.round((values[index] || 0) * (context.caps[channel] ?? 100) / 100));
+      } else if (kind === 'schedule' && !context.alreadyScaled) {
+        output[index] = Math.min(100, Math.round((values[index] || 0) * (context.caps[channel] ?? 100) / Math.max(1, peaks[index])));
+      }
+    });
+    return output;
+  }
+  function channelVisibilityEnabled() { return true; }
+  function channelPreferences() {
+    try {
+      const caps = JSON.parse(localStorage.getItem('k7-channelCaps') || '{}');
+      const hidden = JSON.parse(localStorage.getItem('k7-hiddenChannels') || '[]');
+      return {caps: caps && typeof caps === 'object' ? caps : {}, hidden: Array.isArray(hidden) ? hidden : []};
+    } catch(_) { return {caps:{}, hidden:[]}; }
+  }
+  function saveChannelPreferences(device, caps, hidden) {
+    const prefs = channelPreferences();
+    prefs.caps[device] = {...(prefs.caps[device] || {}), ...caps};
+    localStorage.setItem('k7-channelCaps', JSON.stringify(prefs.caps));
+    localStorage.setItem('k7-hiddenChannels', JSON.stringify(hidden));
+  }
+
+  window.K7UIExtensions.register({
+    apiVersion:1,
+    initialize,
+    request,
+    preview,
+    cancelPreview,
+    refreshControllerStatus,
+    deviceChange,
+    refreshTimedMode,
+    timedModeStatus,
+    capabilitiesLoaded,
+    capabilityUI,
+    nativeFirst,
+    readDevice,
+    profileDeviceMatches,
+    manualPayload,
+    previewPayload,
+    channelVisibilityEnabled,
+    channelPreferences,
+    saveChannelPreferences,
+  });
+})();

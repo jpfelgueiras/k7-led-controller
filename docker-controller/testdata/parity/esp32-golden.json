@@ -1,0 +1,38 @@
+[
+  {
+    "id": "interpolation-half-hour",
+    "status": "source-derived",
+    "instant_local": "12:30",
+    "model": "k7mini",
+    "lower_channels": [20, 10, 0, 0, 0, 0],
+    "upper_channels": [40, 30, 20, 0, 0, 0],
+    "expected_channels": [30, 20, 10, 0, 0, 0],
+    "evidence": "arduino/src/Effects.cpp:interpolateChannels; linear interpolation of adjacent hourly rows followed by roundf"
+  },
+  {
+    "id": "schedule-shift-acclimation",
+    "status": "source-derived",
+    "instant_local": "12:00",
+    "model": "k7pro",
+    "schedule_shift_minutes": 60,
+    "sampled_base_hour": 11,
+    "sampled_channels": [40, 20, 10, 0, 0, 0],
+    "acclimation_percent": 50,
+    "expected_effective_channels": [20, 10, 5, 0, 0, 0],
+    "evidence": "arduino/src/Effects.cpp:rebuildEffectiveSchedule samples hour minus shift, calls interpolateChannels, then rounds each channel times acclimationPercent/100"
+  },
+  {
+    "id": "siesta-master-lunar-order-pro",
+    "status": "source-derived",
+    "instant_local": "21:00",
+    "model": "k7pro",
+    "schedule_channels": [40, 20, 10, 0, 0, 0],
+    "siesta_depth_percent": 50,
+    "master_brightness_percent": 50,
+    "moon_illumination": 1.0,
+    "lunar_max_intensity": 20,
+    "expected_channels": [10, 20, 3, 0, 14, 0],
+    "calculation": "siesta -> [20,10,5,0,0,0]; master with roundf -> [10,5,3,0,0,0]; lunar raises royal blue to 20 and Pro cyan to roundf(20*0.7)=14",
+    "evidence": "arduino/src/Effects.cpp:applySiestaDimming, applyMasterBrightness, applyLunarOverlay and lampWorkerTask call order; arduino/src/Moon.cpp:illumination"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "name": "k7-controller-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "browser:install": "PLAYWRIGHT_BROWSERS_PATH=.browsers playwright install --only-shell chromium",
+    "test": "PLAYWRIGHT_BROWSERS_PATH=.browsers playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

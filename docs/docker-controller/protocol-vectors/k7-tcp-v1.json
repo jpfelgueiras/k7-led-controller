@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "provenance": [
+    "arduino/src/K7Lamp.cpp: packet markers, command bytes, UTC gmtime fields, and count-driven response layout.",
+    "docker-controller/internal/transport/protocol.go: production request encoder and state decoder.",
+    "pc-bridge/internal/k7tcp/client.go: production request packet writer and state decoder.",
+    "All bytes are deterministic source-derived test vectors; none are captured from physical lamp hardware. Response bytes 2-3 are deliberately opaque because both current Go decoders skip them."
+  ],
+  "utc_time": {
+    "instant": "2025-03-04T01:02:03+05:30",
+    "utc_fields_hex": "13 20 03",
+    "command_hex": "10 03",
+    "frame_hex": "aa a5 10 03 13 20 03 bb"
+  },
+  "commands": [
+    {
+      "name": "sync_time",
+      "command_hex": "10 03",
+      "payload_hex": "13 20 03",
+      "frame_hex": "aa a5 10 03 13 20 03 bb"
+    },
+    {
+      "name": "set_mode_auto",
+      "command_hex": "10 04",
+      "payload_hex": "01",
+      "frame_hex": "aa a5 10 04 01 bb"
+    },
+    {
+      "name": "set_manual",
+      "command_hex": "10 05",
+      "payload_hex": "0a 14 1e 28 32 3c",
+      "frame_hex": "aa a5 10 05 0a 14 1e 28 32 3c bb"
+    },
+    {
+      "name": "preview",
+      "command_hex": "10 06",
+      "payload_hex": "3c 32 28 1e 14 0a",
+      "frame_hex": "aa a5 10 06 3c 32 28 1e 14 0a bb"
+    },
+    {
+      "name": "push_schedule",
+      "command_hex": "10 07",
+      "payload_hex": "0b 16 21 2c 37 42 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 13 20 03",
+      "frame_hex": "aa a5 10 07 0b 16 21 2c 37 42 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 13 20 03 bb"
+    },
+    {
+      "name": "read_state",
+      "command_hex": "10 08",
+      "payload_hex": "",
+      "frame_hex": "aa a5 10 08 bb"
+    }
+  ],
+  "schedule": {
+    "manual_hex": "0b 16 21 2c 37 42",
+    "mode_hex": "01",
+    "utc_fields_hex": "13 20 03",
+    "payload_hex": "0b 16 21 2c 37 42 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 13 20 03",
+    "frame_hex": "aa a5 10 07 0b 16 21 2c 37 42 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 13 20 03 bb",
+    "rows_hex": [
+      "00 0f 01 02 03 04 05 06",
+      "01 0f 02 03 04 05 06 07",
+      "02 0f 03 04 05 06 07 08",
+      "03 0f 04 05 06 07 08 09",
+      "04 0f 05 06 07 08 09 0a",
+      "05 0f 06 07 08 09 0a 0b",
+      "06 0f 07 08 09 0a 0b 0c",
+      "07 0f 08 09 0a 0b 0c 0d",
+      "08 0f 09 0a 0b 0c 0d 0e",
+      "09 0f 0a 0b 0c 0d 0e 0f",
+      "0a 0f 0b 0c 0d 0e 0f 10",
+      "0b 0f 0c 0d 0e 0f 10 11",
+      "0c 0f 0d 0e 0f 10 11 12",
+      "0d 0f 0e 0f 10 11 12 13",
+      "0e 0f 0f 10 11 12 13 14",
+      "0f 0f 10 11 12 13 14 15",
+      "10 0f 11 12 13 14 15 16",
+      "11 0f 12 13 14 15 16 17",
+      "12 0f 13 14 15 16 17 18",
+      "13 0f 14 15 16 17 18 19",
+      "14 0f 15 16 17 18 19 1a",
+      "15 0f 16 17 18 19 1a 1b",
+      "16 0f 17 18 19 1a 1b 1c",
+      "17 0f 18 19 1a 1b 1c 1d"
+    ]
+  },
+  "responses": [
+    {
+      "name": "rows_0",
+      "row_count": 0,
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 00 01 4b 37 50 72 6f bb",
+      "expected": {
+        "manual": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "auto_mode": true,
+        "name": "K7Pro",
+        "rows_hex": []
+      }
+    },
+    {
+      "name": "rows_1",
+      "row_count": 1,
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 01 00 0f 01 02 03 04 05 06 01 4b 37 50 72 6f bb",
+      "expected": {
+        "manual": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "auto_mode": true,
+        "name": "K7Pro",
+        "rows_hex": [
+          "00 0f 01 02 03 04 05 06"
+        ]
+      }
+    },
+    {
+      "name": "rows_23",
+      "row_count": 23,
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 17 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 01 4b 37 50 72 6f bb",
+      "expected": {
+        "manual": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "auto_mode": true,
+        "name": "K7Pro",
+        "rows_hex": [
+          "00 0f 01 02 03 04 05 06",
+          "01 0f 02 03 04 05 06 07",
+          "02 0f 03 04 05 06 07 08",
+          "03 0f 04 05 06 07 08 09",
+          "04 0f 05 06 07 08 09 0a",
+          "05 0f 06 07 08 09 0a 0b",
+          "06 0f 07 08 09 0a 0b 0c",
+          "07 0f 08 09 0a 0b 0c 0d",
+          "08 0f 09 0a 0b 0c 0d 0e",
+          "09 0f 0a 0b 0c 0d 0e 0f",
+          "0a 0f 0b 0c 0d 0e 0f 10",
+          "0b 0f 0c 0d 0e 0f 10 11",
+          "0c 0f 0d 0e 0f 10 11 12",
+          "0d 0f 0e 0f 10 11 12 13",
+          "0e 0f 0f 10 11 12 13 14",
+          "0f 0f 10 11 12 13 14 15",
+          "10 0f 11 12 13 14 15 16",
+          "11 0f 12 13 14 15 16 17",
+          "12 0f 13 14 15 16 17 18",
+          "13 0f 14 15 16 17 18 19",
+          "14 0f 15 16 17 18 19 1a",
+          "15 0f 16 17 18 19 1a 1b",
+          "16 0f 17 18 19 1a 1b 1c"
+        ]
+      }
+    },
+    {
+      "name": "rows_24",
+      "row_count": 24,
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 4b 37 50 72 6f bb",
+      "expected": {
+        "manual": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "auto_mode": true,
+        "name": "K7Pro",
+        "rows_hex": [
+          "00 0f 01 02 03 04 05 06",
+          "01 0f 02 03 04 05 06 07",
+          "02 0f 03 04 05 06 07 08",
+          "03 0f 04 05 06 07 08 09",
+          "04 0f 05 06 07 08 09 0a",
+          "05 0f 06 07 08 09 0a 0b",
+          "06 0f 07 08 09 0a 0b 0c",
+          "07 0f 08 09 0a 0b 0c 0d",
+          "08 0f 09 0a 0b 0c 0d 0e",
+          "09 0f 0a 0b 0c 0d 0e 0f",
+          "0a 0f 0b 0c 0d 0e 0f 10",
+          "0b 0f 0c 0d 0e 0f 10 11",
+          "0c 0f 0d 0e 0f 10 11 12",
+          "0d 0f 0e 0f 10 11 12 13",
+          "0e 0f 0f 10 11 12 13 14",
+          "0f 0f 10 11 12 13 14 15",
+          "10 0f 11 12 13 14 15 16",
+          "11 0f 12 13 14 15 16 17",
+          "12 0f 13 14 15 16 17 18",
+          "13 0f 14 15 16 17 18 19",
+          "14 0f 15 16 17 18 19 1a",
+          "15 0f 16 17 18 19 1a 1b",
+          "16 0f 17 18 19 1a 1b 1c",
+          "17 0f 18 19 1a 1b 1c 1d"
+        ]
+      }
+    }
+  ],
+  "malformed_responses": [
+    {
+      "name": "truncated_header",
+      "frame_hex": "ab aa 00"
+    },
+    {
+      "name": "truncated_schedule_row",
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 01 01 4b 37 50 72 6f bb"
+    },
+    {
+      "name": "bad_response_magic",
+      "frame_hex": "00 aa 00 00 00 00 00 00 00 00 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 4b 37 50 72 6f bb"
+    },
+    {
+      "name": "bad_terminator",
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 18 00 0f 01 02 03 04 05 06 01 0f 02 03 04 05 06 07 02 0f 03 04 05 06 07 08 03 0f 04 05 06 07 08 09 04 0f 05 06 07 08 09 0a 05 0f 06 07 08 09 0a 0b 06 0f 07 08 09 0a 0b 0c 07 0f 08 09 0a 0b 0c 0d 08 0f 09 0a 0b 0c 0d 0e 09 0f 0a 0b 0c 0d 0e 0f 0a 0f 0b 0c 0d 0e 0f 10 0b 0f 0c 0d 0e 0f 10 11 0c 0f 0d 0e 0f 10 11 12 0d 0f 0e 0f 10 11 12 13 0e 0f 0f 10 11 12 13 14 0f 0f 10 11 12 13 14 15 10 0f 11 12 13 14 15 16 11 0f 12 13 14 15 16 17 12 0f 13 14 15 16 17 18 13 0f 14 15 16 17 18 19 14 0f 15 16 17 18 19 1a 15 0f 16 17 18 19 1a 1b 16 0f 17 18 19 1a 1b 1c 17 0f 18 19 1a 1b 1c 1d 01 4b 37 50 72 6f 00"
+    },
+    {
+      "name": "row_count_above_24",
+      "frame_hex": "ab aa 00 00 00 00 00 00 00 00 19 01 4b 37 50 72 6f bb"
+    }
+  ]
+}

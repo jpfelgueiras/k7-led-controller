@@ -2,6 +2,9 @@ venv/
 __pycache__/
 *.pyc
 dist/
+/docker-controller/build/
+/docker-controller/data/
+/docker-controller/secrets/
 .android-sdk/
 .android-tools/
 .gradle/
@@ -10,6 +13,7 @@ local.properties
 *.yaml
 *.yml
 !.github/**/*.yml
+!docker-controller/docker-compose*.yml
 .env
 profiles.json
 lightning_schedule.json
