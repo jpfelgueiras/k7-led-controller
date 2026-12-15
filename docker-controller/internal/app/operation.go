@@ -103,8 +103,12 @@ func (a *Application) operationStatusLocked() contracts.OperationStatus {
 	}
 	if snapshot.ScheduleKnown {
 		status.Synchronization = "different"
-		if physical.Model == snapshot.Config.Model && physical.Schedule == snapshot.Config.BaseSchedule &&
-			physical.Manual == snapshot.ManualChannels && mode == intended {
+		matchesActiveConfiguration := physical.Model == snapshot.Config.Model &&
+			physical.Schedule == snapshot.Config.BaseSchedule && mode == intended
+		if policy.Managed() {
+			matchesActiveConfiguration = matchesActiveConfiguration && physical.Manual == snapshot.ManualChannels
+		}
+		if matchesActiveConfiguration {
 			status.Synchronization = "matches"
 		}
 	}
@@ -142,10 +146,8 @@ func (a *Application) changeOutputPolicy(ctx context.Context, policy domain.Outp
 		}
 		a.setPhysicalReadback(state)
 		a.mutationMu.Unlock()
-		physical := lampScheduleData(state.Model, state.AutoMode, state.Schedule, state.Manual)
-		saved := lampScheduleData(current.Config.Model, true, current.Config.BaseSchedule, current.ManualChannels)
-		if physical != saved || state.Model != current.Config.Model {
-			return errors.New("controller-managed output blocked; lamp must be in verified Auto with saved schedule and manual values")
+		if !state.AutoMode || state.Model != current.Config.Model || state.Schedule != current.Config.BaseSchedule {
+			return errors.New("controller-managed output blocked; lamp must be in verified Auto with the saved model and schedule")
 		}
 		baseline = &domain.NativeRestoreTarget{Model: state.Model, Schedule: state.Schedule, Manual: state.Manual}
 	}
@@ -165,8 +167,8 @@ func (a *Application) changeOutputPolicy(ctx context.Context, policy domain.Outp
 		}
 		if policy == domain.OutputManaged && previous == domain.OutputNative {
 			if baseline == nil || !snapshot.ScheduleKnown || snapshot.Config.Model != baseline.Model ||
-				snapshot.Config.BaseSchedule != baseline.Schedule || snapshot.ManualChannels != baseline.Manual {
-				return errors.New("saved state changed after native readback; re-read and verify Auto before enabling controller-managed output")
+				snapshot.Config.BaseSchedule != baseline.Schedule {
+				return errors.New("saved model or schedule changed after native readback; re-read and verify Auto before enabling controller-managed output")
 			}
 			snapshot.Runtime.NativeRestoreTarget = baseline
 		}
@@ -176,9 +178,8 @@ func (a *Application) changeOutputPolicy(ctx context.Context, policy domain.Outp
 			}
 			if snapshot.Runtime.NativeRestoreTarget != nil &&
 				(snapshot.Config.Model != snapshot.Runtime.NativeRestoreTarget.Model ||
-					snapshot.Config.BaseSchedule != snapshot.Runtime.NativeRestoreTarget.Schedule ||
-					snapshot.ManualChannels != snapshot.Runtime.NativeRestoreTarget.Manual) {
-				return errors.New("saved model, schedule, or manual values changed; restore them before switching to native operation")
+					snapshot.Config.BaseSchedule != snapshot.Runtime.NativeRestoreTarget.Schedule) {
+				return errors.New("saved model or schedule changed; resolve it before switching to native operation")
 			}
 			if previous.Managed() || snapshot.Runtime.ManualOutput != nil {
 				snapshot.Runtime.NativeRestorePending = true

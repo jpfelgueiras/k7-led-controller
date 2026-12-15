@@ -290,9 +290,22 @@ test('operation panel distinguishes effects, pending restoration and READ_ALL Au
     ...mockStatus,
     operation: {...mockStatus.operation, policy: 'native', intended_mode: 'auto', physical_mode: 'auto', configuration_sync: 'matches', restoration: 'none', autonomous_fallback: 'available', override: ''},
   };
+  const savedManual = await page.evaluate(() => {
+    manual = [1, 10, 10, 6, 10, 1];
+    cfg.device = 'k7pro';
+    document.getElementById('deviceSel').value = 'k7pro';
+    if (typeof renderSliders === 'function') renderSliders();
+    else buildSliders();
+    document.getElementById('manualPanel').style.display = 'block';
+    return Array.from(document.querySelectorAll('#sliderRows input[type="range"]'), input => Number(input.value));
+  });
+  expect(savedManual).toEqual([1, 10, 10, 6, 10, 1]);
   await page.evaluate(() => refreshOperationPolicy());
-  await expect(page.locator('#operationPolicyStatus')).toContainText('Native Auto: verified with matching configuration');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Native Auto: verified for active mode and schedule');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Configuration: Physical Auto and schedule match');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Saved manual preferences: retained independently');
   await expect(page.locator('#operationPolicyStatus')).toContainText('Active effects: none');
+  await expect(page.locator('#operationPolicyStatus')).toContainText('Restoration: None');
   await expect(page.locator('#nativeRestorePanel')).toBeHidden();
 
   mockStatus = {

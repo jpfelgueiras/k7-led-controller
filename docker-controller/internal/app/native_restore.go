@@ -128,8 +128,8 @@ func (a *Application) restoreNativeAuto(ctx context.Context, body map[string]jso
 			return err
 		}
 		target := current.Runtime.NativeRestoreTarget
-		if current.Config.Model != target.Model || current.Config.BaseSchedule != target.Schedule || current.ManualChannels != target.Manual {
-			return errors.New("saved schedule or manual values changed during restoration; pending state retained")
+		if current.Config.Model != target.Model || current.Config.BaseSchedule != target.Schedule {
+			return errors.New("saved model or schedule changed during restoration; pending state retained")
 		}
 		current.Runtime.NativeRestorePending = false
 		current.Runtime.NativeRestoreTarget = nil
@@ -160,8 +160,8 @@ func validateNativeRestoreSnapshot(snapshot domain.Snapshot, targetDigest string
 		return errors.New("saved schedule is unknown; native restoration is blocked")
 	}
 	target := snapshot.Runtime.NativeRestoreTarget
-	if snapshot.Config.Model != target.Model || snapshot.Config.BaseSchedule != target.Schedule || snapshot.ManualChannels != target.Manual {
-		return errors.New("saved model, schedule, or manual values changed since controller-managed output began")
+	if snapshot.Config.Model != target.Model || snapshot.Config.BaseSchedule != target.Schedule {
+		return errors.New("saved model or schedule changed since controller-managed output began")
 	}
 	restore := lampScheduleData(target.Model, true, target.Schedule, target.Manual)
 	if restore.digest() != targetDigest {

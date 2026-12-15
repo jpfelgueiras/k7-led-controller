@@ -133,6 +133,21 @@ func pendingRestoreSnapshot() domain.Snapshot {
 	return snapshot
 }
 
+func independentManualRestoreSnapshot() (domain.Snapshot, domain.NativeRestoreTarget, domain.LampSnapshot) {
+	snapshot := knownSnapshot()
+	snapshot.Config.Model = domain.ModelPro
+	snapshot.Config.OutputPolicy = domain.OutputNative
+	snapshot.ManualChannels = domain.Channels{1, 10, 10, 6, 10, 1}
+	target := nativeRestoreTarget(snapshot)
+	target.Manual = domain.Channels{50, 50, 50, 50, 50, 50}
+	snapshot.Runtime.NativeRestorePending = true
+	snapshot.Runtime.NativeRestoreTarget = &target
+	physical := nativePhysicalState(snapshot)
+	physical.AutoMode = false
+	physical.Manual = domain.Channels{15, 45, 45, 35, 45, 10}
+	return snapshot, target, physical
+}
+
 func alteredPhysicalState(snapshot domain.Snapshot) domain.LampSnapshot {
 	state := nativePhysicalState(snapshot)
 	state.AutoMode = false
@@ -309,15 +324,128 @@ func TestNativeRestoreUsesFreshUTCAndVerifiesAllValues(t *testing.T) {
 	}
 }
 
+func TestNativeRestorePreservesIndependentManualPreferencesAcrossRestart(t *testing.T) {
+	var (
+		savedManual    = domain.Channels{1, 10, 10, 6, 10, 1}
+		physicalManual = domain.Channels{15, 45, 45, 35, 45, 10}
+		targetManual   = domain.Channels{50, 50, 50, 50, 50, 50}
+	)
+	snapshot := knownSnapshot()
+	snapshot.Config.Model = domain.ModelPro
+	snapshot.Config.OutputPolicy = domain.OutputNative
+	snapshot.ManualChannels = savedManual
+	baseline := nativePhysicalState(snapshot)
+	baseline.Manual = targetManual
+	lamp := newNativeRestoreLamp(baseline)
+	lamp.mu.Lock()
+	lamp.status.Connection = contracts.ConnectionConnected
+	lamp.mu.Unlock()
+	store := persistence.NewFileStore(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.Save(context.Background(), snapshot); err != nil {
+		t.Fatalf("seed file-backed snapshot: %v", err)
+	}
+	clock := &auditClock{now: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	app := newRestoreTestApp(t, snapshot, clock, lamp, store)
+
+	if err := app.changeOutputPolicy(context.Background(), domain.OutputManaged); err != nil {
+		t.Fatalf("enable managed output with independent manual preferences: %v", err)
+	}
+	managed, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("load managed snapshot: %v", err)
+	}
+	if managed.ManualChannels != savedManual || managed.Runtime.NativeRestoreTarget == nil || managed.Runtime.NativeRestoreTarget.Manual != targetManual {
+		t.Fatalf("native baseline capture changed preferences or target: saved=%v target=%+v", managed.ManualChannels, managed.Runtime.NativeRestoreTarget)
+	}
+	if _, err := app.Command(context.Background(), "ramp.start", nil); err != nil {
+		t.Fatalf("start simulated Smooth Ramp: %v", err)
+	}
+	active, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("load active Smooth Ramp snapshot: %v", err)
+	}
+	if !active.Runtime.SmoothRampActive {
+		t.Fatal("Smooth Ramp was not active before the supervised stop step")
+	}
+
+	// The fake lamp represents Smooth Ramp's observed Manual output. No command
+	// is sent by this state change; it models the exact pre-restoration readback.
+	physical := nativePhysicalState(snapshot)
+	physical.AutoMode = false
+	physical.Manual = physicalManual
+	lamp.mu.Lock()
+	lamp.state = physical
+	lamp.mu.Unlock()
+	app.setPhysicalReadback(physical)
+	if _, err := app.Command(context.Background(), "ramp.stop", nil); err != nil {
+		t.Fatalf("stop Smooth Ramp through the supported workflow: %v", err)
+	}
+	stopped, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("load stopped Smooth Ramp snapshot: %v", err)
+	}
+	if stopped.Runtime.SmoothRampActive {
+		t.Fatal("Smooth Ramp remained active after its supported stop command")
+	}
+	if err := app.changeOutputPolicy(context.Background(), domain.OutputNative); err != nil {
+		t.Fatalf("enter pending native restoration with independent manual preferences: %v", err)
+	}
+	pending, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("load pending native restoration snapshot: %v", err)
+	}
+	if !pending.Runtime.NativeRestorePending || pending.Runtime.NativeRestoreTarget == nil ||
+		pending.ManualChannels != savedManual || pending.Runtime.NativeRestoreTarget.Manual != targetManual {
+		t.Fatalf("pending restoration did not preserve independent state: %+v", pending)
+	}
+
+	// A process restart must retain both the pending target and saved settings.
+	restarted := newRestoreTestApp(t, snapshot, clock, lamp, store)
+	startRestoreTestApp(t, restarted)
+	result, err := callNativeRestore(t, restarted, *pending.Runtime.NativeRestoreTarget, physical)
+	if err != nil {
+		t.Fatalf("restore native Auto after restart: %v", err)
+	}
+	state, _, writes := lamp.snapshot()
+	if writes != 1 || result["all_set_attempted"] != true || result["verified"] != true {
+		t.Fatalf("guarded restoration did not perform one verified write: writes=%d result=%v", writes, result)
+	}
+	write, ok := lamp.lastWrite()
+	if !ok || write.mode != contracts.LampAuto || write.schedule != pending.Runtime.NativeRestoreTarget.Schedule ||
+		write.manual != targetManual || !write.at.Equal(clock.Now().UTC()) || write.at.Location() != time.UTC {
+		t.Fatalf("restoration write did not publish the exact target with fresh UTC fields: %+v", write)
+	}
+	if state.Model != domain.ModelPro || !state.AutoMode || state.Schedule != pending.Runtime.NativeRestoreTarget.Schedule || state.Manual != targetManual {
+		t.Fatalf("physical state does not match preserved native baseline: %+v", state)
+	}
+	completed, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("load completed native restoration snapshot: %v", err)
+	}
+	if completed.Runtime.NativeRestorePending || completed.Runtime.NativeRestoreTarget != nil {
+		t.Fatalf("pending restoration was not cleared after complete readback: %+v", completed.Runtime)
+	}
+	if completed.ManualChannels != savedManual {
+		t.Fatalf("native restoration overwrote saved manual preferences: got=%v want=%v", completed.ManualChannels, savedManual)
+	}
+	operation := restarted.ControllerStatus().Operation
+	if operation == nil || operation.PhysicalMode != contracts.LampAuto || operation.Synchronization != "matches" || operation.Restoration != "none" {
+		restarted.mu.RLock()
+		stale, scheduleKnown := restarted.physicalStale, restarted.snapshot.ScheduleKnown
+		restarted.mu.RUnlock()
+		t.Fatalf("post-restoration status conflates preferences with physical state: %+v stale=%v schedule_known=%v", operation, stale, scheduleKnown)
+	}
+}
+
 func TestNativeRestoreRejectsStaleReadAndUntrustedClock(t *testing.T) {
-	snapshot := pendingRestoreSnapshot()
-	target := nativeRestoreTarget(snapshot)
-	localPhysical := alteredPhysicalState(snapshot)
+	snapshot, target, localPhysical := independentManualRestoreSnapshot()
 	clock := &auditClock{now: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC), status: contracts.ClockStatus{Validity: contracts.ClockUnknown, Fault: "time not validated"}}
 
 	t.Run("changed physical revision", func(t *testing.T) {
 		lamp := newNativeRestoreLamp(localPhysical)
-		lamp.reads = []restoreRead{{state: nativePhysicalState(snapshot), useState: true}}
+		changed := localPhysical
+		changed.Manual[0]++
+		lamp.reads = []restoreRead{{state: changed, useState: true}}
 		store := &testStore{snap: snapshot, exists: true}
 		app := newRestoreTestApp(t, snapshot, clock, lamp, store)
 		startRestoreTestApp(t, app)
@@ -366,6 +494,56 @@ func TestNativeRestoreRejectsStaleReadAndUntrustedClock(t *testing.T) {
 	})
 }
 
+func TestNativeRestorePreservesTargetAndScheduleConflictGuardsWithIndependentPreferences(t *testing.T) {
+	snapshot, target, physical := independentManualRestoreSnapshot()
+	t.Run("corrupted target digest", func(t *testing.T) {
+		corrupt := snapshot
+		changedTarget := target
+		changedTarget.Manual[0]--
+		corrupt.Runtime.NativeRestoreTarget = &changedTarget
+		lamp := newNativeRestoreLamp(physical)
+		store := &testStore{snap: corrupt, exists: true}
+		clock := &auditClock{now: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+		app := newRestoreTestApp(t, corrupt, clock, lamp, store)
+		startRestoreTestApp(t, app)
+		_, err := callNativeRestore(t, app, target, physical)
+		if err == nil || !containsRestoreError(err, "target changed") {
+			t.Fatalf("corrupted restoration target was not rejected: %v", err)
+		}
+		_, _, writes := lamp.snapshot()
+		if writes != 0 {
+			t.Fatalf("corrupted target sent %d ALL_SET writes", writes)
+		}
+		assertRestorationPending(t, app, store)
+	})
+
+	t.Run("saved schedule conflict", func(t *testing.T) {
+		conflict := snapshot
+		conflict.Config.BaseSchedule[0].Channels[0]++
+		if err := conflict.Validate(); err == nil {
+			t.Fatal("pending target accepted a changed saved schedule")
+		}
+	})
+
+	t.Run("managed to native policy transition", func(t *testing.T) {
+		managed := knownSnapshot()
+		managed.Config.Model = domain.ModelPro
+		managed.Config.OutputPolicy = domain.OutputManaged
+		managed.ManualChannels = snapshot.ManualChannels
+		managedTarget := nativeRestoreTarget(managed)
+		managedTarget.Manual = target.Manual
+		managed.Runtime.NativeRestoreTarget = &managedTarget
+		lamp := newNativeRestoreLamp(nativePhysicalState(managed))
+		app := newRestoreTestApp(t, managed, &auditClock{now: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC), status: contracts.ClockStatus{Validity: contracts.ClockValid}}, lamp, nil)
+		app.mu.Lock()
+		app.snapshot.Config.BaseSchedule[0].Channels[0]++
+		app.mu.Unlock()
+		if err := app.changeOutputPolicy(context.Background(), domain.OutputNative); err == nil || !strings.Contains(err.Error(), "schedule changed") {
+			t.Fatalf("schedule conflict was not preserved: %v", err)
+		}
+	})
+}
+
 func TestNativeRestoreRefusesWhileManagedEffectIsActive(t *testing.T) {
 	snapshot := pendingRestoreSnapshot()
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
@@ -389,15 +567,14 @@ func TestNativeRestoreRefusesWhileManagedEffectIsActive(t *testing.T) {
 }
 
 func TestNativeRestoreRequiresExactReadback(t *testing.T) {
-	snapshot := pendingRestoreSnapshot()
-	target := nativeRestoreTarget(snapshot)
-	preWrite := alteredPhysicalState(snapshot)
+	snapshot, target, preWrite := independentManualRestoreSnapshot()
 	base := nativePhysicalState(snapshot)
+	base.Manual = target.Manual
 	cases := []struct {
 		name   string
 		mutate func(*domain.LampSnapshot)
 	}{
-		{name: "model", mutate: func(s *domain.LampSnapshot) { s.Model = domain.ModelPro }},
+		{name: "model", mutate: func(s *domain.LampSnapshot) { s.Model = domain.ModelMini }},
 		{name: "mode", mutate: func(s *domain.LampSnapshot) { s.AutoMode = false }},
 		{name: "schedule", mutate: func(s *domain.LampSnapshot) { s.Schedule[3].Channels[0]++ }},
 		{name: "manual registers", mutate: func(s *domain.LampSnapshot) { s.Manual[0]++ }},
@@ -426,9 +603,7 @@ func TestNativeRestoreRequiresExactReadback(t *testing.T) {
 }
 
 func TestNativeRestoreUncertainWriteStaysPendingAndExplicitRetrySkipsWrite(t *testing.T) {
-	snapshot := pendingRestoreSnapshot()
-	target := nativeRestoreTarget(snapshot)
-	preWrite := alteredPhysicalState(snapshot)
+	snapshot, target, preWrite := independentManualRestoreSnapshot()
 	lamp := newNativeRestoreLamp(preWrite)
 	lamp.reads = []restoreRead{{state: preWrite, useState: true}, {err: contracts.ErrIncompleteSchedule}}
 	store := &testStore{snap: snapshot, exists: true}
@@ -452,8 +627,8 @@ func TestNativeRestoreUncertainWriteStaysPendingAndExplicitRetrySkipsWrite(t *te
 		t.Fatalf("explicit retry should pre-read and skip another ALL_SET (reads=%d writes=%d result=%v)", reads, writes, result)
 	}
 	saved, _ := store.saved()
-	if saved.Runtime.NativeRestorePending {
-		t.Fatal("verified retry did not clear persisted restoration pending state")
+	if saved.Runtime.NativeRestorePending || saved.ManualChannels != snapshot.ManualChannels {
+		t.Fatalf("verified retry did not clear pending state while preserving preferences: pending=%v manual=%v", saved.Runtime.NativeRestorePending, saved.ManualChannels)
 	}
 }
 

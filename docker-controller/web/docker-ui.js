@@ -206,7 +206,9 @@
       const select = document.getElementById('operationPolicy');
       if (!select.disabled && document.activeElement !== select) select.value = outputPolicy;
       const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
-      const sync = {matches:'Matches lamp', different:'Differs from lamp', unknown:'Unknown'};
+      const sync = operation.policy === 'native'
+        ? {matches:'Physical Auto and schedule match', different:'Physical mode or schedule differs', unknown:'Unknown'}
+        : {matches:'Managed output matches controller configuration', different:'Managed output differs from controller configuration', unknown:'Unknown'};
       const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
       const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
       const effects = operation.override ? [(effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ` (${operation.remaining_seconds} s remaining)`)] : [];
@@ -216,8 +218,9 @@
         `Intended mode: ${mode(operation.intended_mode)}`,
         `Controller-managed output: ${operation.policy === 'controller' ? 'on' : 'off'}`,
         `Last READ_ALL mode: ${mode(operation.physical_mode)}`,
-        `Native Auto: ${verified ? 'verified with matching configuration' : 'not verified'}`,
+        `Native Auto: ${verified ? 'verified for active mode and schedule' : 'not verified'}`,
         `Configuration: ${sync[operation.configuration_sync] || 'Unknown'}`,
+        ...(operation.policy === 'native' ? ['Saved manual preferences: retained independently'] : []),
         `Active effects: ${effects.length ? effects.join(', ') : 'none'}`,
         `Managed effects: ${available}`,
         `Restoration: ${restoration[operation.restoration] || 'Unknown'}`,

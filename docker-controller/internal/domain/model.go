@@ -208,8 +208,8 @@ func (s Snapshot) Validate() error {
 	if s.Runtime.NativeRestorePending {
 		target := s.Runtime.NativeRestoreTarget
 		if s.Config.OutputPolicy.Effective() != OutputNative || !s.ScheduleKnown || target == nil ||
-			target.Model != s.Config.Model || target.Schedule != s.Config.BaseSchedule || target.Manual != s.ManualChannels {
-			return errors.New("pending native restoration requires the original model, schedule, and manual values to remain unchanged")
+			target.Model != s.Config.Model || target.Schedule != s.Config.BaseSchedule {
+			return errors.New("pending native restoration requires the original model and schedule to remain unchanged")
 		}
 	}
 	return nil
