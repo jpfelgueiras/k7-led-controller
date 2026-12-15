@@ -1,4 +1,4 @@
-.PHONY: test test-race vet build packaging-test check fmt-check require-clean compose-build image-oci image-scan image-push
+.PHONY: test test-race vet build packaging-test ui-assemble check fmt-check require-clean compose-build image-oci image-scan image-push
 
 CONTROLLER_DIR := docker-controller
 VERSION ?= dev
@@ -27,6 +27,9 @@ build:
 
 packaging-test:
 	python3 $(CONTROLLER_DIR)/packaging_test.py
+
+ui-assemble:
+	go -C $(CONTROLLER_DIR) run ./cmd/ui-assemble -source ../shared-ui -extension web -output build/ui
 
 image-oci: require-clean
 	mkdir -p $(CONTROLLER_DIR)/build
@@ -66,7 +69,7 @@ image-push: require-clean
 		--push \
 		--file $(CONTROLLER_DIR)/Dockerfile .
 
-check: fmt-check vet test packaging-test build
+check: fmt-check vet test packaging-test ui-assemble build
 
 fmt-check:
 	@files="$$(find $(CONTROLLER_DIR) -name '*.go' -print)"; \

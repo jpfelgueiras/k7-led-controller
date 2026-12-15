@@ -37,6 +37,7 @@ export const test = base.extend({
     const dir = await mkdtemp(join(tmpdir(), 'k7-browser-build-'));
     try {
       const binary = join(dir, 'k7-controller');
+      execFileSync('go', ['run', './cmd/ui-assemble', '-source', '../shared-ui', '-extension', 'web', '-output', 'build/ui'], { cwd: moduleDir });
       execFileSync('go', ['build', '-trimpath', '-buildvcs=false', '-o', binary, './cmd/k7-controller'], { cwd: moduleDir });
       await use(binary);
     } finally {

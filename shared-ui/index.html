@@ -63,13 +63,6 @@ body {
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 #statusMsg { font-size: 0.8rem; color: var(--muted); }
 .version-chip { display:none; align-items:center; min-height:22px; padding:2px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--muted); font-size:0.74rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
-dialog.auth-dialog { width:min(390px,calc(100vw - 32px)); border:1px solid var(--border); border-radius:12px; padding:20px; background:var(--surface); color:var(--text); box-shadow:0 12px 50px #0009; }
-dialog.auth-dialog::backdrop { background:#0009; }
-dialog.auth-dialog h2 { font-size:1.05rem; margin:0 0 8px; }
-dialog.auth-dialog p { color:var(--muted); font-size:.84rem; line-height:1.45; }
-dialog.auth-dialog input { width:100%; padding:9px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--text); margin:4px 0 10px; }
-dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82rem; }
-
 /* ── three-column grid ── */
 .grid-b {
   display: grid; grid-template-columns: 320px minmax(260px, 1fr) 330px;
@@ -316,6 +309,8 @@ dialog.fr-dialog .fr-btns { display:flex; gap:8px; justify-content:flex-end; }
 dialog.fr-dialog .fr-save { padding:7px 20px; background:var(--accent,#3a8fd8); color:#fff; border:none; border-radius:6px; cursor:pointer; font-family:inherit; font-size:0.9rem; font-weight:600; }
 dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid var(--border); border-radius:6px; color:var(--muted); cursor:pointer; font-family:inherit; font-size:0.88rem; }
 </style>
+<script src="/static/ui-extensions.js"></script>
+<!-- K7-UI-EXTENSION-SLOT -->
 </head>
 <body>
 
@@ -326,7 +321,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
   <div class="status-dot busy" id="dot"></div>
   <span id="statusMsg">Connecting…</span>
   <div style="flex:1"></div>
-  <button id="authLogout" onclick="logoutSession()" style="display:none;background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 9px;cursor:pointer">Log out</button>
+  <div data-k7-ui-slot="header"></div>
   <a href="/?view=mobile" style="font-size:0.8rem;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 9px;line-height:1">Mobile</a>
   <button id="themeBtn" onclick="toggleTheme()" title="Toggle light/dark theme"
           style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 9px;font-size:0.95rem;cursor:pointer;line-height:1">☀</button>
@@ -338,17 +333,6 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
          title="Device IP address" onchange="onHostChange()">
 <button class="btn-secondary-custom" onclick="readFromDevice()" id="readBtn">↻ Read</button>
 </div>
-
-<dialog class="auth-dialog" id="authDialog">
-  <form id="authForm">
-    <h2>Sign in to the controller</h2>
-    <p id="authMessage">Authentication is required to manage this controller.</p>
-    <label for="authPassword">Password</label>
-    <input id="authPassword" type="password" autocomplete="current-password" required>
-    <div class="auth-error" id="authError" role="status"></div>
-    <button class="btn-primary-custom" type="submit" style="width:100%">Sign in</button>
-  </form>
-</dialog>
 
 <div class="consent-backdrop" id="rampConsentModal" hidden>
   <div class="consent-modal" role="dialog" aria-modal="true" aria-labelledby="rampConsentTitle">
@@ -690,23 +674,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
         <button class="btn-secondary-custom" onclick="exportBackup()" title="Save a full backup of all settings, schedules, and profiles" style="padding:5px 10px">Backup</button>
         <button class="btn-secondary-custom" onclick="chooseBackupImport()" title="Restore settings, schedules, and profiles from a backup file" style="padding:5px 10px">Restore</button>
       </div>
-    <section id="operationPolicyPanel" hidden>
-      <label for="operationPolicy">Lamp output control</label>
-      <select id="operationPolicy" onchange="saveOutputPolicy()">
-        <option value="native">Native lamp control</option>
-        <option value="controller">Controller-managed output</option>
-      </select>
-      <p id="operationPolicyStatus" role="status"></p>
-      <p id="operationPolicyError" role="alert"></p>
-      <div id="nativeRestorePanel" hidden>
-        <p>Physical Auto restoration is pending. The guarded restore may send one full ALL_SET and UTC clock value, then requires READ_ALL verification.</p>
-        <button class="btn-danger-custom" id="restoreNativeBtn" onclick="restoreNativeAuto(this)">Restore lamp to native Auto</button>
-      </div>
-    </section>
-      <div class="preset-action-row cap-hidden" data-cap="physical_schedule">
-          <button class="btn-secondary-custom" onclick="readLampSchedule(this)">Read lamp schedule</button>
-          <button class="btn-secondary-custom" onclick="writeLampSchedule(this)">Write saved schedule to lamp</button>
-      </div>
+    <div data-k7-ui-slot="controller-settings"></div>
     </div>
 
     <!-- Actions -->
@@ -787,7 +755,6 @@ let rampActiveState = false;
 let chartMode = 'base';
 let warningsState = null;
 let outputStatusState = null;
-let controllerOutputPolicy = null;
 let previewTimer = null;
 let playHour = null;
 let _playTimer = null;
@@ -860,7 +827,6 @@ function cloneDefaultStatus(name) {
 async function capGet(capability, url, fallbackName) {
   if (!cap(capability)) return cloneDefaultStatus(fallbackName);
   try { return await api('GET', url); } catch(_) {
-    if (platformInfo.platform === 'docker_controller' && (fallbackName === 'feed' || fallbackName === 'maintenance')) return null;
     return cloneDefaultStatus(fallbackName);
   }
 }
@@ -873,12 +839,9 @@ async function loadCapabilities() {
       transport: info.transport || 'controller',
       capabilities: {...DEFAULT_CAPABILITIES, ...(info.capabilities || {})},
     };
-    if (platformInfo.platform === 'docker_controller') {
-      setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
-    }
+    void window.K7UIExtensions.call('capabilitiesLoaded', platformInfo);
   } catch(_) {
     if (_?.status === 401) throw _;
-    if (authMode !== 'legacy') throw _;
   }
   applyCapabilityUI();
 }
@@ -949,107 +912,17 @@ function renderWarnings(d) {
     </div>`).join('');
 }
 
-let csrfToken = null;
-let authMode = 'unknown';
-
-function showAuthDialog(message, error = '') {
-  const dialog = document.getElementById('authDialog');
-  document.getElementById('authMessage').textContent = message;
-  document.getElementById('authError').textContent = error;
-  if (!dialog.open) dialog.showModal();
-}
-
 async function responseJSON(response) { return response.json().catch(() => ({})); }
 
-async function bootstrapSession() {
-  const response = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
-  const data = await responseJSON(response);
-  if (response.ok && data.csrf_token) {
-    csrfToken = data.csrf_token;
-    authMode = 'required';
-    document.getElementById('authLogout').style.display = '';
-    return true;
-  }
-  csrfToken = null;
-  if (response.status === 401) {
-    authMode = 'required';
-    showAuthDialog('Sign in to continue. Your password and session token are never stored in this browser.');
-    return false;
-  }
-  if (response.status === 404) {
-    const discovery = await fetch('/api/capabilities', {credentials:'same-origin', cache:'no-store'});
-    const info = await responseJSON(discovery);
-    if (discovery.status === 401) {
-      authMode = 'required';
-      showAuthDialog('Sign in to continue. Your password and session token are never stored in this browser.');
-      return false;
-    }
-    if (discovery.ok && ['esp32','pc_bridge'].includes(info.platform)) {
-      authMode = 'legacy';
-      platformInfo = {platform:info.platform, transport:info.transport || 'controller', capabilities:{...DEFAULT_CAPABILITIES, ...(info.capabilities || {})}};
-      return true;
-    }
-  }
-  authMode = 'unavailable';
-  showAuthDialog('Controller authentication is unavailable. Protected controller access is blocked.', `Authentication setup failed (HTTP ${response.status}).`);
-  return false;
-}
-
-async function submitLogin(event) {
-  event.preventDefault();
-  const passwordInput = document.getElementById('authPassword');
-  const password = passwordInput.value;
-  document.getElementById('authError').textContent = '';
-  try {
-    const response = await fetch('/auth/login', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password})});
-    const data = await responseJSON(response);
-    if (!response.ok || !data.ok) throw new Error(data.error || `Sign in failed (HTTP ${response.status}).`);
-    passwordInput.value = '';
-    const csrf = await fetch('/auth/csrf', {credentials:'same-origin', cache:'no-store'});
-    const csrfData = await responseJSON(csrf);
-    if (!csrf.ok || !csrfData.csrf_token) throw new Error('Sign in succeeded, but the CSRF session could not be refreshed.');
-    csrfToken = csrfData.csrf_token;
-    authMode = 'required';
-    location.reload();
-  } catch (error) {
-    passwordInput.value = '';
-    document.getElementById('authError').textContent = error.message;
-  }
-}
-
-async function logoutSession() {
-  try {
-    const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken || ''}, body:'{}'});
-    const data = await responseJSON(response);
-    if (!response.ok || !data.ok) { const error = new Error(data.error || `Sign out failed (HTTP ${response.status}).`); error.status = response.status; throw error; }
-    csrfToken = null;
-    location.reload();
-  } catch (error) {
-    if (error.status === 401) showAuthDialog('Your session expired. Sign in again to continue.');
-    else setErr(error.message);
-  }
-}
-
 async function api(method, url, body) {
-  if (authMode === 'unavailable' || authMode === 'unknown') throw new Error('Controller authentication has not been established.');
-  if (authMode === 'required' && !csrfToken) {
-    showAuthDialog('Sign in to continue.');
-    throw new Error('Sign in is required.');
-  }
-  const headers = {'Content-Type':'application/json'};
-  if (authMode === 'required' && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())) headers['X-CSRF-Token'] = csrfToken;
-  const opts = { method, headers, credentials:'same-origin', cache:'no-store' };
-  if (body !== undefined) opts.body = JSON.stringify(body);
-  const r = await fetch(url, opts);
-  const d = await responseJSON(r);
-  if (r.status === 401) {
-    csrfToken = null;
-    authMode = 'required';
-    showAuthDialog('Your session expired. Sign in again to continue.');
-    const error = new Error(d.error || 'Authentication required.'); error.status = 401; throw error;
-  }
-  if (!r.ok || d.error) { const error = new Error(d.error || r.statusText); error.status = r.status; throw error; }
-  return d;
+  const extended = await window.K7UIExtensions.call('request', {method, url, body});
+  if (extended && extended.handled) return extended.value;
+  const options = {method, credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}};
+  if (body !== undefined) options.body = JSON.stringify(body);
+  const response = await fetch(url, options);
+  const data = await responseJSON(response);
+  if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+  return data;
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -1060,12 +933,10 @@ function onHostChange() {
 async function onDeviceChange() {
   const previous = cfg.device || 'k7mini';
   const device = document.getElementById('deviceSel').value;
-  if (platformInfo.platform === 'docker_controller' && !confirm(`Reconcile the controller for ${DEVICES[device].label}? This validates model-specific schedule data before any output.`)) {
-    document.getElementById('deviceSel').value = previous;
-    return;
-  }
+  const extensionDevice = await window.K7UIExtensions.call('deviceChange', {device, previous, label:DEVICES[device].label});
+  if (extensionDevice === false) { document.getElementById('deviceSel').value = previous; return; }
   try {
-    const body = platformInfo.platform === 'docker_controller' ? {device, reconcile:true} : {...cfg, device};
+    const body = extensionDevice || {...cfg, device};
     await api('POST','/api/config', body);
     cfg.device = device;
     await readFromDevice();
@@ -1113,8 +984,9 @@ async function readFromDevice() {
       capGet('schedule_warnings', '/api/warnings/status', 'warnings'),
       cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
-    if (platformInfo.platform === 'docker_controller' && Object.hasOwn(DEVICES, s.device)) {
-      cfg.device = s.device;
+    const extensionDevice = window.K7UIExtensions.call('readDevice', s);
+    if (extensionDevice && Object.hasOwn(DEVICES, extensionDevice)) {
+      cfg.device = extensionDevice;
       document.getElementById('deviceSel').value = cfg.device;
     }
     syncClockIfNeeded(s);
@@ -1204,23 +1076,14 @@ function buildManualPreview() { return buildManualPersisted(); }
 let activePreviewLease = null;
 let previewRequestVersion = 0;
 async function sendPreviewLease(channels) {
-  const version = ++previewRequestVersion;
-  const response = await api('POST', '/api/preview', {channels, duration_ms:10000});
-  const lease = response && response.preview;
-  if (!response || response.ok !== true || !lease || !Number.isFinite(lease.generation)) return response;
-  if (version !== previewRequestVersion) {
-    try { await api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch(_) {}
-  } else activePreviewLease = lease;
-  return response;
+  return window.K7UIExtensions.call('preview', channels);
 }
+
+
 async function cancelActivePreview() {
-  ++previewRequestVersion;
-  const lease = activePreviewLease;
-  activePreviewLease = null;
-  if (lease && Number.isFinite(lease.generation)) {
-    try { await api('POST', '/api/preview/cancel', {generation:lease.generation}); } catch(_) {}
-  }
+  return window.K7UIExtensions.call('cancelPreview');
 }
+
 
 async function pushSchedule() {
   if (isPCBridge() && !lastLampReadAt) {
@@ -2093,13 +1956,11 @@ function startFeedCountdown(secs) {
 
 function applyFeedStatus(d) {
   if (!d) return;
-  const suspended = d?.state === 'suspended';
-  const active = !!d?.active || suspended;
+  if (window.K7UIExtensions.call('timedModeStatus', 'feed', d) === true) return;
+  const active = !!d?.active;
   setFeedBtn(active);
   clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0;
-  if (suspended) document.getElementById('feedSub').textContent = 'Suspended · clock unavailable';
-  else if (active && (d.remaining_available === false || !Number.isFinite(d.remaining))) document.getElementById('feedSub').textContent = 'Active · remaining time unavailable';
-  else if (active) startFeedCountdown(d.remaining);
+  if (active) startFeedCountdown(d.remaining);
   else updateFeedSub(0);
 }
 
@@ -2110,13 +1971,12 @@ async function toggleFeed() {
     if (active) {
       clearInterval(feedCountdownInterval); feedCountdownInterval = null; feedRemaining = 0; updateFeedSub(0);
       await api('POST', '/api/feed/stop');
-      if (platformInfo.platform === 'docker_controller') applyFeedStatus(await api('GET', '/api/feed/status'));
+      await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     } else {
       const duration  = parseInt(document.getElementById('feedDuration').value)  || 15;
       const intensity = parseInt(document.getElementById('feedIntensity').value) || 80;
       await api('POST', '/api/feed/start', { duration, intensity });
-      if (platformInfo.platform === 'docker_controller') applyFeedStatus(await api('GET', '/api/feed/status'));
-      else startFeedCountdown(duration * 60);
+      await window.K7UIExtensions.call('refreshTimedMode', 'feed');
     }
   } catch(e) { setFeedBtn(active); setErr(e.message); }
 }
@@ -2164,16 +2024,10 @@ function applyMaintenanceUI(d) {
   if (!d) return;
   if (d.duration != null) document.getElementById('maintenanceDuration').value = d.duration;
   if (d.intensity != null) document.getElementById('maintenanceIntensity').value = d.intensity;
-  const suspended = d.state === 'suspended';
-  const active = !!d.active || suspended;
+  if (window.K7UIExtensions.call('timedModeStatus', 'maintenance', d) === true) return;
+  const active = !!d.active;
   setMaintenanceBtn(active);
-  if (suspended) {
-    clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null;
-    document.getElementById('maintenanceSub').textContent = 'Suspended · clock unavailable';
-  } else if (active && (d.remaining_available === false || !Number.isFinite(d.remaining))) {
-    clearInterval(maintenanceCountdownInterval); maintenanceCountdownInterval = null;
-    document.getElementById('maintenanceSub').textContent = `Active · remaining time unavailable · ${d.intensity ?? 70}%`;
-  } else if (active) {
+  if (active) {
     startMaintenanceCountdown(d.remaining, d.intensity ?? 70);
   } else {
     clearInterval(maintenanceCountdownInterval);
@@ -2193,7 +2047,7 @@ async function toggleMaintenance() {
       maintenanceRemaining = 0;
       updateMaintenanceSub(0);
       await api('POST', '/api/maintenance/stop');
-      if (platformInfo.platform === 'docker_controller') applyMaintenanceUI(await api('GET', '/api/maintenance/status'));
+      await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     } else {
       const duration = parseInt(document.getElementById('maintenanceDuration').value) || 30;
       const intensity = parseInt(document.getElementById('maintenanceIntensity').value) || 70;
@@ -2203,8 +2057,7 @@ async function toggleMaintenance() {
       feedRemaining = 0;
       updateFeedSub(0);
       setFeedBtn(false);
-      if (platformInfo.platform === 'docker_controller') applyMaintenanceUI(await api('GET', '/api/maintenance/status'));
-      else startMaintenanceCountdown(duration * 60, intensity);
+      await window.K7UIExtensions.call('refreshTimedMode', 'maintenance');
     }
   } catch (e) {
     setMaintenanceBtn(active);
@@ -2435,7 +2288,7 @@ function setLunarBtn(active) {
   const btn  = document.getElementById('lunarBtn');
   pill.classList.toggle('active', active);
   btn.textContent = active ? 'ON' : 'OFF';
-  const nativeFirst = platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller';
+  const nativeFirst = window.K7UIExtensions.call('nativeFirst') === true;
   btn.disabled = nativeFirst && !active;
   btn.title = btn.disabled ? 'Switch Lamp output control to Controller-managed output to activate Lunar'
     : active ? 'Lunar cycle enabled — click to stop'
@@ -2473,7 +2326,7 @@ async function loadLunarStatus() {
 
 async function toggleLunar() {
   const active = document.getElementById('lunarPill').classList.contains('active');
-  if (!active && platformInfo.platform === 'docker_controller' && controllerOutputPolicy !== 'controller') return;
+  if (!active && window.K7UIExtensions.call('nativeFirst') === true) return;
   setLunarBtn(!active);
   try {
     await api('POST', active ? '/api/lunar/stop' : '/api/lunar/start');
@@ -2516,67 +2369,9 @@ function _setIfUnfocused(id, setter) {
 }
 
 async function refreshOperationPolicy() {
-  if (platformInfo.platform !== 'docker_controller') return;
-  const panel = document.getElementById('operationPolicyPanel');
-  const select = document.getElementById('operationPolicy');
-  try {
-    const {operation, lamp, clock} = await api('GET', '/api/controller/status');
-    if (!operation) return;
-    controllerOutputPolicy = operation.policy;
-    setLunarBtn(!!(lunarState && (lunarState.enabled || lunarState.active)));
-    panel.hidden = false;
-    if (!select.disabled && document.activeElement !== select) select.value = operation.policy;
-    const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
-    const sync = {matches:'Matches lamp', different:'Differs from lamp', unknown:'Unknown'};
-    const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
-    const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
-    const activeEffects = [];
-    if (operation.override) activeEffects.push((effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ' (' + operation.remaining_seconds + ' s remaining)'));
-    if (siestaState && siestaState.active) activeEffects.push('Siesta');
-    const effectsAvailability = operation.policy !== 'controller'
-      ? 'unavailable (native-first operation)'
-      : !lamp || lamp.connection !== 'connected'
-        ? 'unavailable (lamp disconnected)'
-        : !clock || clock.validity !== 'valid'
-          ? 'unavailable (host clock untrusted)'
-          : 'available while controller and lamp remain connected';
-    const verifiedAuto = operation.physical_mode === 'auto' && operation.configuration_sync === 'matches';
-    document.getElementById('operationPolicyStatus').textContent = [
-      'Intended mode: ' + mode(operation.intended_mode),
-      'Controller-managed output: ' + (operation.policy === 'controller' ? 'on' : 'off'),
-      'Last READ_ALL mode: ' + mode(operation.physical_mode),
-      'Native Auto: ' + (verifiedAuto ? 'verified with matching configuration' : 'not verified'),
-      'Configuration: ' + (sync[operation.configuration_sync] || 'Unknown'),
-      'Active effects: ' + (activeEffects.length ? activeEffects.join(', ') : 'none'),
-      'Managed effects: ' + effectsAvailability,
-      'Restoration: ' + (restoration[operation.restoration] || 'Unknown'),
-      'Autonomous fallback: ' + operation.autonomous_fallback
-    ].join(' · ');
-    document.getElementById('nativeRestorePanel').hidden = operation.restoration !== 'restoration_pending';
-  } catch (_) {
-    document.getElementById('nativeRestorePanel').hidden = true;
-    if (!panel.hidden) document.getElementById('operationPolicyStatus').textContent = 'Lamp operating status unavailable';
-  }
+  return window.K7UIExtensions.call('refreshControllerStatus');
 }
 
-async function saveOutputPolicy() {
-  const select = document.getElementById('operationPolicy');
-  const error = document.getElementById('operationPolicyError');
-  error.textContent = '';
-  select.disabled = true;
-  try {
-    if (select.value !== 'controller' || confirm('Controller-managed output can put the lamp in Manual. If the controller or Wi-Fi fails, the lamp may hold its last output. Enable controller-managed output?')) {
-      const result = await api('POST', '/api/config', {output_policy: select.value});
-      select.value = result.output_policy;
-    }
-  } catch (e) {
-    error.textContent = e.message || 'Could not change output control';
-  } finally {
-    select.disabled = false;
-    select.blur();
-    await refreshOperationPolicy();
-  }
-}
 
 async function pollEffectStates() {
   void refreshOperationPolicy();
@@ -2604,7 +2399,7 @@ async function pollEffectStates() {
     setRampBtn(ramp.active, ramp.last_tick);
     // feedDuration/feedIntensity are "start" settings — only loaded on readFromDevice
     applyFeedStatus(feed);
-    if (maintenance?.active || maintenance?.state === 'suspended') {
+    if (maintenance?.active) {
       applyMaintenanceUI(maintenance);
       _setIfUnfocused('maintenanceDuration', el => { el.value = maintenance.duration ?? 30; });
       _setIfUnfocused('maintenanceIntensity', el => { el.value = maintenance.intensity ?? 70; });
@@ -3158,82 +2953,6 @@ async function submitCommunityPreset() {
   }
 }
 
-async function readLampSchedule(button) {
-  button.disabled = true;
-  try {
-    const data = await api('GET', '/api/lamp/schedule');
-    downloadJson('k7-lamp-schedule-' + new Date(data.observed_at).toISOString().replaceAll(':', '-') + '.json', data);
-    setOk(data.matches_saved ? 'Lamp readback matches all 24 saved rows, mode and manual values.' :
-      'Lamp schedule downloaded. Compare it with the saved controller schedule in the same file.');
-  } catch(e) { setErr(e.message); }
-  finally { button.disabled = false; }
-}
-
-async function writeLampSchedule(button) {
-  button.disabled = true;
-  let attempted = false;
-  try {
-    if (_scheduleDirty) throw new Error('Save the controller schedule before writing it to the lamp.');
-    const data = await api('GET', '/api/lamp/schedule');
-    if (!data.schedule_known) throw new Error('No saved controller schedule is available.');
-    if (data.physical.device !== data.saved.device) throw new Error('Reconcile the detected lamp model before writing.');
-    if (data.matches_saved) {
-      setOk('The lamp already matches all 24 saved rows, mode and manual values.');
-      return;
-    }
-    const rows = data.saved.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
-    if (!confirm(`Write all 24 saved rows to the lamp and set its clock to the current UTC time? This writes to lamp storage and can change the light immediately.
-
-Rows changed: ${rows.length}. Lamp mode: ${data.physical.mode} → ${data.saved.mode}. Manual values: ${data.physical.manual.join(', ')} → ${data.saved.manual.join(', ')}.`)) return;
-    attempted = true;
-    const sent = await api('POST', '/api/lamp/schedule', {
-      saved_digest: data.saved_digest, physical_digest: data.physical_digest, confirm_utc_clock_write: true,
-    });
-    const readback = await api('GET', '/api/lamp/schedule');
-    const verified = readback.saved_digest === data.saved_digest && readback.matches_saved;
-    downloadJson('k7-lamp-write-readback.json', { ...readback, write: sent });
-    if (!verified) throw new Error('Readback differs from the submitted schedule, mode or manual values.');
-    setOk(`Readback matches all 24 rows, mode and manual values. UTC clock sent: ${sent.clock_utc}.`);
-  } catch(e) { setErr(e.message + (attempted ? ' Read the lamp before retrying.' : '')); }
-  finally { button.disabled = false; }
-}
-
-async function restoreNativeAuto(button) {
-  button.disabled = true;
-  let attempted = false;
-  try {
-    const data = await api('GET', '/api/lamp/schedule');
-    const target = data.restore_target;
-    if (!data.restoration_pending || !target || !data.restore_target_digest) {
-      throw new Error('No verified native restoration target is available.');
-    }
-    if (data.physical.device !== target.device) throw new Error('Lamp model differs from the saved native target.');
-    if (data.physical_digest === data.restore_target_digest) {
-      if (!confirm('READ_ALL already matches native Auto, all 24 original rows, and all six manual registers. Clear the local pending state without sending ALL_SET?')) return;
-    } else {
-      const rows = target.schedule.filter((row, i) => row.some((value, j) => value !== data.physical.schedule[i][j]));
-      if (!confirm(`Restore native Auto with one ALL_SET containing the saved schedule and manual registers, plus the current UTC clock? The lamp light may change immediately.\n\nRows differing from target: ${rows.length}. Mode: ${data.physical.mode} → auto. Manual values: ${data.physical.manual.join(', ')} → ${target.manual.join(', ')}. The operation will only clear pending after READ_ALL verifies every value.`)) return;
-    }
-    attempted = true;
-    const result = await api('POST', '/api/lamp/restore-native', {
-      restore_target_digest: data.restore_target_digest,
-      physical_digest: data.physical_digest,
-      confirm_utc_clock_write: true,
-    });
-    const readback = await api('GET', '/api/lamp/schedule');
-    const sameRows = target.schedule.length === 24 && target.schedule.every((row, i) =>
-      row.length === readback.physical.schedule[i]?.length && row.every((value, j) => value === readback.physical.schedule[i][j]));
-    const sameManual = target.manual.length === 6 && target.manual.every((value, i) => value === readback.physical.manual[i]);
-    const verified = result.verified === true && !readback.restoration_pending &&
-      readback.physical_digest === data.restore_target_digest && readback.physical.mode === 'auto' &&
-      sameRows && sameManual;
-    if (!verified) throw new Error('Physical restoration did not pass complete readback verification; pending state remains visible.');
-    setOk('READ_ALL verified physical Auto, all 24 original rows, and all six manual registers.');
-    await refreshOperationPolicy();
-  } catch(e) { setErr(e.message + (attempted ? ' Read lamp status before any retry.' : '')); }
-  finally { button.disabled = false; }
-}
-
 function chooseBackupImport() {
   const input = document.getElementById('backupImportInput');
   input.value = '';
@@ -3288,7 +3007,9 @@ async function onBackupImport(event) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
-  if (!await bootstrapSession()) return;
+  const extensionInit = await window.K7UIExtensions.call('initialize');
+  if (extensionInit === false) return;
+  if (extensionInit && extensionInit.platform) platformInfo = extensionInit;
   const savedTheme = localStorage.getItem('k7-theme') || 'dark';
   document.documentElement.setAttribute('data-theme', savedTheme);
   document.getElementById('themeBtn').textContent = savedTheme === 'light' ? '🌙' : '☀';
@@ -3361,7 +3082,6 @@ window.addEventListener('storage', e => {
   }
 });
 
-document.getElementById('authForm').addEventListener('submit', submitLogin);
 init().catch(error => setErr(error.message));
 
 function isScheduleBlank(sched) {

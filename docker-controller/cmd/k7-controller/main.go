@@ -288,7 +288,7 @@ func trimOneLineEnding(contents []byte) []byte {
 }
 
 func loadAssets() (app.Assets, error) {
-	ui, err := directoryFS("/usr/share/k7-controller/shared-ui", filepath.Join("..", "shared-ui"))
+	ui, err := directoryFS("/usr/share/k7-controller/shared-ui", filepath.Join("build", "ui"), filepath.Join("..", "shared-ui"))
 	if err != nil {
 		return app.Assets{}, fmt.Errorf("load shared UI assets: %w", err)
 	}

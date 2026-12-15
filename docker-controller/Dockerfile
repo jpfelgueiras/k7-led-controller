@@ -15,6 +15,7 @@ COPY docker-controller/go.mod ./
 RUN go mod download
 COPY docker-controller/cmd/ ./cmd/
 COPY docker-controller/internal/ ./internal/
+COPY docker-controller/web/ ./web/
 COPY shared-ui/ /asset-check/shared-ui/
 COPY community-presets/index.json /asset-check/community-presets/index.json
 COPY pc-bridge/internal/bridge/presets.json /asset-check/presets.json
@@ -25,13 +26,14 @@ RUN test -n "${SOURCE_DATE_EPOCH}" && test -n "${VERSION}" && test -n "${SOURCE_
     && test -s /asset-check/community-presets/index.json \
     && test -s /asset-check/presets.json \
     && mkdir -m 0750 -p /out/data \
+    && go run ./cmd/ui-assemble -source /asset-check/shared-ui -extension ./web -output /asset-check/ui \
     && CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
     go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${SOURCE_REVISION}" \
     -o /out/k7-controller ./cmd/k7-controller
 
-# Keep only the canonical UI and reviewed local preset inputs in the image.
+# Keep the assembled canonical UI, controller extension and reviewed preset inputs in the image.
 FROM scratch AS assets
-COPY shared-ui/ /usr/share/k7-controller/shared-ui/
+COPY --from=build /asset-check/ui/ /usr/share/k7-controller/shared-ui/
 COPY community-presets/index.json /usr/share/k7-controller/community-presets/index.json
 COPY pc-bridge/internal/bridge/presets.json /usr/share/k7-controller/presets.json
 

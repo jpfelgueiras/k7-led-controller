@@ -158,6 +158,19 @@ test('offline output, protected mutations, bounded Preview and logout', async ({
   expect((await api(page, '/api/master', { value: master - 1 }, false)).status).toBe(401);
 });
 
+test('authentication bootstrap failure keeps the Docker UI fail-closed', async ({ page, controller }) => {
+  await page.route('**/auth/csrf', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({error: 'temporary authentication service failure'}),
+  }));
+  await page.goto(controller.url);
+  await expect(page.getByRole('heading', { name: 'Sign in to the controller' })).toBeVisible();
+  await expect(page.locator('#dockerAuthError')).toContainText('Authentication setup failed (HTTP 503)');
+  expect((await api(page, '/api/controller/status')).status).toBe(401);
+  await expect(page.locator('#statusMsg')).not.toContainText(/AUTO/i);
+});
+
 test('mocked sent output remains pending and unverified', async ({ page, controller }) => {
   await page.route('**/api/output/status', route => route.fulfill({ json: {
     connection: 'connected', clock_valid: true, attempt_status: 'sent_unacknowledged',
