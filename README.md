@@ -191,12 +191,6 @@ pio run -e supermini    # ESP32-S3 SuperMini (4 MB)
 pio run -e xiao         # Seeed XIAO ESP32-S3 (8 MB)
 ```
 
-## Linux Docker development
-
-Controller checks run with `make check` and `make test-race`. The desktop and mobile browser acceptance suite is described in [its test guide](docker-controller/tests/browser/README.md). Existing ESP32 and PC Bridge workflows continue to validate their respective upstream components.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) before contributing or reporting a security issue. The upstream MIT license and copyright notices are preserved.
-
 ## Licence
 
 [MIT](LICENSE)
