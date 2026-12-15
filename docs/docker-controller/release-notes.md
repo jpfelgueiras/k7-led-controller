@@ -21,14 +21,13 @@ Backup import restores configuration into native-first idle state only. It does 
 
 - [x] Controller checks, Go race suite, browser acceptance, PC Bridge checks, shared UI synchronization and preset generation checks passed for the integration candidate.
 - [x] AMD64 and ARM64 OCI images built with SBOM and provenance; Trivy vulnerability and secret scans passed for both architectures.
-- [x] Isolated ARM64 Compose smoke passed liveness, local readiness, persistent auth state, and SIGTERM restart checks with no lamp network.
-- [ ] Independent release review and risk disposition completed.
-- [ ] Native Linux host-network deployment, upgrade and rollback rehearsed on a non-production instance.
-- [ ] Physical lamp validation and the planned unattended observation window approved and completed for the exact release candidate. No such testing is authorized by this draft.
-- [ ] Release approval, immutable image digest review and gated publication completed.
+- [x] Independent release review completed; the review found no confirmed merge-blocking implementation defect and identified remaining release gates.
+- [ ] Focused non-production Linux host-network rehearsal covers clean install, persistent state/auth, restart, configuration upgrade, backup/rollback, source binding and route isolation.
+- [ ] Supervised physical validation of the exact candidate completed under separate authorization. See [the procedure](supervised-physical-validation.md). No lamp deployment or writes are authorized by this draft.
+- [ ] Release approval, immutable image digest review and separately gated publication completed.
 
 A checked item records a completed software check only. It does not establish physical compatibility, ACK semantics, or unattended safety.
 
 ## Known limitations
 
-No stable release or GHCR image is available. Physical evidence is limited to supervised runs on one K7 Pro IV. ACK semantics, other lamp revisions and firmware, long-duration unattended recovery, Feed, Acclimation, Lunar activation, Smooth Ramp and physical Wi-Fi recovery remain unverified. Managed output depends on continuous controller connectivity and may leave the lamp holding its last Manual value after disconnection. Read [known limitations](known-limitations.md) and [security](security.md).
+No stable release or GHCR image is available. Physical evidence is limited to supervised runs on one K7 Pro IV. ACK semantics, other lamp revisions and firmware, long-duration unattended recovery, Feed, Acclimation, Lunar activation, Smooth Ramp and physical Wi-Fi recovery remain unverified. Managed output depends on continuous controller connectivity and may leave the lamp holding its last Manual value after disconnection or shutdown. Graceful shutdown does not automatically restore Auto; power loss and unexpected termination cannot run cleanup code. Read [known limitations](known-limitations.md), [security](security.md), and the [supervised validation procedure](supervised-physical-validation.md).

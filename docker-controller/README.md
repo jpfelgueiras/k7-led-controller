@@ -72,6 +72,14 @@ New controller data uses native-first operation. The service reads and stores la
 
 Preview, Feed, Maintenance, Siesta, Acclimation, Seasonal Shift, Lunar and Smooth Ramp have different firmware and connectivity behavior. Managed effects require the live lamp link. Stop effects and verify physical readback before disconnecting or upgrading. If connectivity fails, the lamp can retain its last manual output and a timed stop or Auto restoration may not happen.
 
+### Stop, restart and power loss
+
+The controller does not automatically restore native Auto when it receives SIGTERM. Docker `stop`, a controlled container restart, or a host reboot during controller-managed operation may leave the lamp holding its last commanded output if restoration cannot complete. An already selected Manual output is not overwritten during shutdown. A pending guarded restoration remains pending for review after startup.
+
+Before a planned stop, restart, or host shutdown, stop managed effects, use the guarded native restoration flow while the controller and lamp are connected, and verify the full physical readback before stopping the service. Do not treat Docker shutdown or a successful health check as proof that the lamp returned to Auto.
+
+Unexpected process termination and power loss cannot run cleanup code. A lamp-network failure can prevent a guarded restore; uncertain writes are not retried automatically. The lamp's behavior in these cases depends on firmware and has not been established across models. These limits apply even when Docker itself restarts the container.
+
 ## Reverse proxy
 
 Standalone mode serves HTTPS and requires application login. Trusted-proxy mode also retains application login. Configure only immediate proxy peer CIDRs; make the proxy overwrite forwarded host/scheme/client headers and firewall the backend so only configured proxy peers can reach it. Prefer loopback HTTP_HOST for a same-host proxy. Do not trust forwarding headers from arbitrary LAN clients.
