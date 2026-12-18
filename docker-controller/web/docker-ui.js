@@ -31,7 +31,9 @@
         <p>Physical Auto restoration is pending. The guarded restore may send one full ALL_SET and UTC clock value, then requires READ_ALL verification.</p>
         <button id="restoreNativeBtn" type="button" class="btn-danger-custom">Restore lamp to native Auto</button>
       </div>
+      <p id="scheduleAdvice"></p>
       <div id="physicalScheduleControls">
+        <button id="importLampSchedule" type="button" class="btn-primary-custom">Import lamp schedule to controller</button>
         <button id="readLampSchedule" type="button" class="btn-secondary-custom">Read lamp schedule</button>
         <button id="writeLampSchedule" type="button" class="btn-secondary-custom">Write saved schedule to lamp</button>
       </div>
@@ -77,6 +79,7 @@
     document.getElementById('dockerAuthForm').addEventListener('submit', submitLogin);
     document.getElementById('operationPolicy').addEventListener('change', saveOutputPolicy);
     document.getElementById('restoreNativeBtn').addEventListener('click', event => restoreNativeAuto(event.currentTarget));
+    document.getElementById('importLampSchedule').addEventListener('click', event => importLampSchedule(event.currentTarget));
     document.getElementById('readLampSchedule').addEventListener('click', event => readLampSchedule(event.currentTarget));
     document.getElementById('writeLampSchedule').addEventListener('click', event => writeLampSchedule(event.currentTarget));
     document.getElementById('dockerLogout').style.display = '';
@@ -203,6 +206,28 @@
       if (!operation) return;
       outputPolicy = operation.policy;
       panel.hidden = false;
+      const native = outputPolicy === 'native';
+      const pending = operation.restoration === 'restoration_pending';
+      document.getElementById('importLampSchedule').hidden = !native || pending;
+      const advice = document.getElementById('scheduleAdvice');
+      advice.textContent = !native || pending ? '' : operation.physical_mode === 'manual'
+        ? 'Switch the lamp to Auto in the official app before importing its schedule.'
+        : operation.configuration_sync === 'different'
+          ? 'Managed output requires matching schedules and lamp models. To keep changes from the official app, import the lamp schedule here.'
+          : 'The chart shows the saved controller schedule. Read lamp schedule downloads a comparison. Import copies the lamp’s Auto schedule to the controller.';
+      const ramp = document.getElementById('rampBtn');
+      if (ramp) {
+        ramp.disabled = native;
+        let hint = document.getElementById('rampPolicyHint');
+        if (!hint) {
+          hint = document.createElement('div');
+          hint.id = 'rampPolicyHint';
+          hint.className = 'fx-sub';
+          hint.textContent = 'Enable Controller-managed output under Lamp output control first.';
+          document.querySelector('#rampTick, #rampSub')?.after(hint);
+        }
+        hint.hidden = !native;
+      }
       const select = document.getElementById('operationPolicy');
       if (!select.disabled && document.activeElement !== select) select.value = outputPolicy;
       const mode = value => value === 'auto' ? 'Auto' : value === 'manual' ? 'Manual' : 'unknown';
@@ -243,8 +268,40 @@
         const result = await window.api('POST', '/api/config', {output_policy:select.value});
         select.value = result.output_policy;
       }
-    } catch (e) { error.textContent = e.message || 'Could not change output control'; }
+    } catch (e) {
+      error.textContent = select.value === 'controller' && e.status === 503
+        ? 'Could not verify native Auto. Check the lamp connection, model, schedule and restoration status below.'
+        : e.message || 'Could not change output control';
+    }
     finally { select.disabled = false; select.blur(); await refreshControllerStatus(); }
+  }
+
+  async function importLampSchedule(button) {
+    const message = document.getElementById('operationPolicyError');
+    message.textContent = '';
+    button.disabled = true;
+    try {
+      const data = await window.api('GET', '/api/lamp/schedule');
+      if (data.restoration_pending) throw new Error('Complete native restoration before importing.');
+      if (data.physical.mode !== 'auto') throw new Error('Switch the lamp to Auto before importing.');
+      if (data.physical.device !== data.saved.device) throw new Error('Reconcile the lamp model before importing.');
+      const changed = data.physical.schedule.filter((row, i) => row.some((value, j) => value !== data.saved.schedule[i][j]));
+      if (data.schedule_known && !changed.length && data.saved.mode === 'auto') {
+        message.textContent = 'The saved Auto schedule already matches the lamp.';
+        return;
+      }
+      const hours = changed.map(row => String(row[0]).padStart(2, '0') + ':00').join(', ');
+      if (!confirm(`Import the lamp’s Auto schedule to the controller? This replaces the saved schedule and unsaved edits, clears the preset and day shift, and selects Auto. Manual preferences are kept. Nothing is written to the lamp.\n\nChanged hours: ${hours || 'none'}`)) return;
+      await window.api('POST', '/api/lamp/schedule/import', {saved_digest:data.saved_digest, physical_digest:data.physical_digest});
+      localStorage.removeItem('k7-activePreset');
+      await window.readFromDevice();
+      message.textContent = 'Imported the lamp schedule. Controller-managed output remains off.';
+    } catch (error) {
+      message.textContent = error.status === 400 ? 'Schedule or operating state changed. Review the current settings and retry the import.' : error.message;
+    } finally {
+      button.disabled = false;
+      await refreshControllerStatus();
+    }
   }
 
   async function readLampSchedule(button) {

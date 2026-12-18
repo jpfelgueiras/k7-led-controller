@@ -236,6 +236,7 @@ var routes = []routeSpec{
 	{path: "/api/state", method: http.MethodGet, operation: "get", resource: "state"},
 	{path: "/api/lamp/schedule", method: http.MethodGet, operation: "command", resource: "lamp.schedule.read"},
 	{path: "/api/lamp/schedule", method: http.MethodPost, operation: "command", resource: "lamp.schedule.write", body: requiredBody},
+	{path: "/api/lamp/schedule/import", method: http.MethodPost, operation: "command", resource: "lamp.schedule.import", body: requiredBody},
 	{path: "/api/lamp/restore-native", method: http.MethodPost, operation: "command", resource: "lamp.restore.native", body: requiredBody},
 	{path: "/api/lamp/read", method: http.MethodGet, operation: "command", resource: "lamp.read"},
 	{path: "/api/master", method: http.MethodGet, operation: "get", resource: "master"},

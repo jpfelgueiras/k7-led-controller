@@ -450,3 +450,27 @@ test('native fallback retains timed-mode countdowns and device/profile workflows
   expect(result.loadedManual).toBe(11);
   expect(result.calls.some(call => call.url === '/api/config')).toBe(true);
 });
+
+test('official schedule import requires confirmation and only sends reviewed revisions', async ({page, controller}) => {
+  await login(page, controller);
+  const saved = (await api(page, '/api/state')).data;
+  const physical = structuredClone(saved);
+  physical.schedule[12][2] = (saved.schedule[12][2] + 1) % 101;
+  const revisions = {saved_digest:'a'.repeat(64), physical_digest:'b'.repeat(64)};
+  await page.route('**/api/lamp/schedule', route => route.fulfill({json:{saved, physical, schedule_known:true, ...revisions}}));
+  const posts = [];
+  await page.route('**/api/lamp/schedule/import', route => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({json:{ok:true}});
+  });
+  const button = page.locator('#importLampSchedule');
+  await expect(page.locator('#rampBtn')).toBeDisabled();
+  page.once('dialog', dialog => dialog.dismiss());
+  await button.click();
+  await expect(button).toBeEnabled();
+  expect(posts).toHaveLength(0);
+  page.once('dialog', dialog => dialog.accept());
+  await button.click();
+  await expect(page.locator('#operationPolicyError')).toContainText('Imported the lamp schedule');
+  expect(posts).toEqual([revisions]);
+});

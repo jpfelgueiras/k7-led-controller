@@ -316,6 +316,8 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 	switch action {
 	case "lamp.schedule.read":
 		return a.readPhysicalSchedule(ctx)
+	case "lamp.schedule.import":
+		return a.importPhysicalSchedule(ctx, body)
 	case "lamp.schedule.write":
 		return a.writePhysicalSchedule(ctx, body)
 	case "lamp.restore.native":

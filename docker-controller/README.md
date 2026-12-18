@@ -70,6 +70,8 @@ Open the configured HTTPS address and log in with the bootstrap password. GET /h
 
 New controller data uses native-first operation. The service reads and stores lamp state but does not silently take output control, force Auto or publish schedules. Controller-managed output is an explicit choice and is required for continuous automation and managed effects. Enabling managed output requires a fresh physical read matching the saved Auto schedule. Returning to native Auto requires a guarded restore after reviewing saved and physical state and confirming the lamp clock operation.
 
+After editing the lamp in the official app, leave it in Auto. The chart uses the controller's saved schedule. Under **Lamp output control**, **Read lamp schedule** downloads a comparison. Choose **Import lamp schedule to controller** to review changed hours and replace the controller copy. This clears the preset and day shift and keeps manual channel preferences. It leaves the lamp unchanged. **Write saved schedule to lamp** goes in the opposite direction and can overwrite the official app's changes. Once the schedules match, select **Controller-managed output** before enabling **Smooth Ramp**.
+
 Preview, Feed, Maintenance, Siesta, Acclimation, Seasonal Shift, Lunar and Smooth Ramp have different firmware and connectivity behavior. Managed effects require the live lamp link. Stop effects and verify physical readback before disconnecting or upgrading. If connectivity fails, the lamp can retain its last manual output and a timed stop or Auto restoration may not happen.
 
 ### Stop, restart and power loss

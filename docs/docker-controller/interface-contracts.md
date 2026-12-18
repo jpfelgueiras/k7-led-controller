@@ -55,7 +55,7 @@ The shared UI uses these route groups:
 
 - Controller: /api/version, /api/capabilities, /api/devices, /api/controller/status
 - Configuration and state: /api/config, /api/state, /api/master
-- Lamp operations: /api/lamp/read, /api/lamp/schedule, /api/lamp/restore-native, /api/hand, /api/push, /api/time
+- Lamp operations: /api/lamp/read, /api/lamp/schedule, /api/lamp/schedule/import, /api/lamp/restore-native, /api/hand, /api/push, /api/time
 - Preview: /api/preview, /api/preview/cancel
 - Presets and profiles: /api/presets, /api/community-presets, /api/profiles, /api/profiles/{name}
 - Backup: /api/backup
