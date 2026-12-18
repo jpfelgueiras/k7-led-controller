@@ -35,7 +35,7 @@ The ESP32 controller remains the upstream full-featured reference: a small board
 
 The Linux service runs the automation engine without a browser session, serves the shared web interface over a selected LAN address, and connects to the lamp over a host-managed Wi-Fi link. The host keeps Ethernet as its home-network default route.
 
-**Release status: pre-release.** The proposed first version is **v0.1.0-rc.1**, subject to review and release approval. No public image or stable release is available. Supervised physical checks cover one K7 Pro IV unit; they do not establish universal model or firmware compatibility, or unattended aquarium safety.
+**Release status: pre-release.** [**v0.1.0-rc.1**](https://github.com/jpfelgueiras/k7-led-controller/releases/tag/v0.1.0-rc.1) is a published prerelease, with a public container image at `ghcr.io/jpfelgueiras/k7-led-controller:v0.1.0-rc.1`. No stable release is available. Supervised physical checks cover one K7 Pro IV unit; they do not establish universal model or firmware compatibility, or unattended aquarium safety.
 
 Native-first operation reads and stores the lamp schedule without silently taking control of output. Controller-managed output is an explicit opt-in and is required for continuous automation and timed effects. If lamp connectivity fails during managed operation, the lamp may keep its last manual output, and a timed stop or return to Auto may be delayed. Readbacks and TCP replies do not prove that the lamp applied a command.
 

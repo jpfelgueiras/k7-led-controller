@@ -4,7 +4,7 @@ Standalone Go controller for Noo-Psyche K7 Mini and K7 Pro lamps. It runs withou
 
 ## Release status
 
-Proposed first version: v0.1.0-rc.1, pending independent review and release approval. No stable release or public image is available. Supervised physical evidence exists for one K7 Pro IV lamp and selected operations only. This pre-release is not an unattended aquarium safety system; read the [known limitations](../docs/docker-controller/known-limitations.md).
+[v0.1.0-rc.1](https://github.com/jpfelgueiras/k7-led-controller/releases/tag/v0.1.0-rc.1) is the first public prerelease. The GHCR image supports Linux AMD64 and ARM64. It is not a stable release. Supervised physical evidence exists for one K7 Pro IV lamp and selected operations only. This pre-release is not an unattended aquarium safety system; read the [known limitations](../docs/docker-controller/known-limitations.md).
 
 ## Host requirements
 
@@ -51,7 +51,14 @@ Set DATA_PATH and SECRETS_PATH in .env to these paths. Keep .env, private keys, 
 
 ## Build and start
 
-A local Compose build records exact source metadata from the reviewed clean tree. Run it before starting the runtime Compose file:
+To use the published image, set `K7_IMAGE=ghcr.io/jpfelgueiras/k7-led-controller:v0.1.0-rc.1` in `docker-controller/.env`. For an immutable reference, use `K7_IMAGE=ghcr.io/jpfelgueiras/k7-led-controller@sha256:2d679c30763102483f3d255758811c0b5d08af93f0e6e9c8d84e25c0d67a71fb` instead. Then run from `docker-controller/`:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+For a local build instead, build from a reviewed clean tree before starting the runtime Compose file:
 
 ```sh
 make compose-build VERSION=v0.1.0-rc.1
@@ -60,9 +67,7 @@ docker compose --project-directory docker-controller -f docker-controller/docker
 docker compose --project-directory docker-controller -f docker-controller/docker-compose.yml logs --tail=100 k7-controller
 ```
 
-The build-only overlay is docker-controller/docker-compose.build.yml. Routine start, stop, logs and health commands use docker-controller/docker-compose.yml and do not need build metadata. For a published image, set K7_IMAGE in .env to its reviewed tag or digest and pull before starting.
-
-After review and explicit release approval, the gated publisher expects a Git tag named `docker-v0.1.0-rc.1`; it publishes the image under the corresponding `v0.1.0-rc.1` tag. Neither tag nor image exists yet.
+The build-only overlay is docker-controller/docker-compose.build.yml. Routine start, stop, logs and health commands use docker-controller/docker-compose.yml and do not need build metadata.
 
 Open the configured HTTPS address and log in with the bootstrap password. GET /health/live and GET /health/ready are local liveness/readiness checks. Authenticated GET /api/controller/status reports lamp, output, clock, model and automation status. Lamp disconnection does not fail local liveness or readiness.
 
