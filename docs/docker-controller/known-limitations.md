@@ -1,5 +1,7 @@
 # Known limitations and evidence
 
+[v0.1.0-rc.1](https://github.com/jpfelgueiras/k7-led-controller/releases/tag/v0.1.0-rc.1) is a published prerelease, not a stable release. Publication does not extend the hardware evidence or change the limitations below.
+
 ## Release boundary
 
 This is a pre-release for supervised evaluation, not a safety-certified aquarium controller. No claim is made for every K7 Mini/Pro revision, lamp firmware, Wi-Fi adapter, host or Docker Engine. Temperature Adaptive Lighting, DLI, MQTT and Home Assistant are not included.
