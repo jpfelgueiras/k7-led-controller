@@ -77,3 +77,51 @@ func TestPhysicalScheduleExplicitWriteAndIndependentReadback(t *testing.T) {
 		t.Fatalf("physical operations modified local storage %d times", saves)
 	}
 }
+
+func TestImportOfficialScheduleBeforeManagedRamp(t *testing.T) {
+	saved := knownSnapshot()
+	saved.Config.OutputPolicy = domain.OutputNative
+	saved.ManualChannels[0] = 45
+	physical := saved.Config.BaseSchedule
+	physical[12].Channels[0]++
+	lamp := &scheduleLamp{testLamp: testLamp{state: domain.LampSnapshot{Model: saved.Config.Model, Schedule: physical, AutoMode: true}}}
+	clock := &auditClock{now: time.Now(), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	store := &testStore{snap: saved, exists: true}
+	app := newAuditApp(t, saved, clock, lamp, store)
+	ctx := context.Background()
+	if app.changeOutputPolicy(ctx, domain.OutputManaged) == nil {
+		t.Fatal("enabled managed output with mismatched schedule")
+	}
+	if _, err := app.Command(ctx, "ramp.start", nil); err == nil {
+		t.Fatal("enabled ramp in native mode")
+	}
+	value, err := app.Command(ctx, "lamp.schedule.read", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := make(map[string]json.RawMessage)
+	for _, field := range []string{"saved_digest", "physical_digest"} {
+		body[field], _ = json.Marshal(serviceMap(t, value)[field])
+	}
+	for _, field := range []string{"saved_digest", "physical_digest"} {
+		old := body[field]
+		body[field], _ = json.Marshal(lampSchedule{}.digest())
+		if _, err := app.Command(ctx, "lamp.schedule.import", body); err == nil {
+			t.Fatal("accepted stale", field)
+		}
+		body[field] = old
+	}
+	if _, err := app.Command(ctx, "lamp.schedule.import", body); err != nil {
+		t.Fatal(err)
+	}
+	got, saves := store.saved()
+	if saves != 1 || got.Config.BaseSchedule != physical || got.ManualChannels != saved.ManualChannels || got.Config.OutputPolicy.Managed() || lamp.writes != 0 {
+		t.Fatal("import should only update the local schedule")
+	}
+	if err := app.changeOutputPolicy(ctx, domain.OutputManaged); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Command(ctx, "ramp.start", nil); err != nil {
+		t.Fatal(err)
+	}
+}

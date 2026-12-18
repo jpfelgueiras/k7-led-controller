@@ -198,7 +198,7 @@ func validMutationBody(path string) []byte {
 	switch path {
 	case "/api/lamp/restore-native":
 		return []byte(validBody("lamp.restore.native"))
-	case "/api/lamp/schedule":
+	case "/api/lamp/schedule/import", "/api/lamp/schedule":
 		return []byte(validBody("lamp.schedule.write"))
 	case "/api/master":
 		return []byte(`{"value":50}`)
