@@ -90,7 +90,7 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		}
 		return map[string]any{"enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": shift, "status_available": true, "clock_valid": true}, nil
 	case "ramp":
-		return map[string]any{"active": snapshot.Runtime.SmoothRampActive, "consent": snapshot.Runtime.RampConsent}, nil
+		return map[string]any{"active": snapshot.Runtime.SmoothRampActive, "consent": snapshot.Runtime.RampConsent, "interval_minutes": snapshot.Config.RampMinutes()}, nil
 	case "feed":
 		return timedModeServiceStatus(&timed, remaining, clockStatus, domain.ModeFeed, snapshot.Config.TimedModes.FeedDurationMinutes, snapshot.Config.TimedModes.FeedIntensity), nil
 	case "maintenance":
@@ -184,6 +184,25 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 func (a *Application) Update(ctx context.Context, resource string, body map[string]json.RawMessage) (any, error) {
 	switch resource {
 	case "config":
+		if _, exists := body["ramp_interval_minutes"]; exists {
+			minutes, err := integer(body, "ramp_interval_minutes")
+			if len(body) != 1 || err != nil || minutes <= 0 {
+				return nil, apiInvalid(errors.New("send ramp_interval_minutes alone as a positive integer"))
+			}
+			if err := a.saveServiceSnapshot(ctx, func(snapshot *domain.Snapshot) error {
+				a.mu.RLock()
+				previewActive := a.preview != nil
+				a.mu.RUnlock()
+				if previewActive {
+					return errors.New("stop Preview before changing the ramp interval")
+				}
+				snapshot.Config.RampIntervalMinutes = minutes
+				return nil
+			}); err != nil {
+				return nil, apiSaveFailure(err)
+			}
+			return a.Get(ctx, "ramp")
+		}
 		if raw, exists := body["output_policy"]; exists {
 			var policy domain.OutputPolicy
 			if len(body) != 1 || json.Unmarshal(raw, &policy) != nil ||

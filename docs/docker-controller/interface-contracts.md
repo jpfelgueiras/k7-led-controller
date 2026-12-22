@@ -60,6 +60,7 @@ The shared UI uses these route groups:
 - Presets and profiles: /api/presets, /api/community-presets, /api/profiles, /api/profiles/{name}
 - Backup: /api/backup
 - Effects: /api/ramp/*, /api/feed/*, /api/maintenance/*, /api/siesta/*, /api/acclimation/*, /api/seasonal/*, /api/lunar/*
+- Smooth Ramp: GET /api/ramp/status includes `interval_minutes` (default 2). POST /api/config with only `{"ramp_interval_minutes":5}` persists the cadence and returns ramp status. Allowed values: 2, 5, 10, 15. End Preview before changing it. This does not grant consent, change output policy or write a schedule.
 - Compatibility: /api/warnings/status, /api/output/status, /api/wifi/signal
 
 /api/wifi/signal is not a Docker host Wi-Fi management interface. The Linux host manages Wi-Fi association and routing. Route method, request and response types are defined by internal/api/server.go, internal/contracts/contracts.go and the canonical UI.

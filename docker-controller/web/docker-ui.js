@@ -157,6 +157,43 @@
       else if (window.setErr) window.setErr(error.message);
     }
   }
+  function showRampInterval(minutes) {
+    if (![2, 5, 10, 15].includes(minutes)) return;
+    let select = document.getElementById('rampInterval');
+    if (!select) {
+      const status = document.querySelector('#rampTick, #rampSub');
+      if (!status) return;
+      status.insertAdjacentHTML('afterend', `<label class="ramp-interval">Interval
+        <select id="rampInterval" aria-label="Smooth Ramp interval">
+          <option value="2">2 min</option><option value="5">5 min</option>
+          <option value="10">10 min</option><option value="15">15 min</option>
+        </select></label>`);
+      select = document.getElementById('rampInterval');
+      select.addEventListener('change', async () => {
+        select.disabled = true;
+        try {
+          const saved = await window.api('POST', '/api/config', {ramp_interval_minutes:Number(select.value)});
+          select.dataset.saved = String(saved.interval_minutes);
+          window.setOk('Smooth Ramp interval saved.');
+        } catch (error) {
+          window.setErr(error.message);
+        } finally {
+          select.disabled = false;
+          showRampInterval(Number(select.dataset.saved));
+        }
+      });
+      const info = document.querySelector('#rampFlyout .fx-flyout-row span');
+      if (info) info.textContent = 'Shorter intervals give smaller brightness steps. The controller also updates at hour boundaries and after reconnecting.';
+      const notice = document.querySelectorAll('#rampConsentBody p');
+      notice[1].textContent = 'This controller sends live Manual levels, not schedule writes. If the connection fails, the lamp may hold its last brightness. Use only under supervision.';
+    }
+    if (select.disabled) return;
+    select.dataset.saved = String(minutes);
+    select.value = String(minutes);
+    document.querySelector('#rampConsentBody p').textContent =
+      `Smooth Ramp normally updates brightness every ${minutes} minutes. Hour boundaries, effect changes and reconnection can trigger earlier updates.`;
+  }
+
   async function request({method, url, body}) {
     if (authMode === 'legacy') return undefined;
     if (authMode !== 'required') throw new Error('Controller authentication has not been established.');
@@ -176,6 +213,7 @@
       throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+    if (url === '/api/ramp/status') showRampInterval(data.interval_minutes);
     return {handled:true, value:data};
   }
 

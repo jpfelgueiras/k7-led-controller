@@ -64,6 +64,7 @@ const (
 )
 
 type queuedOutput struct {
+	rampDeadline  time.Time
 	generation    uint64
 	channels      domain.Channels
 	command       string
@@ -608,6 +609,7 @@ func (a *Application) run() {
 	nextProbe := time.Time{}
 	backoff := time.Second
 	nextEval := time.Time{}
+	var scheduledRamp *queuedOutput
 	for {
 		select {
 		case <-a.ctx.Done():
@@ -629,10 +631,15 @@ func (a *Application) run() {
 				continue
 			}
 			if sent, err := a.dispatchLighting(queued); sent {
+				scheduledRamp = nil
 				if queued.kind == commandPreview && err == nil {
 					continue
 				}
 				nextEval = time.Time{}
+				if err == nil && !queued.rampDeadline.IsZero() {
+					scheduledRamp = &queued
+					nextEval = queued.rampDeadline
+				}
 				if err != nil && queued.kind != commandPreview {
 					nextEval = a.clock.Now().Add(5 * time.Second)
 				}
@@ -659,6 +666,7 @@ func (a *Application) run() {
 				}
 			}
 			if !nextProbe.After(now) {
+				wasReady := a.transportConnected() && a.outputEligible()
 				probeCtx, cancel := context.WithTimeout(a.ctx, 12*time.Second)
 				state, err := a.lamp.ReadState(probeCtx)
 				cancel()
@@ -674,9 +682,12 @@ func (a *Application) run() {
 						a.markOutputUnknown()
 						// A connection recovery must reconcile immediately even when
 						// the next ordinary automation boundary is far in the future.
-						nextEval = time.Time{}
+						if !wasReady || scheduledRamp == nil || !a.outputEligible() {
+							nextEval = time.Time{}
+						}
 					}
 				} else {
+					scheduledRamp = nil
 					a.recordLampError(err)
 					nextProbe = now.Add(backoff)
 					backoff = min(backoff*2, time.Minute)
@@ -688,7 +699,11 @@ func (a *Application) run() {
 					}
 				}
 			}
+			if scheduledRamp != nil && scheduledRamp.generation != a.currentGeneration() {
+				nextEval = time.Time{}
+			}
 			if !nextEval.After(now) {
+				scheduledRamp = nil
 				result, generation, err := a.evaluateSnapshot(now)
 				if err != nil {
 					a.statusMu.Lock()
@@ -701,7 +716,7 @@ func (a *Application) run() {
 					needsSend := a.managesOutput() && !a.outputKnownMatches(result.Desired) && a.shouldReassert(now)
 					if needsSend {
 						if a.scheduleIsKnown() && a.transportConnected() {
-							a.queueAt(generation, result.Desired, result.Source)
+							a.queueEvaluation(generation, result)
 						}
 					}
 				}
@@ -1037,7 +1052,20 @@ func (a *Application) queueAt(generation uint64, channels domain.Channels, comma
 	a.queueAtKind(generation, channels, command, commandReconcile, 0)
 }
 func (a *Application) queueAtKind(generation uint64, channels domain.Channels, command string, kind commandKind, lease uint64) {
-	item := queuedOutput{generation: generation, channels: channels, command: command, kind: kind, lease: lease}
+	a.enqueueOutput(queuedOutput{generation: generation, channels: channels, command: command, kind: kind, lease: lease})
+}
+
+func (a *Application) queueEvaluation(generation uint64, result contracts.AutomationResult) {
+	item := queuedOutput{generation: generation, channels: result.Desired, command: result.Source}
+	a.mu.RLock()
+	if a.snapshot.Runtime.SmoothRampActive && (result.Source == "ramp" || result.Source == "lunar") {
+		item.rampDeadline = result.NextEvaluationAt
+	}
+	a.mu.RUnlock()
+	a.enqueueOutput(item)
+}
+
+func (a *Application) enqueueOutput(item queuedOutput) {
 	a.commandsMu.Lock()
 	defer a.commandsMu.Unlock()
 	select {
@@ -1166,7 +1194,7 @@ func (a *Application) schedulePush() {
 	}
 	a.setEvaluation(result, a.clock.Now())
 	if a.transportConnected() && a.scheduleIsKnown() {
-		a.queueAt(generation, result.Desired, result.Source)
+		a.queueEvaluation(generation, result)
 	}
 }
 

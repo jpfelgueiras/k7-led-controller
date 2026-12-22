@@ -15,6 +15,32 @@ import (
 	"github.com/bitbarista/k7-led-controller/docker-controller/internal/domain"
 )
 
+func TestRampIntervalPersistsWithoutChangingActiveRamp(t *testing.T) {
+	snapshot := knownSnapshot()
+	snapshot.Runtime.SmoothRampActive = true
+	snapshot.Runtime.RampConsent = true
+	store := &testStore{snap: snapshot, exists: true}
+	app := newTestApplication(t, store, &testLamp{})
+	ctx := context.Background()
+	for _, raw := range []string{"0", "null", "-1", "3", "2.5", "60", `"5"`} {
+		if _, err := app.Update(ctx, "config", map[string]json.RawMessage{"ramp_interval_minutes": json.RawMessage(raw)}); !errors.Is(err, api.ErrInvalid) {
+			t.Fatalf("interval %s: %v", raw, err)
+		}
+	}
+	if _, err := app.Update(ctx, "config", map[string]json.RawMessage{"ramp_interval_minutes": json.RawMessage("15")}); err != nil {
+		t.Fatal(err)
+	}
+	saved, saves := store.saved()
+	if saves != 1 || saved.Config.RampMinutes() != 15 || !saved.Runtime.SmoothRampActive || !saved.Runtime.RampConsent {
+		t.Fatal("expected one interval change with active ramp and consent preserved")
+	}
+	restarted := newTestApplication(t, store, &testLamp{})
+	result, err := restarted.Get(ctx, "ramp")
+	if err != nil || serviceMap(t, result)["interval_minutes"] != 15 {
+		t.Fatalf("interval missing after restart: %v %v", result, err)
+	}
+}
+
 type fixedClockStatus struct{ status contracts.ClockStatus }
 
 func (c fixedClockStatus) Now() time.Time { return time.Now() }
