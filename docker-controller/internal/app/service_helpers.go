@@ -328,8 +328,9 @@ func (a *Application) backup(snapshot domain.Snapshot, lampName string) map[stri
 			"master_brightness": snapshot.Config.MasterBrightness, "schedule": scheduleRows(snapshot.Config.BaseSchedule),
 			"manual": snapshot.ManualChannels, "first_run": a.firstRun,
 			"ramp": snapshot.Runtime.SmoothRampActive, "ramp_consent": snapshot.Runtime.RampConsent,
-			"lunar":         snapshot.Runtime.LunarActive && !snapshot.Runtime.LunarStopped,
-			"feed_duration": snapshot.Config.TimedModes.FeedDurationMinutes, "feed_intensity": snapshot.Config.TimedModes.FeedIntensity,
+			"ramp_interval_minutes": snapshot.Config.RampMinutes(),
+			"lunar":                 snapshot.Runtime.LunarActive && !snapshot.Runtime.LunarStopped,
+			"feed_duration":         snapshot.Config.TimedModes.FeedDurationMinutes, "feed_intensity": snapshot.Config.TimedModes.FeedIntensity,
 			"maintenance_duration": snapshot.Config.TimedModes.MaintenanceDurationMinutes, "maintenance_intensity": snapshot.Config.TimedModes.MaintenanceIntensity,
 		},
 		"lunar": snapshot.Config.Lunar, "siesta": snapshot.Config.Siesta, "acclimation": snapshot.Config.Acclimation, "seasonal": snapshot.Config.Seasonal,
@@ -421,6 +422,13 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 		s.ManualChannels = manual
 		s.ScheduleKnown = true
 		s.Config.OutputPolicy = domain.OutputNative
+		if _, present := state["ramp_interval_minutes"]; present {
+			minutes, err := integer(state, "ramp_interval_minutes")
+			if err != nil || minutes <= 0 {
+				return errors.New("invalid backup ramp interval")
+			}
+			s.Config.RampIntervalMinutes = minutes
+		}
 		s.Runtime.ManualOutput = nil
 		s.Runtime.TimedMode = nil
 		s.Runtime.SmoothRampActive = false

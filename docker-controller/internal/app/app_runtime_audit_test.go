@@ -75,6 +75,45 @@ func TestAuditMissingClockProviderIsVisibleUnknown(t *testing.T) {
 	}
 }
 
+func TestHealthyProbesPreserveRampInterval(t *testing.T) {
+	start := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	clock := &auditClock{now: start, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	snapshot := knownSnapshot()
+	snapshot.Config.RampIntervalMinutes = 10
+	snapshot.Config.BaseSchedule[11].Channels[0] = 70
+	snapshot.Runtime.SmoothRampActive = true
+	snapshot.Runtime.RampConsent = true
+	lamp := &testLamp{state: nativePhysicalState(snapshot), readStarted: make(chan struct{}, 4), setStarted: make(chan struct{}, 4)}
+	app := newAuditApp(t, snapshot, clock, lamp, nil)
+	app.monotonicNow = clock.Now
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer stopTestApp(t, app)
+	wait := func(event <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-event:
+		case <-time.After(3 * time.Second):
+			t.Fatal("expected lamp operation")
+		}
+	}
+	wait(lamp.readStarted)
+	wait(lamp.setStarted)
+	for _, minute := range []int{1, 10} {
+		clock.mu.Lock()
+		clock.now = start.Add(time.Duration(minute) * time.Minute)
+		clock.mu.Unlock()
+		wait(lamp.readStarted)
+	}
+	wait(lamp.setStarted)
+	lamp.mu.Lock()
+	defer lamp.mu.Unlock()
+	if len(lamp.sets) != 2 || lamp.sets[0][0] != 10 || lamp.sets[1][0] != 20 {
+		t.Fatalf("expected only initial and ten-minute levels, got %v", lamp.sets)
+	}
+}
+
 func TestPreviewDisconnectInvalidatesLeaseAcrossReconnect(t *testing.T) {
 	snapshot := knownSnapshot()
 	snapshot.Config.OutputPolicy = domain.OutputManaged

@@ -291,7 +291,7 @@ func TestBackupRestoreDoesNotResumeLiveOutputOrLunar(t *testing.T) {
 			}
 			body := json.RawMessage(fmt.Sprintf(`{
 				"kind":"k7controller_backup","schema":1,
-				"state":{"schedule":%s,"manual":[0,0,0,0,0,0],"auto_mode":true,"lunar":%t},
+				"state":{"schedule":%s,"manual":[0,0,0,0,0,0],"auto_mode":true,"lunar":%t,"ramp_interval_minutes":5},
 				"lunar":{"enabled":true,"start":"00:00","end":"23:59","clamp_start":"00:00","clamp_end":"23:59","max_intensity":15,"day_threshold":100,"track_moonrise":false}
 			}`, encodedSchedule(24), active))
 			var decoded map[string]json.RawMessage
@@ -305,6 +305,9 @@ func TestBackupRestoreDoesNotResumeLiveOutputOrLunar(t *testing.T) {
 				t.Fatalf("backup import called Lunar actions: StartLunar=%d StopLunar=%d", engine.starts, engine.stops)
 			}
 			got, _ := store.saved()
+			if got.Config.RampMinutes() != 5 {
+				t.Fatal("backup lost the saved ramp interval")
+			}
 			if got.Runtime.LunarActive || !got.Runtime.LunarStopped || got.Runtime.ManualOutput != nil || got.Runtime.SmoothRampActive || got.Runtime.RampConsent {
 				t.Fatalf("backup import resumed active runtime state %t: %+v", active, got.Runtime)
 			}

@@ -1,3 +1,5 @@
+.ramp-interval { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:5px; font-size:.78rem; color:var(--muted); }
+.ramp-interval select { width:auto; padding:4px 6px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:var(--text); font:inherit; }
 dialog.auth-dialog { width:min(390px,calc(100vw - 32px)); border:1px solid var(--border); border-radius:12px; padding:20px; background:var(--surface); color:var(--text); box-shadow:0 12px 50px #0009; }
 dialog.auth-dialog::backdrop { background:#0009; }
 dialog.auth-dialog h2 { font-size:1.05rem; margin:0 0 8px; }

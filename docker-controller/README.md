@@ -77,6 +77,8 @@ New controller data uses native-first operation. The service reads and stores la
 
 After editing the lamp in the official app, leave it in Auto. The chart uses the controller's saved schedule. Under **Lamp output control**, **Read lamp schedule** downloads a comparison. Choose **Import lamp schedule to controller** to review changed hours and replace the controller copy. This clears the preset and day shift and keeps manual channel preferences. It leaves the lamp unchanged. **Write saved schedule to lamp** goes in the opposite direction and can overwrite the official app's changes. Once the schedules match, select **Controller-managed output** before enabling **Smooth Ramp**.
 
+Use **Interval** beside **Smooth Ramp** to choose 2 (default), 5, 10 or 15 minutes between normal updates. The setting persists across restarts and backup export/import. Changing it does not enable the ramp or take control of the lamp. An active ramp recalculates after a change. Hour boundaries, effect transitions and reconnections can trigger earlier updates. This is live Manual output, not native Auto schedule editing.
+
 Preview, Feed, Maintenance, Siesta, Acclimation, Seasonal Shift, Lunar and Smooth Ramp have different firmware and connectivity behavior. Managed effects require the live lamp link. Stop effects and verify physical readback before disconnecting or upgrading. If connectivity fails, the lamp can retain its last manual output and a timed stop or Auto restoration may not happen.
 
 ### Stop, restart and power loss

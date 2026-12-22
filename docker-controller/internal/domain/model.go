@@ -109,6 +109,7 @@ type ControllerConfig struct {
 	Model                DeviceModel  `json:"device"`
 	BaseSchedule         Schedule     `json:"schedule"`
 	ScheduleShiftMinutes int          `json:"schedule_shift_minutes"`
+	RampIntervalMinutes  int          `json:"ramp_interval_minutes,omitempty"`
 	MasterBrightness     uint8        `json:"master_brightness"`
 	// ChannelLimits and ChannelVisibility are legacy snapshot/profile fields.
 	// Active preferences remain UI-local and are applied once before schedule
@@ -316,7 +317,19 @@ func (r RuntimeState) ValidateForModel(model DeviceModel) error {
 	return nil
 }
 
+func (c ControllerConfig) RampMinutes() int {
+	if c.RampIntervalMinutes == 0 {
+		return 2
+	}
+	return c.RampIntervalMinutes
+}
+
 func (c ControllerConfig) Validate() error {
+	switch c.RampMinutes() {
+	case 2, 5, 10, 15:
+	default:
+		return fmt.Errorf("Smooth Ramp interval must be 2, 5, 10 or 15 minutes")
+	}
 	switch c.OutputPolicy {
 	case "", OutputNative, OutputManaged:
 	default:

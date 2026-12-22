@@ -563,6 +563,25 @@ func TestManualAutomaticLunarStopOverrideSuppressesMinuteChecks(t *testing.T) {
 	}
 }
 
+func TestRampIntervalAndHourBoundary(t *testing.T) {
+	at := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	input := testInput(at)
+	input.Runtime.SmoothRampActive = true
+	input.Runtime.RampConsent = true
+	for _, minutes := range []int{2, 5, 10, 15} {
+		input.Config.RampIntervalMinutes = minutes
+		result, err := New().Evaluate(input)
+		if err != nil || !result.NextEvaluationAt.Equal(at.Add(time.Duration(minutes)*time.Minute)) {
+			t.Fatalf("interval %d: next=%v err=%v", minutes, result.NextEvaluationAt, err)
+		}
+	}
+	input.At = at.Add(57 * time.Minute)
+	result, err := New().Evaluate(input)
+	if err != nil || !result.NextEvaluationAt.Equal(at.Add(time.Hour)) {
+		t.Fatalf("missed hourly transition: next=%v err=%v", result.NextEvaluationAt, err)
+	}
+}
+
 func TestSmoothRampAndLunarNextEvaluation(t *testing.T) {
 	at := time.Date(2025, 6, 1, 12, 1, 15, 0, time.UTC)
 	in := testInput(at)

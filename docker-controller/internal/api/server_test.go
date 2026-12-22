@@ -117,6 +117,7 @@ func (f *fakeServices) Presets(context.Context) (any, error) {
 
 func newTestHandler(f *fakeServices) http.Handler {
 	return newAuthenticatedTestHandler(Options{Services: f, Version: "test", Assets: fstest.MapFS{
+		"docker-ui.js": {Data: []byte("js")}, "docker-ui.css": {Data: []byte("css")},
 		"index.html": {Data: []byte("desktop")}, "mobile.html": {Data: []byte("mobile")}, "vendor/bootstrap.min.css": {Data: []byte("css")}, "vendor/chart.umd.min.js": {Data: []byte("chart")}, "vendor/chartjs-plugin-dragdata.min.js": {Data: []byte("dragdata")}, "favicon.png": {Data: []byte("png")}, "icon32.png": {Data: []byte("icon")},
 	}})
 }
@@ -310,6 +311,17 @@ func TestMalformedAndOversizedJSONAreRejected(t *testing.T) {
 		newTestHandler(&fakeServices{}).ServeHTTP(w, r)
 		if w.Code != tc.want {
 			t.Errorf("body length %d => %d, want %d", len(tc.body), w.Code, tc.want)
+		}
+	}
+}
+
+func TestDashboardRevalidatesUnversionedAssets(t *testing.T) {
+	handler := newTestHandler(&fakeServices{})
+	for _, path := range []string{"/", "/?view=mobile", "/static/docker-ui.js", "/static/docker-ui.css"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s: status=%d cache=%q", path, response.Code, response.Header().Get("Cache-Control"))
 		}
 	}
 }

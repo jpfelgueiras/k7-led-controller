@@ -688,7 +688,10 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 	isRamp := in.Runtime.SmoothRampActive && (source == "ramp" || source == "lunar")
 	base := nextLocalHour(local)
 	if isRamp || source == "ramp" {
-		base = at.Add(2 * time.Minute).In(loc)
+		nextTick := at.Add(time.Duration(in.Config.RampMinutes()) * time.Minute).In(loc)
+		if nextTick.Before(base) {
+			base = nextTick
+		}
 	}
 	lunarMayChange := in.Runtime.LunarActive || (in.Config.Lunar.Enabled && !in.Runtime.LunarStopped)
 	manualLunarMayChange := source == "manual" && !in.Runtime.LunarStopped &&
@@ -706,7 +709,7 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 	if m := in.Runtime.TimedMode; m != nil && m.StartedAt.After(at) && m.StartedAt.Before(base) {
 		base = m.StartedAt.In(loc)
 	}
-	if (source == "auto" || source == "ramp" || (source == "lunar" && !isRamp)) && !isRamp && in.Config.Siesta.Enabled {
+	if (source == "auto" || source == "ramp" || source == "lunar") && in.Config.Siesta.Enabled {
 		shift := seasonalShift(in.Config.Seasonal, at, loc) + in.Config.ScheduleShiftMinutes
 		wasActive := siestaActive(in.Config.Siesta, at, shift)
 		for probe := nextLocalMinute(local); !probe.After(base); probe = probe.Add(time.Minute) {

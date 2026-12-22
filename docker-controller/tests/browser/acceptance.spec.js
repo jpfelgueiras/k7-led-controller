@@ -451,6 +451,22 @@ test('native fallback retains timed-mode countdowns and device/profile workflows
   expect(result.calls.some(call => call.url === '/api/config')).toBe(true);
 });
 
+test('Smooth Ramp interval persists independently of output control', async ({page, controller}) => {
+  await login(page, controller);
+  const interval = page.getByLabel('Smooth Ramp interval');
+  await expect(interval).toHaveValue('2');
+  await expect(interval.locator('option')).toHaveText(['2 min', '5 min', '10 min', '15 min']);
+  const response = await responseFromAction(page, '/api/config', () => interval.selectOption('10'));
+  expect(response.ok()).toBe(true);
+  await expect(interval).toBeEnabled();
+  await page.reload();
+  await expect(interval).toHaveValue('10');
+  await expect(page.locator('#rampConsentBody')).toContainText('every 10 minutes');
+  expect((await api(page, '/api/config', {ramp_interval_minutes:3})).status).toBe(400);
+  expect((await api(page, '/api/ramp/status')).data).toMatchObject({interval_minutes:10, active:false, consent:false});
+  await expect(page.locator('#rampBtn')).toBeDisabled();
+});
+
 test('official schedule import requires confirmation and only sends reviewed revisions', async ({page, controller}) => {
   await login(page, controller);
   const saved = (await api(page, '/api/state')).data;
