@@ -16,6 +16,8 @@ This is a pre-release for supervised evaluation, not a safety-certified aquarium
 
 ## Connectivity-dependent operation
 
+See the [managed output failure and recovery assessment](managed-output-recovery.md) for the evidence by failure type, operator actions and requirements for independent fallback.
+
 Native-first operation leaves the lamp in its existing mode and does not force Auto on startup. Physical lamp behavior after host shutdown, Wi-Fi loss or power loss is not established for all firmware.
 
 Controller-managed output requires continuous controller-to-lamp connectivity and a trusted clock. If the link is lost, the lamp may hold the last Manual/Hand brightness. The controller cannot guarantee a Preview expiry, Feed/Maintenance restoration, effect stop, Smooth Ramp completion or return to Auto while disconnected. After recovery it recalculates current state rather than replaying missed commands. Smooth Ramp has no natural expiry.

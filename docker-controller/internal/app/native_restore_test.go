@@ -632,6 +632,51 @@ func TestNativeRestoreUncertainWriteStaysPendingAndExplicitRetrySkipsWrite(t *te
 	}
 }
 
+func TestUnverifiedRestoreSurvivesRestartWithoutAutomaticRetry(t *testing.T) {
+	snapshot := pendingRestoreSnapshot()
+	target := nativeRestoreTarget(snapshot)
+	physical := alteredPhysicalState(snapshot)
+	lamp := newNativeRestoreLamp(physical)
+	lamp.applyWrite = false
+	lamp.reads = []restoreRead{{}, {err: context.DeadlineExceeded}}
+	store := persistence.NewFileStore(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.Save(context.Background(), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	clock := &auditClock{now: time.Now(), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	app := newRestoreTestApp(t, snapshot, clock, lamp, store)
+	if err := app.Start(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := callNativeRestore(t, app, target, physical)
+	stopTestApp(t, app)
+	if err == nil {
+		t.Fatal("restore succeeded without post-write readback")
+	}
+	if _, _, writes := lamp.snapshot(); writes != 1 {
+		t.Fatalf("expected one attempt through shutdown, got %d", writes)
+	}
+
+	lamp.applyWrite = true
+	restarted := newRestoreTestApp(t, snapshot, clock, lamp, store)
+	startRestoreTestApp(t, restarted)
+	if err := restarted.onLampRead(physical); err != nil {
+		t.Fatal(err)
+	}
+	if status := restarted.ControllerStatus(); status.Operation.Restoration != "restoration_pending" {
+		t.Fatalf("restart lost uncertain restoration: %+v", status.Operation)
+	}
+	if err := restarted.changeOutputPolicy(context.Background(), domain.OutputManaged); err == nil {
+		t.Fatal("restart allowed managed output before restoration")
+	}
+	if _, err := callNativeRestore(t, restarted, target, physical); err != nil {
+		t.Fatalf("freshly confirmed restore failed: %v", err)
+	}
+	if _, _, writes := lamp.snapshot(); writes != 2 {
+		t.Fatalf("expected only the two explicitly confirmed attempts, got %d", writes)
+	}
+}
+
 func TestNativeRestoreCanVerifySuccessAfterWriteError(t *testing.T) {
 	snapshot := pendingRestoreSnapshot()
 	physical := alteredPhysicalState(snapshot)
