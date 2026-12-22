@@ -142,3 +142,48 @@ func (a *Application) writePhysicalSchedule(ctx context.Context, body map[string
 	}
 	return map[string]any{"sent": true, "acknowledged": false, "clock_utc": writtenAt}, nil
 }
+
+// Import only a reviewed Auto schedule. Keep the controller's manual preferences
+// and never dispatch a lamp write or opt into managed operation here.
+func (a *Application) importPhysicalSchedule(ctx context.Context, body map[string]json.RawMessage) (any, error) {
+	var savedDigest, physicalDigest string
+	if decodeObject(body, "saved_digest", &savedDigest) != nil || len(savedDigest) != 64 ||
+		decodeObject(body, "physical_digest", &physicalDigest) != nil || len(physicalDigest) != 64 {
+		return nil, apiInvalid(errors.New("schedule import requires both revisions"))
+	}
+	a.outputPolicyMu.Lock()
+	defer a.outputPolicyMu.Unlock()
+	a.mutationMu.Lock()
+	defer a.mutationMu.Unlock()
+	a.mu.RLock()
+	s := a.snapshot
+	a.mu.RUnlock()
+	saved := lampScheduleData(s.Config.Model, s.Runtime.ManualOutput == nil, s.Config.BaseSchedule, s.ManualChannels)
+	if s.Config.OutputPolicy.Managed() || s.Runtime.NativeRestorePending || saved.digest() != savedDigest {
+		return nil, apiInvalid(errors.New("import requires unchanged native settings and no pending restore"))
+	}
+	state, err := a.lamp.ReadState(ctx)
+	if err != nil {
+		a.setPhysicalStale(true)
+		return nil, apiUnavailable(err)
+	}
+	a.setPhysicalReadback(state)
+	if !state.AutoMode || state.Model != s.Config.Model ||
+		lampScheduleData(state.Model, state.AutoMode, state.Schedule, state.Manual).digest() != physicalDigest {
+		return nil, apiInvalid(errors.New("lamp must still match the reviewed Auto schedule and model"))
+	}
+	if err := a.saveSnapshotLocked(ctx, func(next *domain.Snapshot) error {
+		next.Config.BaseSchedule = state.Schedule
+		next.Config.ActivePreset = ""
+		next.Config.ScheduleShiftMinutes = 0
+		next.Runtime.ManualOutput = nil
+		next.ScheduleKnown = true
+		return validateServiceSnapshot(*next)
+	}); err != nil {
+		return nil, apiSaveFailure(err)
+	}
+	a.mu.Lock()
+	a.firstRun = false
+	a.mu.Unlock()
+	return map[string]bool{"ok": true}, nil
+}
