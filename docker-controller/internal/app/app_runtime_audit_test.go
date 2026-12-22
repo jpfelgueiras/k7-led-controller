@@ -75,6 +75,44 @@ func TestAuditMissingClockProviderIsVisibleUnknown(t *testing.T) {
 	}
 }
 
+func TestPreviewDisconnectInvalidatesLeaseAcrossReconnect(t *testing.T) {
+	snapshot := knownSnapshot()
+	snapshot.Config.OutputPolicy = domain.OutputManaged
+	clock := &auditClock{now: time.Now(), status: contracts.ClockStatus{Validity: contracts.ClockValid}}
+	app := newAuditApp(t, snapshot, clock, &testLamp{}, nil)
+	state := nativePhysicalState(snapshot)
+	if err := app.onLampRead(state); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := app.Preview(context.Background(), contracts.PreviewRequest{Channels: domain.Channels{5}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var queued queuedOutput
+	select {
+	case queued = <-app.commands:
+		if queued.kind != commandPreview {
+			t.Fatal("expected queued Preview")
+		}
+	default:
+		t.Fatal("Preview was not queued")
+	}
+	app.recordLampError(context.DeadlineExceeded)
+	status := app.ControllerStatus()
+	if status.Operation.Override == "preview" || status.Operation.Fallback != "unknown" || status.Operation.Synchronization != "unknown" {
+		t.Fatalf("disconnect retained Preview or claimed physical state: %+v", status.Operation)
+	}
+	if err := app.onLampRead(state); err != nil {
+		t.Fatal(err)
+	}
+	if sent, err := app.dispatchLighting(queued); sent || err != nil {
+		t.Fatalf("stale Preview after reconnect: sent=%v err=%v", sent, err)
+	}
+	if cancelled, err := app.CancelPreview(context.Background(), lease); cancelled || err != nil {
+		t.Fatalf("disconnected lease was still active: cancelled=%v err=%v", cancelled, err)
+	}
+}
+
 func TestAuditPreviewBoundsEligibilityAndCancellation(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	clock := &auditClock{now: now, status: contracts.ClockStatus{Validity: contracts.ClockValid}}
