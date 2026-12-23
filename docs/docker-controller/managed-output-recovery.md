@@ -37,7 +37,7 @@ For operation without a present operator, prefer a verified lamp-native Auto sch
 
 ## What would justify unattended use?
 
-The [native Auto Smooth Ramp feasibility study](decisions/native-auto-smooth-ramp.md) models one alternative and explains why it remains offline.
+The [experimental native Auto ramp](decisions/native-auto-smooth-ramp.md) edits the schedule instead of using managed Manual output. Its recovery record and shutdown handling apply only to that separate opt-in mode.
 
 If a hard limit on excess illumination is required, protection must work **without the controller, its host power or its Wi-Fi**. A demonstrated lamp-side timeout that returns to the correct schedule could meet that need. Otherwise an independent, separately validated safeguard is necessary. A container restart policy, alarm or shutdown hook alone cannot enforce the limit. Repeated schedule writes proposed in [#10](https://github.com/jpfelgueiras/k7-led-controller/issues/10) are not a proven fallback.
 

@@ -22,9 +22,11 @@ Native-first operation leaves the lamp in its existing mode and does not force A
 
 Controller-managed output requires continuous controller-to-lamp connectivity and a trusted clock. If the link is lost, the lamp may hold the last Manual/Hand brightness. The controller cannot guarantee a Preview expiry, Feed/Maintenance restoration, effect stop, Smooth Ramp completion or return to Auto while disconnected. After recovery it recalculates current state rather than replaying missed commands. Smooth Ramp has no natural expiry.
 
-The application does not currently run guarded Auto restoration on graceful shutdown. Docker stop/SIGTERM, a controlled container restart, or host shutdown during managed operation may leave the lamp holding its last commanded output if restoration cannot complete. Unexpected termination and power loss cannot run cleanup code; connectivity failure can prevent a restore. A pending restoration remains visible for explicit review after restart. Explicit Manual output is preserved and is not automatically changed to Auto.
+During controller-managed operation, graceful shutdown does not run guarded Auto restoration. Docker stop/SIGTERM, a controlled container restart or host shutdown may leave the lamp holding its last commanded output. A pending restoration remains visible for explicit review after restart. Explicit Manual output is preserved.
 
-Automatic shutdown restoration is deferred because the existing guarded flow requires a fresh physical read and a separate explicit confirmation before writing the current UTC clock and saved schedule. The stored native target alone does not grant that confirmation. Shutdown cannot safely invent or replay this user authorization. No automatic retry follows an uncertain write.
+Restoring Auto after managed operation requires a fresh physical read and separate explicit confirmation before writing the current UTC clock and saved schedule. The stored native target alone does not grant that confirmation.
+
+The experimental [Native Auto Smooth Ramp](decisions/native-auto-smooth-ramp.md) attempts to restore the original lamp schedule on graceful shutdown under the consent given at start. Power loss, abrupt termination or a lost connection can leave a temporary hourly value on the lamp. Check recovery status after restart. The controller pauses on conflicting edits or uncertain writes.
 
 UI status or TCP response is not proof of lamp acknowledgment or optical output. Supervise managed operations and verify lamp mode/readback after use.
 

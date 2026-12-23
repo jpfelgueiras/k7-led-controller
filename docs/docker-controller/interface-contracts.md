@@ -61,6 +61,7 @@ The shared UI uses these route groups:
 - Backup: /api/backup
 - Effects: /api/ramp/*, /api/feed/*, /api/maintenance/*, /api/siesta/*, /api/acclimation/*, /api/seasonal/*, /api/lunar/*
 - Smooth Ramp: GET /api/ramp/status includes `interval_minutes` (default 2). POST /api/config with only `{"ramp_interval_minutes":5}` persists the cadence and returns ramp status. Allowed values: 2, 5, 10, 15. End Preview before changing it. This does not grant consent, change output policy or write a schedule.
+- Experimental native ramp: while in native policy, review GET /api/lamp/schedule, then POST /api/ramp/start with `mode: "native_auto"`, `consent: true`, `confirm_utc_clock_write: true`, `saved_digest` and `physical_digest`. This authorizes repeated Auto schedule/UTC writes and guarded restoration. Omit mode for the existing managed ramp. GET /api/ramp/status reports the separate `native_auto` flag, optional UTC `temporary_hour` and `pending_hour` (0–23), `attempts`, `stopping`, `recovery_pending` and `conflict`. POST /api/ramp/stop requests original schedule verification/restoration. Re-read status on timeout. Settings, independent clock/schedule writes and imports are blocked until verification succeeds.
 - Compatibility: /api/warnings/status, /api/output/status, /api/wifi/signal
 
 /api/wifi/signal is not a Docker host Wi-Fi management interface. The Linux host manages Wi-Fi association and routing. Route method, request and response types are defined by internal/api/server.go, internal/contracts/contracts.go and the canonical UI.

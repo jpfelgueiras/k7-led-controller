@@ -77,13 +77,21 @@ New controller data uses native-first operation. The service reads and stores la
 
 After editing the lamp in the official app, leave it in Auto. The chart uses the controller's saved schedule. Under **Lamp output control**, **Read lamp schedule** downloads a comparison. Choose **Import lamp schedule to controller** to review changed hours and replace the controller copy. This clears the preset and day shift and keeps manual channel preferences. It leaves the lamp unchanged. **Write saved schedule to lamp** goes in the opposite direction and can overwrite the official app's changes. Once the schedules match, select **Controller-managed output** before enabling **Smooth Ramp**.
 
-Use **Interval** beside **Smooth Ramp** to choose 2 (default), 5, 10 or 15 minutes between normal updates. The setting persists across restarts and backup export/import. Changing it does not enable the ramp or take control of the lamp. An active ramp recalculates after a change. Hour boundaries, effect transitions and reconnections can trigger earlier updates. This is live Manual output, not native Auto schedule editing.
+Use **Interval** beside **Smooth Ramp** to choose 2 (default), 5, 10 or 15 minutes between normal updates. The setting persists across restarts and backup export/import. Changing it does not enable the ramp or take control of the lamp. The standard controller-managed ramp uses live Manual levels. Hour boundaries, effect transitions and reconnections can trigger earlier updates.
+
+### Experimental native Auto ramp
+
+For schedule-based ramping, leave **Lamp output control** on **Native**. First finish any pending Auto restoration. Check that the saved schedule matches physical Auto, uses 24 whole-hour rows interpreted as UTC, and has no shift. Set master to 100% and disable other effects. Choose the interval, select **Start native Auto ramp** under Smooth Ramp and review the confirmation. This is independent of the standard ramp and off by default.
+
+The controller assumes the lamp uses each row as a step and applies edits immediately. Each changed tick writes the **entire** schedule, physical manual registers, Auto mode and UTC clock. Keep other writers closed. Monitor the temporary hour and recovery status. A temporary row may recur the next day after an outage. No physical output or autonomous recovery guarantee is implied.
+
+Use **Stop & restore Auto** before changing settings, importing schedules, upgrading or rolling back. Check the original schedule and actual output. If paused, compare **Read lamp schedule** with the original schedule, resolve unexpected changes on the lamp, then stop again. Do not discard the controller data or import an unverified temporary row. See [native ramp recovery](../docs/docker-controller/decisions/native-auto-smooth-ramp.md).
 
 Preview, Feed, Maintenance, Siesta, Acclimation, Seasonal Shift, Lunar and Smooth Ramp have different firmware and connectivity behavior. Managed effects require the live lamp link. Stop effects and verify physical readback before disconnecting or upgrading. If connectivity fails, the lamp can retain its last manual output and a timed stop or Auto restoration may not happen.
 
 ### Stop, restart and power loss
 
-The controller does not automatically restore native Auto when it receives SIGTERM. Docker `stop`, a controlled container restart, or a host reboot during controller-managed operation may leave the lamp holding its last commanded output if restoration cannot complete. An already selected Manual output is not overwritten during shutdown. A pending guarded restoration remains pending for review after startup.
+The standard controller-managed mode does not automatically restore native Auto when it receives SIGTERM. Docker `stop`, a controlled container restart, or a host reboot during controller-managed operation may leave the lamp holding its last commanded output. Explicit Manual output is not overwritten during shutdown. Only the separately authorized experimental native ramp attempts a bounded original-schedule restore on clean shutdown.
 
 Before a planned stop, restart, or host shutdown, stop managed effects, use the guarded native restoration flow while the controller and lamp are connected, and verify the full physical readback before stopping the service. Do not treat Docker shutdown or a successful health check as proof that the lamp returned to Auto.
 

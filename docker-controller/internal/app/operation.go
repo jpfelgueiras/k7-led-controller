@@ -60,6 +60,12 @@ func (a *Application) operationStatusLocked() contracts.OperationStatus {
 	if snapshot.Runtime.NativeRestorePending {
 		status.Restoration = "restoration_pending"
 	}
+	if ramp := snapshot.NativeRamp; ramp != nil {
+		status.Override = "native_ramp"
+		if ramp.Pending != nil || ramp.Stopping || ramp.Conflict != "" {
+			status.Restoration = "native_ramp_pending"
+		}
+	}
 	if policy.Managed() {
 		status.Fallback = "unavailable"
 		if a.preview != nil {
@@ -96,7 +102,7 @@ func (a *Application) operationStatusLocked() contracts.OperationStatus {
 		status.PhysicalObservedAt = &physical.ObservedAt
 	}
 	if a.physicalStale {
-		if policy == domain.OutputNative && !snapshot.Runtime.NativeRestorePending {
+		if policy == domain.OutputNative && !snapshot.Runtime.NativeRestorePending && snapshot.NativeRamp == nil {
 			status.Restoration = "awaiting_readback"
 		}
 		return status
@@ -112,7 +118,7 @@ func (a *Application) operationStatusLocked() contracts.OperationStatus {
 			status.Synchronization = "matches"
 		}
 	}
-	if policy == domain.OutputNative {
+	if policy == domain.OutputNative && snapshot.NativeRamp == nil {
 		status.Fallback = "unavailable"
 		if physical.AutoMode {
 			status.Fallback = "available"
@@ -131,6 +137,9 @@ func (a *Application) changeOutputPolicy(ctx context.Context, policy domain.Outp
 	previous := a.snapshot.Config.OutputPolicy.Effective()
 	current := a.snapshot
 	a.mu.RUnlock()
+	if current.NativeRamp != nil {
+		return errors.New("stop and restore native ramp before changing output control")
+	}
 	var baseline *domain.NativeRestoreTarget
 	if policy == domain.OutputManaged && previous == domain.OutputNative {
 		if !current.ScheduleKnown {

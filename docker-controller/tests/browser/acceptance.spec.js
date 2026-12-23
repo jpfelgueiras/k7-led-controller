@@ -451,6 +451,44 @@ test('native fallback retains timed-mode countdowns and device/profile workflows
   expect(result.calls.some(call => call.url === '/api/config')).toBe(true);
 });
 
+test('native Auto ramp confirms schedule writes and shows recovery before stop', async ({page, controller}) => {
+  await login(page, controller);
+  const saved = (await api(page, '/api/state')).data;
+  const revisions = {saved_digest:'a'.repeat(64), physical_digest:'b'.repeat(64)};
+  const starts = [];
+  let running = false;
+  await page.route('**/api/lamp/schedule', route => route.fulfill({json:{saved, physical:{...saved, mode:'auto'}, ...revisions}}));
+  await page.route('**/api/ramp/status', route => route.fulfill({json:{
+    interval_minutes:2, native_auto:running, active:false, temporary_hour:0, pending_hour:1, recovery_pending:running
+  }}));
+  await page.route('**/api/ramp/start', route => {
+    starts.push(route.request().postDataJSON());
+    running = true;
+    return route.fulfill({json:{native_auto:true}});
+  });
+  await page.route('**/api/ramp/stop', route => {
+    running = false;
+    return route.fulfill({json:{native_auto:false}});
+  });
+  const button = page.locator('#nativeRampButton');
+  await expect(button).toBeVisible();
+  page.once('dialog', dialog => dialog.dismiss());
+  await button.click();
+  await expect(button).toBeEnabled();
+  expect(starts).toHaveLength(0);
+  page.once('dialog', dialog => dialog.accept());
+  await button.click();
+  await expect(button).toHaveText('Stop & restore Auto');
+  expect(starts).toEqual([{...revisions, mode:'native_auto', consent:true, confirm_utc_clock_write:true}]);
+  await expect(page.locator('#nativeRampStatus')).toContainText('Temporary row: 00:00 UTC');
+  await expect(page.locator('#nativeRampStatus')).toContainText('Recovery pending');
+  await expect(page.locator('#rampInterval')).toBeDisabled();
+  await expect(page.locator('#operationPolicy')).toBeDisabled();
+  await button.click();
+  await expect(button).toHaveText('Start native Auto ramp');
+  await expect(page.locator('#rampInterval')).toBeEnabled();
+});
+
 test('Smooth Ramp interval persists independently of output control', async ({page, controller}) => {
   await login(page, controller);
   const interval = page.getByLabel('Smooth Ramp interval');
