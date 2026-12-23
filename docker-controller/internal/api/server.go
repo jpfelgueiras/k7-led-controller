@@ -267,6 +267,7 @@ var routes = []routeSpec{
 	{path: "/api/siesta/schedule", method: http.MethodPost, operation: "update", resource: "siesta", body: requiredBody},
 	{path: "/api/acclimation/status", method: http.MethodGet, operation: "get", resource: "acclimation"},
 	{path: "/api/acclimation/config", method: http.MethodPost, operation: "update", resource: "acclimation", body: requiredBody},
+	{path: "/api/schedule/forecast", method: http.MethodGet, operation: "get", resource: "schedule.forecast"},
 	{path: "/api/reef/status", method: http.MethodGet, operation: "get", resource: "reef"},
 	{path: "/api/reef/preview", method: http.MethodPost, operation: "update", resource: "reef.preview", body: requiredBody},
 	{path: "/api/reef/config", method: http.MethodPost, operation: "update", resource: "reef", body: requiredBody},

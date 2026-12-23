@@ -56,3 +56,14 @@ dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82r
 #moonDialog p { margin: .8rem 0; font-size: .88rem; }
 #moonDays article { padding: .8rem 0; border-top: 1px solid var(--border, #536783); }
 #moonDialog .hdr-btn, #moonOptions { display: inline-block; margin: .3rem 0; }
+
+.forecast-panel.show-forecast :is(.channels-note, #colorStrip, #playBtn, .chart-wrap, .chart-canvas-wrap) { display:none !important; }
+.forecast-modes { display:flex; gap:8px; margin:4px 0 8px; }
+.forecast-modes button[aria-pressed="true"] { border-color:#508ae1; color:var(--text); background:rgba(59,130,246,.14); }
+#forecast:not([hidden]) { display:flex; flex:1; flex-direction:column; min-height:0; gap:6px; }
+#forecastInfo,.forecast-note { font-size:.75rem; line-height:1.4; color:var(--muted); }
+#forecastEvents { display:flex; gap:5px 12px; flex-wrap:wrap; font-size:.78rem; font-variant-numeric:tabular-nums; }
+#forecastEvents span { border-left:2px solid currentColor; padding-left:6px; }
+#forecastPlot { position:relative; flex:1 1 0; min-height:210px; }
+#forecastPlot canvas { position:absolute; inset:0; }
+#autoPanel.show-forecast { min-height:360px; }

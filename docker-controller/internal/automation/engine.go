@@ -121,12 +121,19 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 	}
 	at = at.In(loc)
 
-	shift := seasonalShift(cfg.Seasonal, at, loc) + cfg.ScheduleShiftMinutes
-	acclimation := acclimationPercent(cfg.Acclimation, at)
 	var plan DaylightPlan
 	if cfg.Daylight.Enabled {
 		plan = PlanDaylight(cfg, at)
 	}
+	return evaluateMinute(in, at, plan, nil)
+}
+
+// Both live evaluation and the day forecast use this calculation. A forecast
+// can reuse the reef mapping for instants on the same aquarium date.
+func evaluateMinute(in contracts.AutomationInput, at time.Time, plan DaylightPlan, sky *lunarSky) (contracts.AutomationResult, error) {
+	cfg, loc := in.Config, at.Location()
+	shift := seasonalShift(cfg.Seasonal, at, loc) + cfg.ScheduleShiftMinutes
+	acclimation := acclimationPercent(cfg.Acclimation, at)
 	effective := domain.Schedule{}
 	for i := range effective {
 		minute := wrap(i*60 - shift)
@@ -186,9 +193,12 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 	// persisted enablement plus no stop override controls scheduled/Ramp output.
 	if cfg.Lunar.Astronomical {
 		if (source == "auto" || source == "ramp") && (in.Runtime.LunarActive || (cfg.Lunar.Enabled && !in.Runtime.LunarStopped)) {
-			sky, err := skyFor(cfg, at)
-			if err != nil {
-				return contracts.AutomationResult{}, err
+			if sky == nil {
+				current, err := skyFor(cfg, at)
+				if err != nil {
+					return contracts.AutomationResult{}, err
+				}
+				sky = &current
 			}
 			if pct := sky.target(cfg.Lunar, scheduled, at); pct > 0 {
 				applyMoonlight(&channels, cfg.Model, pct)
