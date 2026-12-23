@@ -37,3 +37,22 @@ dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82r
 #reefDialog table { width:100%; font-size:clamp(11px,3vw,14px); font-variant-numeric:tabular-nums; border-collapse:collapse; }
 #reefDialog td, #reefDialog th { text-align:right; padding:5px 1px; border-bottom:1px solid var(--border); }
 #reefDialog :is(td,th):first-child { text-align:left; }
+
+#moonDialog {
+  width: min(42rem, 90vw);
+  max-height: 85dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 1.25rem;
+  color: var(--text, #eaf3ff);
+  background: var(--surface, #142238);
+  border: 1px solid var(--border, #536783);
+  border-radius: 1rem;
+  font: inherit;
+  line-height: 1.5;
+}
+#moonDialog::backdrop { background: rgb(0 10 25 / 65%); }
+#moonDialog label { display: block; margin: .6rem 0; }
+#moonDialog p { margin: .8rem 0; font-size: .88rem; }
+#moonDays article { padding: .8rem 0; border-top: 1px solid var(--border, #536783); }
+#moonDialog .hdr-btn, #moonOptions { display: inline-block; margin: .3rem 0; }

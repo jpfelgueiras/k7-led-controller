@@ -555,3 +555,30 @@ test('reef daylight previews twelve months without enabling or changing the save
   expect(saved.daylight.enabled).toBe(false);
   expect((await api(page,'/api/state')).data.schedule).toEqual(original);
 });
+
+test('astronomical lunar timing and calendar persist across reloads', async ({page, controller}) => {
+  await login(page,controller);
+  const open = async () => {
+    const toggle=page.locator('#lunarCfgBtn, .fx-card:has(#lunarSettings) .fx-set-toggle');
+    await toggle.click();
+    await page.locator('#moonOptions').click();
+    await expect(page.locator('#moonDialog')).toBeVisible();
+  };
+  await page.route('**/api/lunar/calendar', route => route.fulfill({ json: {
+    timezone:'Europe/Lisbon', days:Array.from({length:30},(_,i)=>({
+      date:'2026-01-'+String(i+1).padStart(2,'0'), phase:'Full Moon',illumination:99,
+      rise:'18:12',set:'07:20',darkness:'01:00–05:00',peak:15,windows:i?['20:00–24:00']:[]
+    }))
+  }}));
+  await open();
+  await page.locator('#moonMode').check();
+  await page.locator('#moonScale').check();
+  await page.getByRole('button',{name:'Save timing'}).click();
+  await expect(page.locator('#moonDays article')).toHaveCount(30);
+  await expect(page.locator('#moonDays article').first()).toContainText('No moonlight');
+  await page.reload();
+  await waitForSchedule(page);
+  await open();
+  await expect(page.locator('#moonScale')).toBeChecked();
+  await expect(page.locator('#moonDays article').last()).toContainText('20:00–24:00');
+});

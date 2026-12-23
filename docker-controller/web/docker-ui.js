@@ -243,6 +243,7 @@
     header.innerHTML = '<button id="dockerLogout" type="button" class="hdr-btn">Log out</button>';
     settings.innerHTML = template;
     preview.innerHTML = previewControls;
+    installMoonCalendar();
     document.body.insertAdjacentHTML('beforeend', authDialog);
     const logout = document.getElementById('dockerLogout');
     logout.addEventListener('click', logoutSession);
@@ -478,6 +479,76 @@
       `Smooth Ramp normally updates brightness every ${minutes} minutes. Hour boundaries, effect changes and reconnection can trigger earlier updates.`;
   }
 
+  function installMoonCalendar() {
+    const track = document.getElementById('lmTrackMoonrise');
+    const row = track.parentElement.parentElement;
+    row.insertAdjacentHTML('afterend', '<button type="button" class="hdr-btn" id="moonOptions">Astronomical Lunar · 30 days</button>');
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="moonDialog" aria-labelledby="moonHeading">
+      <form id="moonForm">
+        <button type="button" class="hdr-btn" id="closeMoon" style="float:right">Close</button>
+        <h2 id="moonHeading">Reef moonlight</h2>
+        <p>Uses your Reef Location, even with Seasonal Shift off. Set the night window, blue limit and daytime cutoff in Lunar settings.</p>
+        <label><input id="moonMode" type="checkbox"> Use astronomical timing</label>
+        <label><input id="moonScale" type="checkbox"> Dim with lower elevation</label>
+        <label>Dark from <input required type="time" id="moonDark"></label>
+        <label>Dark minutes <input required type="number" min="0" max="1440" id="moonMinutes"></label>
+        <p>Darkness suppresses lunar light only. Other schedules and overrides still apply. During an outage the lamp may hold its last output.</p>
+        <button class="hdr-btn" type="submit">Save timing</button>
+        <button class="hdr-btn" type="button" id="moonRefresh">Refresh calendar</button>
+        <p id="moonInfo" role="status"></p>
+        <div id="moonDays"></div>
+      </form></dialog>`);
+    const el = id => document.getElementById(id);
+    async function calendar() {
+      el('moonDays').replaceChildren();
+      el('moonInfo').textContent = 'Calculating…';
+      try {
+        const {days,timezone} = await window.api('GET','/api/lunar/calendar');
+        el('moonInfo').textContent = 'Potential lunar output in ' + timezone + ' with auto-schedule running. Rise and set are mapped to aquarium time. Phase at midday.';
+        for (const day of days) {
+          const card = document.createElement('article');
+          const title = document.createElement('strong');
+          title.textContent = day.date + ' · ' + day.phase + ' · ' + day.illumination + '%';
+          const events = document.createElement('div');
+          events.textContent = 'Rise ' + (day.rise || '—') + ' · Set ' + (day.set || '—') + ' · Dark ' + (day.darkness || 'off');
+          const windows = document.createElement('div');
+          windows.textContent = day.windows.length ? day.windows.join(', ') + ' · peak ' + day.peak + '%' : 'No moonlight';
+          card.append(title, events, windows);
+          el('moonDays').append(card);
+        }
+      } catch (e) { el('moonInfo').textContent = e.message; }
+    }
+    el('closeMoon').onclick = () => el('moonDialog').close();
+    el('moonRefresh').onclick = calendar;
+    el('moonOptions').onclick = async () => {
+      try {
+        const d = await window.api('GET','/api/lunar/status');
+        el('moonMode').checked = d.astronomical;
+        el('moonScale').checked = d.scale_elevation;
+        el('moonDark').value = d.dark_start || '01:00';
+        el('moonMinutes').value = d.dark_start ? d.dark_minutes : 240;
+        el('moonDays').replaceChildren();
+        el('moonInfo').textContent = 'Save astronomical timing to calculate the next 30 days. This replaces approximate tracking.';
+        el('moonDialog').showModal();
+        if (d.astronomical) await calendar();
+      } catch (e) { window.setErr(e.message); }
+    };
+    el('moonForm').onsubmit = async event => {
+      event.preventDefault();
+      const astronomical = el('moonMode').checked;
+      try {
+        await window.api('POST','/api/lunar/schedule',{astronomical,track_moonrise:false,
+          scale_elevation:el('moonScale').checked,dark_start:el('moonDark').value,dark_minutes:Number(el('moonMinutes').value)});
+        track.checked = false;
+        if (astronomical) await calendar();
+        else {
+          el('moonDays').replaceChildren();
+          el('moonInfo').textContent = 'Fixed timing saved. You can enable approximate tracking in Lunar settings.';
+        }
+      } catch (e) { el('moonInfo').textContent = e.message; }
+    };
+  }
+
   async function request({method, url, body}) {
     if (authMode === 'legacy') return undefined;
     if (authMode !== 'required') throw new Error('Controller authentication has not been established.');
@@ -498,6 +569,17 @@
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
     if (url === '/api/seasonal/status') showDaylightState(!!data.reef_daylight);
+    if (url === '/api/lunar/status' || url === '/api/lunar/schedule') {
+      const row = document.getElementById('lmTrackMoonrise').parentElement.parentElement;
+      row.style.display = data.astronomical ? 'none' : '';
+      document.getElementById('moonOptions').textContent = data.astronomical ? 'Astronomical timing on · 30 days' : 'Astronomical Lunar · 30 days';
+      if (data.astronomical && data.status_available !== false) setTimeout(() => {
+        const hint = document.getElementById('lmWindowHint') || document.getElementById('lmHint');
+        if (hint) hint.textContent = 'Reef moonlight within ' + data.start + '–' + data.end + ' when above the horizon. See calendar for effective times.';
+        const summary = document.getElementById('lunarTonight') || document.getElementById('lunarSub');
+        if (summary) summary.textContent = data.phase_name + ' · ' + data.illumination + '% illuminated · reef timing';
+      },0);
+    }
     if (url === '/api/ramp/status') {
       nativeRamp = data;
       showRampInterval(data.interval_minutes);

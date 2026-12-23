@@ -39,6 +39,15 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		return map[string]any{"name": lampName, "device": snapshot.Config.Model, "mode": modeOf(snapshot.Runtime), "active_preset": snapshot.Config.ActivePreset, "first_run": firstRun, "schedule_shift_minutes": snapshot.Config.ScheduleShiftMinutes, "schedule": scheduleRows(snapshot.Config.BaseSchedule), "manual": snapshot.ManualChannels, "clock_set": clockStatus.Validity == contracts.ClockValid, "schedule_known": snapshot.ScheduleKnown, "last_read_at": optionalTime(lastRead), "last_pushed_at": optionalTime(lastPushed)}, nil
 	case "master":
 		return map[string]any{"value": snapshot.Config.MasterBrightness}, nil
+	case "lunar.calendar":
+		if clockStatus.Validity != contracts.ClockValid || !snapshot.ScheduleKnown {
+			return nil, apiUnavailable(errors.New("a trusted clock and a known schedule are required"))
+		}
+		days, err := automation.LunarCalendar(ctx, contracts.AutomationInput{Config: snapshot.Config, At: now, Clock: clockStatus})
+		if err != nil {
+			return nil, apiInvalid(err)
+		}
+		return map[string]any{"days": days, "timezone": snapshot.Config.Timezone}, nil
 	case "lunar":
 		if clockStatus.Validity != contracts.ClockValid {
 			response := lunarResponse(snapshot.Config.Lunar, snapshot.Runtime, automation.LunarStatusSnapshot{}, false)
@@ -54,7 +63,13 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 			response["active"] = nil
 			return response, nil
 		}
-		lunarStatus, err := automation.LunarStatus(snapshot.Config.Lunar, now, snapshot.Config.Timezone)
+		var lunarStatus automation.LunarStatusSnapshot
+		var err error
+		if snapshot.Config.Lunar.Astronomical {
+			lunarStatus, err = automation.AstronomicalStatus(snapshot.Config, now)
+		} else {
+			lunarStatus, err = automation.LunarStatus(snapshot.Config.Lunar, now, snapshot.Config.Timezone)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -638,7 +653,7 @@ func (a *Application) Command(ctx context.Context, action string, body map[strin
 			return nil, apiInvalid(err)
 		}
 		if result.Apply {
-			a.queue(result.Output.Desired, result.Output.Source)
+			a.queueEvaluation(a.currentGeneration(), result.Output)
 		}
 		a.setEvaluation(result.Output, input.At)
 		return a.Get(ctx, "lunar")
@@ -654,7 +669,7 @@ func (a *Application) Capabilities(context.Context) (map[string]bool, error) {
 		"read_lamp": true, "push_schedule": true, "manual_preview": true, "profiles": true,
 		"community_presets": true, "community_presets_browse": len(a.assets.Community) > 0, "backup_restore": true,
 		"fixed_lunar": true, "siesta_baked_schedule": false, "smooth_ramp": true,
-		"tracked_lunar": true, "acclimation": true, "seasonal_daylength": true,
+		"astronomical_lunar": true, "tracked_lunar": true, "acclimation": true, "seasonal_daylength": true,
 		"feed_mode": true, "maintenance_mode": true, "setup_portal": false,
 		"schedule_warnings": true, "output_status": true, "controller_status": true, "logs": false,
 		"persistent_controller_clock": false, "physical_schedule": true,

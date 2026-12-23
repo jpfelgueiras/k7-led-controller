@@ -272,6 +272,7 @@ var routes = []routeSpec{
 	{path: "/api/reef/config", method: http.MethodPost, operation: "update", resource: "reef", body: requiredBody},
 	{path: "/api/seasonal/status", method: http.MethodGet, operation: "get", resource: "seasonal"},
 	{path: "/api/seasonal/config", method: http.MethodPost, operation: "update", resource: "seasonal", body: requiredBody},
+	{path: "/api/lunar/calendar", method: http.MethodGet, operation: "get", resource: "lunar.calendar"},
 	{path: "/api/lunar/status", method: http.MethodGet, operation: "get", resource: "lunar"},
 	{path: "/api/lunar/start", method: http.MethodPost, operation: "command", resource: "lunar.start"},
 	{path: "/api/lunar/stop", method: http.MethodPost, operation: "command", resource: "lunar.stop"},
