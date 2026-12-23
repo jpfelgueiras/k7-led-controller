@@ -334,6 +334,7 @@ func (a *Application) backup(snapshot domain.Snapshot, lampName string) map[stri
 			"maintenance_duration": snapshot.Config.TimedModes.MaintenanceDurationMinutes, "maintenance_intensity": snapshot.Config.TimedModes.MaintenanceIntensity,
 		},
 		"lunar": snapshot.Config.Lunar, "siesta": snapshot.Config.Siesta, "acclimation": snapshot.Config.Acclimation, "seasonal": snapshot.Config.Seasonal,
+		"reef": snapshot.Config.Reef, "daylight": snapshot.Config.Daylight,
 		"profiles": mustProfiles(snapshot.Profiles), "schedule_known": snapshot.ScheduleKnown, "runtime": snapshot.Runtime,
 	}
 }
@@ -463,6 +464,14 @@ func (a *Application) restoreBackup(ctx context.Context, body map[string]json.Ra
 		}
 		if value, ok := state["active_preset"]; ok {
 			_ = json.Unmarshal(value, &s.Config.ActivePreset)
+		}
+		s.Config.Reef, s.Config.Daylight = domain.ReefSettings{}, domain.DaylightSettings{}
+		if backup["reef"] != nil || backup["daylight"] != nil {
+			r, d, err := decodeReef(backup)
+			if err != nil {
+				return err
+			}
+			s.Config.Reef, s.Config.Daylight = r, d
 		}
 		for key, target := range map[string]any{"lunar": &s.Config.Lunar, "siesta": &s.Config.Siesta, "acclimation": &s.Config.Acclimation, "seasonal": &s.Config.Seasonal} {
 			raw := backup[key]

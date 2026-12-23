@@ -25,3 +25,15 @@ dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82r
 #dockerChangePassword { margin-top:12px; }
 #dockerPasswordForm input { font-size:1rem; }
 #dockerPasswordForm button { min-height:44px; }
+#reefOpen { margin: 6px 0; white-space: normal; }
+#reefDialog { width:min(480px, 94vw); max-height:90dvh; box-sizing:border-box; border:1px solid var(--border); border-radius:14px; padding:16px; background:var(--surface); color:var(--text); font-size:.86rem; }
+#reefDialog::backdrop { background:#0009; }
+#reefClose { float:right; color:inherit; background:none; border:none; font-size:1.6rem; cursor:pointer; }
+#reefDialog h2, #reefDialog h3 { margin:8px 0; }
+#reefDialog p { color:var(--muted); line-height:1.45; margin:10px 0; }
+.reefFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#reefDialog input:not([type=checkbox]), #reefDialog select { display:block; min-width:0; width:100%; box-sizing:border-box; padding:8px; margin:4px 0 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface2); color:inherit; font:inherit; }
+#reefDialog input:read-only:not([type=checkbox]) { color:var(--muted); }
+#reefDialog table { width:100%; font-size:clamp(11px,3vw,14px); font-variant-numeric:tabular-nums; border-collapse:collapse; }
+#reefDialog td, #reefDialog th { text-align:right; padding:5px 1px; border-bottom:1px solid var(--border); }
+#reefDialog :is(td,th):first-child { text-align:left; }

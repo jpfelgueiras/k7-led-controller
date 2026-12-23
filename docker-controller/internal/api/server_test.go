@@ -227,6 +227,8 @@ func TestEveryRouteAcceptsItsContractMethodAndReturnsJSON(t *testing.T) {
 
 func validBody(resource string) string {
 	switch resource {
+	case "reef", "reef.preview":
+		return `{}`
 	case "lamp.schedule.import", "lamp.schedule.write":
 		return `{"saved_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","physical_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","confirm_utc_clock_write":true}`
 	case "lamp.restore.native":

@@ -123,6 +123,10 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 
 	shift := seasonalShift(cfg.Seasonal, at, loc) + cfg.ScheduleShiftMinutes
 	acclimation := acclimationPercent(cfg.Acclimation, at)
+	var plan DaylightPlan
+	if cfg.Daylight.Enabled {
+		plan = PlanDaylight(cfg, at)
+	}
 	effective := domain.Schedule{}
 	for i := range effective {
 		minute := wrap(i*60 - shift)
@@ -130,10 +134,16 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 		for c := range channels {
 			channels[c] = uint8(round(float64(float32(channels[c]) * float32(acclimation) / 100)))
 		}
+		if plan.Duration > 0 {
+			channels = plan.sample(cfg.BaseSchedule, time.Date(at.Year(), at.Month(), at.Day(), i, 0, 0, 0, loc), acclimation)
+		}
 		effective[i] = domain.ScheduleRow{MinuteOfDay: uint16(i * 60), Channels: channels}
 	}
 
 	scheduled := interpolateAt(effective, at)
+	if plan.Duration > 0 {
+		scheduled = plan.sample(cfg.BaseSchedule, at, acclimation)
+	}
 	channels := scheduled
 	source := "auto"
 	if in.Runtime.SmoothRampActive {
@@ -194,6 +204,9 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 	}
 	next := nextEvaluation(in, at, loc, source)
 	warnings := analyzeScheduleWarnings(effective, cfg.MasterBrightness, acclimation)
+	if plan.Fallback != "" {
+		warnings = append(warnings, "Reef daylight inactive: "+plan.Fallback)
+	}
 	return contracts.AutomationResult{EffectiveSchedule: effective, Desired: channels, Source: source, Warnings: warnings, NextEvaluationAt: next}, nil
 }
 
@@ -213,7 +226,7 @@ func (e Engine) StartLunar(in contracts.AutomationInput) (LunarActionResult, err
 		return LunarActionResult{}, err
 	}
 	at := in.At.In(loc)
-	if !timeIsSane(at) || !lunarEligible(in.Config.Lunar, interpolateAt(output.EffectiveSchedule, at), at) {
+	if !timeIsSane(at) || !lunarEligible(in.Config.Lunar, scheduledAt(in.Config, output.EffectiveSchedule, at), at) {
 		return action, nil
 	}
 	channels := scheduledOutput(in.Config, output.EffectiveSchedule, at)
@@ -261,7 +274,7 @@ func inputLocation(in contracts.AutomationInput) (*time.Location, error) {
 }
 
 func scheduledOutput(cfg domain.ControllerConfig, schedule domain.Schedule, at time.Time) domain.Channels {
-	channels := interpolateAt(schedule, at)
+	channels := scheduledAt(cfg, schedule, at)
 	shift := seasonalShift(cfg.Seasonal, at, at.Location()) + cfg.ScheduleShiftMinutes
 	if siestaActive(cfg.Siesta, at, shift) {
 		applySiesta(&channels, cfg.Siesta.Intensity)
@@ -697,7 +710,7 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 	manualLunarMayChange := source == "manual" && !in.Runtime.LunarStopped &&
 		(in.Runtime.LunarActive || in.Config.Lunar.Enabled)
 	lunarPath := source == "auto" || source == "ramp" || source == "lunar" || manualLunarMayChange
-	if lunarMayChange && lunarPath && !isRamp {
+	if (lunarMayChange && lunarPath || in.Config.Daylight.Enabled && source == "auto") && !isRamp {
 		minute := nextLocalMinute(local)
 		if minute.Before(base) {
 			base = minute
