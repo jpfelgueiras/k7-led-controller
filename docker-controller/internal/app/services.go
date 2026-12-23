@@ -90,7 +90,7 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		}
 		return map[string]any{"enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": shift, "status_available": true, "clock_valid": true}, nil
 	case "ramp":
-		return map[string]any{"active": snapshot.Runtime.SmoothRampActive, "consent": snapshot.Runtime.RampConsent, "interval_minutes": snapshot.Config.RampMinutes()}, nil
+		return rampStatus(snapshot), nil
 	case "feed":
 		return timedModeServiceStatus(&timed, remaining, clockStatus, domain.ModeFeed, snapshot.Config.TimedModes.FeedDurationMinutes, snapshot.Config.TimedModes.FeedIntensity), nil
 	case "maintenance":
@@ -326,6 +326,16 @@ func (a *Application) Update(ctx context.Context, resource string, body map[stri
 }
 
 func (a *Application) Command(ctx context.Context, action string, body map[string]json.RawMessage) (any, error) {
+	if action == "ramp.start" && body["mode"] != nil {
+		var mode string
+		if decodeObject(body, "mode", &mode) != nil || mode != "native_auto" {
+			return nil, apiInvalid(errors.New("unsupported ramp mode"))
+		}
+		return a.nativeRampCommand(ctx, body, false)
+	}
+	if action == "ramp.stop" && a.nativeRampEnabled() {
+		return a.nativeRampCommand(ctx, body, true)
+	}
 	switch action {
 	case "preview", "hand", "ramp.start", "ramp.tick", "feed.start", "maintenance.start", "lunar.start":
 		if !a.managesOutput() {

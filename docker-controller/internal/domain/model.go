@@ -184,7 +184,8 @@ type OutputSnapshot struct {
 }
 
 type Snapshot struct {
-	SchemaVersion uint32 `json:"schema_version"`
+	SchemaVersion uint32      `json:"schema_version"`
+	NativeRamp    *NativeRamp `json:"native_ramp,omitempty"`
 	// ScheduleKnown is false when a fresh installation has not yet read or
 	// received a complete schedule. Such a snapshot must never drive output.
 	ScheduleKnown  bool                       `json:"schedule_known,omitempty"`
@@ -197,6 +198,11 @@ type Snapshot struct {
 // Validate checks the typed configuration, runtime and manual-channel fields
 // before a snapshot is persisted or made active. Profiles remain opaque here.
 func (s Snapshot) Validate() error {
+	if s.NativeRamp != nil {
+		if err := s.ValidateNativeRamp(); err != nil {
+			return err
+		}
+	}
 	if err := s.Config.Validate(); err != nil {
 		return fmt.Errorf("config: %w", err)
 	}

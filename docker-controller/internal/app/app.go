@@ -604,11 +604,13 @@ func (a *Application) ControllerStatus() contracts.ControllerStatus {
 
 func (a *Application) run() {
 	defer close(a.done)
+	defer a.shutdownNativeRamp()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	nextProbe := time.Time{}
 	backoff := time.Second
 	nextEval := time.Time{}
+	var nextNative time.Time
 	var scheduledRamp *queuedOutput
 	for {
 		select {
@@ -621,6 +623,10 @@ func (a *Application) run() {
 		case queued := <-a.commands:
 			if queued.kind == commandScheduleWrite {
 				queued.done <- queued.scheduleWrite(queued.requestCtx, queued.generation)
+				if !a.nativeRampEnabled() {
+					nextNative = time.Time{}
+					nextEval = time.Time{}
+				}
 				continue
 			}
 			if queued.kind == commandClockSync {
@@ -658,6 +664,7 @@ func (a *Application) run() {
 			}
 			if a.refreshClockStatus(now) {
 				nextEval = time.Time{}
+				nextNative = time.Time{}
 			}
 			if a.clockIsValid() {
 				if err := a.expireTimedMode(now); err != nil {
@@ -688,6 +695,7 @@ func (a *Application) run() {
 					}
 				} else {
 					scheduledRamp = nil
+					nextNative = time.Time{}
 					a.recordLampError(err)
 					nextProbe = now.Add(backoff)
 					backoff = min(backoff*2, time.Minute)
@@ -699,6 +707,18 @@ func (a *Application) run() {
 					}
 				}
 			}
+			a.mu.RLock()
+			native := a.snapshot.NativeRamp
+			interval := time.Duration(a.snapshot.Config.RampMinutes()) * time.Minute
+			a.mu.RUnlock()
+			if native != nil {
+				nextEval = time.Time{}
+				if native.Conflict == "" && !nextNative.After(now) && a.clockIsValid() && a.transportConnected() {
+					nextNative = a.runNativeRampTick(interval)
+				}
+				continue
+			}
+			nextNative = time.Time{}
 			if scheduledRamp != nil && scheduledRamp.generation != a.currentGeneration() {
 				nextEval = time.Time{}
 			}
@@ -997,9 +1017,16 @@ func (a *Application) saveSnapshotLocked(ctx context.Context, mutate func(*domai
 	a.mu.RLock()
 	next := a.snapshot
 	a.mu.RUnlock()
+	if next.NativeRamp != nil {
+		return errors.New("invalid controller update: stop and restore native ramp before editing settings")
+	}
 	if err := mutate(&next); err != nil {
 		return err
 	}
+	return a.persistSnapshotLocked(ctx, next)
+}
+
+func (a *Application) persistSnapshotLocked(ctx context.Context, next domain.Snapshot) error {
 	if err := next.Validate(); err != nil {
 		return fmt.Errorf("invalid controller update: %w", err)
 	}
@@ -1155,6 +1182,9 @@ func (a *Application) executeClockSync(queued queuedOutput) error {
 	}
 	if queued.generation != a.currentGeneration() {
 		return errors.New("clock sync request became stale before dispatch")
+	}
+	if a.nativeRampEnabled() {
+		return errors.New("stop native ramp before synchronizing the clock")
 	}
 	at := a.clock.Now()
 	a.refreshClockStatus(at)

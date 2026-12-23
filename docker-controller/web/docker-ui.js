@@ -4,6 +4,8 @@
   let authMode = 'unknown';
   let csrfToken = null;
   let outputPolicy = 'native';
+  let nativeRamp = null;
+  let nativeRampBusy = false;
   let previewVersion = 0;
   let previewLease = null;
 
@@ -157,6 +159,64 @@
       else if (window.setErr) window.setErr(error.message);
     }
   }
+  function renderNativeRamp() {
+    const panel = document.getElementById('nativeRampPanel');
+    if (!panel) return;
+    const active = nativeRamp?.native_auto === true;
+    panel.hidden = !active && (outputPolicy !== 'native' || nativeRamp?.native_auto !== false ||
+      !document.getElementById('nativeRestorePanel').hidden);
+    const button = document.getElementById('nativeRampButton');
+    button.disabled = nativeRampBusy;
+    button.textContent = active ? 'Stop & restore Auto' : 'Start native Auto ramp';
+    const hour = value => String(value).padStart(2, '0') + ':00 UTC';
+    const lines = [active ? 'Native Auto ramp' : 'Experimental · Writes the full schedule and UTC clock.'];
+    if (active) {
+      if (nativeRamp.temporary_hour != null) lines.push('Temporary row: ' + hour(nativeRamp.temporary_hour));
+      if (nativeRamp.pending_hour != null) lines.push('Unverified row: ' + hour(nativeRamp.pending_hour));
+      if (nativeRamp.recovery_pending) lines.push('Recovery pending');
+      if (nativeRamp.conflict) lines.push('Paused: ' + nativeRamp.conflict + '. Review the lamp, reconcile the original Auto configuration, then stop.');
+    }
+    document.getElementById('nativeRampStatus').textContent = lines.join(' · ');
+    document.getElementById('rampInterval').disabled = active || nativeRampBusy;
+    document.getElementById('rampBtn').hidden = active;
+    document.querySelector('#rampTick, #rampSub').hidden = active;
+    document.getElementById('operationPolicy').disabled = active || nativeRampBusy;
+    document.getElementById('writeLampSchedule').disabled = active || nativeRampBusy;
+    if (active) document.getElementById('importLampSchedule').hidden = true;
+  }
+
+  async function toggleNativeRamp() {
+    if (nativeRampBusy) return;
+    const active = nativeRamp.native_auto;
+    nativeRampBusy = true;
+    renderNativeRamp();
+    try {
+      if (active) {
+        await window.api('POST', '/api/ramp/stop');
+        window.setOk('Original native Auto schedule verified.');
+      } else {
+        const data = await window.api('GET', '/api/lamp/schedule');
+        if (data.physical.mode !== 'auto' || data.physical.device !== data.saved.device ||
+            JSON.stringify(data.physical.schedule) !== JSON.stringify(data.saved.schedule)) {
+          throw new Error('Review the lamp in Auto and match its schedule to the controller before starting.');
+        }
+        if (!confirm(`Start experimental Native Auto Smooth Ramp at ${nativeRamp.interval_minutes}-minute intervals?\n\nUse the original hourly rows as UTC. Each change writes all 24 rows, original manual registers and the UTC clock, including recovery after restart and restoration on stop or shutdown. The lamp may retain a temporary row through an outage. Do not edit the lamp elsewhere. Use under supervision only.`)) return;
+        await window.api('POST', '/api/ramp/start', {
+          mode:'native_auto', consent:true, confirm_utc_clock_write:true,
+          saved_digest:data.saved_digest, physical_digest:data.physical_digest
+        });
+        window.setOk('Native Auto ramp started.');
+      }
+    } catch (error) {
+      window.setErr(error.message);
+    } finally {
+      nativeRampBusy = false;
+      try { await window.api('GET', '/api/ramp/status'); } catch (error) { window.setErr(error.message); }
+      await refreshControllerStatus();
+      renderNativeRamp();
+    }
+  }
+
   function showRampInterval(minutes) {
     if (![2, 5, 10, 15].includes(minutes)) return;
     let select = document.getElementById('rampInterval');
@@ -167,7 +227,12 @@
         <select id="rampInterval" aria-label="Smooth Ramp interval">
           <option value="2">2 min</option><option value="5">5 min</option>
           <option value="10">10 min</option><option value="15">15 min</option>
-        </select></label>`);
+        </select></label>
+        <div id="nativeRampPanel" hidden>
+          <div id="nativeRampStatus" role="status"></div>
+          <button type="button" class="btn-secondary-custom" id="nativeRampButton"></button>
+        </div>`);
+      document.getElementById('nativeRampButton').addEventListener('click', toggleNativeRamp);
       select = document.getElementById('rampInterval');
       select.addEventListener('change', async () => {
         select.disabled = true;
@@ -213,7 +278,11 @@
       throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
-    if (url === '/api/ramp/status') showRampInterval(data.interval_minutes);
+    if (url === '/api/ramp/status') {
+      nativeRamp = data;
+      showRampInterval(data.interval_minutes);
+      renderNativeRamp();
+    }
     return {handled:true, value:data};
   }
 
@@ -261,10 +330,10 @@
           hint = document.createElement('div');
           hint.id = 'rampPolicyHint';
           hint.className = 'fx-sub';
-          hint.textContent = 'Enable Controller-managed output under Lamp output control first.';
+          hint.textContent = 'Standard ramp requires controller-managed output.';
           document.querySelector('#rampTick, #rampSub')?.after(hint);
         }
-        hint.hidden = !native;
+        hint.hidden = !native || operation.override === 'native_ramp';
       }
       const select = document.getElementById('operationPolicy');
       if (!select.disabled && document.activeElement !== select) select.value = outputPolicy;
@@ -272,8 +341,8 @@
       const sync = operation.policy === 'native'
         ? {matches:'Physical Auto and schedule match', different:'Physical mode or schedule differs', unknown:'Unknown'}
         : {matches:'Managed output matches controller configuration', different:'Managed output differs from controller configuration', unknown:'Unknown'};
-      const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending'};
-      const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', lunar:'Lunar cycle'};
+      const restoration = {none:'None', controller_reconciliation:'Controller reconciliation needs physical verification', requires_explicit_publication:'Publish the intended mode explicitly', awaiting_readback:'Awaiting physical readback', restoration_pending:'Physical Auto restoration pending', native_ramp_pending:'Native ramp recovery pending'};
+      const effectName = {preview:'Preview', feed:'Feed', maintenance:'Maintenance', smooth_ramp:'Smooth Ramp', native_ramp:'Native Auto Smooth Ramp', lunar:'Lunar cycle'};
       const effects = operation.override ? [(effectName[operation.override] || operation.override) + (operation.remaining_seconds == null ? '' : ` (${operation.remaining_seconds} s remaining)`)] : [];
       const available = operation.policy !== 'controller' ? 'unavailable (native-first operation)' : !lamp || lamp.connection !== 'connected' ? 'unavailable (lamp disconnected)' : !clock || clock.validity !== 'valid' ? 'unavailable (host clock untrusted)' : 'available while controller and lamp remain connected';
       const verified = operation.physical_mode === 'auto' && operation.configuration_sync === 'matches';
@@ -290,6 +359,7 @@
         `Autonomous fallback: ${operation.autonomous_fallback}`,
       ].join(' · ');
       document.getElementById('nativeRestorePanel').hidden = operation.restoration !== 'restoration_pending';
+      renderNativeRamp();
       return operation;
     } catch (_) {
       document.getElementById('nativeRestorePanel').hidden = true;

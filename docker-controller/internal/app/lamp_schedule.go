@@ -103,7 +103,7 @@ func (a *Application) writePhysicalSchedule(ctx context.Context, body map[string
 		changes := generation != a.generation || a.preview != nil || snapshot.Runtime.TimedMode != nil
 		a.mu.RUnlock()
 		saved := lampScheduleData(snapshot.Config.Model, snapshot.Runtime.ManualOutput == nil, snapshot.Config.BaseSchedule, snapshot.ManualChannels)
-		if changes || !snapshot.ScheduleKnown || saved.digest() != savedDigest || !a.outputEligible() {
+		if changes || snapshot.NativeRamp != nil || !snapshot.ScheduleKnown || saved.digest() != savedDigest || !a.outputEligible() {
 			return errors.New("schedule write blocked; check the clock, model, active effects and saved revision")
 		}
 		state, err := a.lamp.ReadState(ctx)
@@ -159,7 +159,7 @@ func (a *Application) importPhysicalSchedule(ctx context.Context, body map[strin
 	s := a.snapshot
 	a.mu.RUnlock()
 	saved := lampScheduleData(s.Config.Model, s.Runtime.ManualOutput == nil, s.Config.BaseSchedule, s.ManualChannels)
-	if s.Config.OutputPolicy.Managed() || s.Runtime.NativeRestorePending || saved.digest() != savedDigest {
+	if s.Config.OutputPolicy.Managed() || s.NativeRamp != nil || s.Runtime.NativeRestorePending || saved.digest() != savedDigest {
 		return nil, apiInvalid(errors.New("import requires unchanged native settings and no pending restore"))
 	}
 	state, err := a.lamp.ReadState(ctx)
