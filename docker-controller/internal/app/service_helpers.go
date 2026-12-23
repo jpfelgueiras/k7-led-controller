@@ -313,7 +313,8 @@ func lunarResponse(settings domain.LunarSettings, runtime domain.RuntimeState, s
 		"start": settings.Start, "end": settings.End, "clamp_start": settings.ClampStart, "clamp_end": settings.ClampEnd,
 		"effective_start": status.EffectiveStart, "effective_end": status.EffectiveEnd, "shift_minutes": status.ShiftMinutes,
 		"max_intensity": settings.MaxIntensity, "day_threshold": settings.DayThreshold, "track_moonrise": settings.TrackMoonrise,
-		"stopped": runtime.LunarStopped,
+		"stopped":      runtime.LunarStopped,
+		"astronomical": settings.Astronomical, "scale_elevation": settings.ScaleElevation, "dark_start": settings.DarkStart, "dark_minutes": settings.DarkMinutes,
 	}
 }
 

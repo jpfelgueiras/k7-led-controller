@@ -663,6 +663,7 @@ func (a *Application) run() {
 				nextEval = time.Time{}
 			}
 			if a.refreshClockStatus(now) {
+				scheduledRamp = nil
 				nextEval = time.Time{}
 				nextNative = time.Time{}
 			}
@@ -689,6 +690,14 @@ func (a *Application) run() {
 						a.markOutputUnknown()
 						// A connection recovery must reconcile immediately even when
 						// the next ordinary automation boundary is far in the future.
+						if scheduledRamp != nil && (state.AutoMode || state.Manual != scheduledRamp.channels) {
+							a.mu.RLock()
+							astro := a.snapshot.Config.Lunar.Astronomical
+							a.mu.RUnlock()
+							if astro {
+								scheduledRamp = nil
+							}
+						}
 						if !wasReady || scheduledRamp == nil || !a.outputEligible() {
 							nextEval = time.Time{}
 						}
@@ -723,6 +732,7 @@ func (a *Application) run() {
 				nextEval = time.Time{}
 			}
 			if !nextEval.After(now) {
+				previousRamp := scheduledRamp
 				scheduledRamp = nil
 				result, generation, err := a.evaluateSnapshot(now)
 				if err != nil {
@@ -733,6 +743,10 @@ func (a *Application) run() {
 				} else {
 					nextEval = result.NextEvaluationAt
 					a.setEvaluation(result, now)
+					if a.sameAstronomicalRamp(previousRamp, generation, result) {
+						scheduledRamp = previousRamp
+						continue
+					}
 					needsSend := a.managesOutput() && !a.outputKnownMatches(result.Desired) && a.shouldReassert(now)
 					if needsSend {
 						if a.scheduleIsKnown() && a.transportConnected() {
@@ -1080,6 +1094,15 @@ func (a *Application) queueAt(generation uint64, channels domain.Channels, comma
 }
 func (a *Application) queueAtKind(generation uint64, channels domain.Channels, command string, kind commandKind, lease uint64) {
 	a.enqueueOutput(queuedOutput{generation: generation, channels: channels, command: command, kind: kind, lease: lease})
+}
+
+func (a *Application) sameAstronomicalRamp(last *queuedOutput, generation uint64, result contracts.AutomationResult) bool {
+	if last == nil || last.generation != generation || last.channels != result.Desired || (result.Source != "ramp" && result.Source != "lunar") {
+		return false
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.snapshot.Runtime.SmoothRampActive && a.snapshot.Config.Lunar.Astronomical && a.snapshot.Config.Lunar.Enabled && !a.snapshot.Runtime.LunarStopped
 }
 
 func (a *Application) queueEvaluation(generation uint64, result contracts.AutomationResult) {

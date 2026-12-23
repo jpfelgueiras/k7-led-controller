@@ -184,22 +184,35 @@ func (Engine) Evaluate(in contracts.AutomationInput) (contracts.AutomationResult
 	// The firmware's active Lunar task can replace a manual output with a
 	// schedule-derived Lunar output. Automatic eligibility remains independent:
 	// persisted enablement plus no stop override controls scheduled/Ramp output.
-	switch source {
-	case "auto", "ramp":
-		lunarEnabled := in.Runtime.LunarActive || (cfg.Lunar.Enabled && !in.Runtime.LunarStopped)
-		if lunarEnabled && lunarEligible(cfg.Lunar, scheduled, at) {
-			applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
-			source = "lunar"
-		}
-	case "manual":
-		if in.Runtime.LunarActive && lunarEligible(cfg.Lunar, scheduled, at) {
-			channels = scheduled
-			if siestaActive(cfg.Siesta, at, shift) {
-				applySiesta(&channels, cfg.Siesta.Intensity)
+	if cfg.Lunar.Astronomical {
+		if (source == "auto" || source == "ramp") && (in.Runtime.LunarActive || (cfg.Lunar.Enabled && !in.Runtime.LunarStopped)) {
+			sky, err := skyFor(cfg, at)
+			if err != nil {
+				return contracts.AutomationResult{}, err
 			}
-			applyMaster(&channels, cfg.MasterBrightness)
-			applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
-			source = "lunar"
+			if pct := sky.target(cfg.Lunar, scheduled, at); pct > 0 {
+				applyMoonlight(&channels, cfg.Model, pct)
+				source = "lunar"
+			}
+		}
+	} else {
+		switch source {
+		case "auto", "ramp":
+			lunarEnabled := in.Runtime.LunarActive || (cfg.Lunar.Enabled && !in.Runtime.LunarStopped)
+			if lunarEnabled && lunarEligible(cfg.Lunar, scheduled, at) {
+				applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
+				source = "lunar"
+			}
+		case "manual":
+			if in.Runtime.LunarActive && lunarEligible(cfg.Lunar, scheduled, at) {
+				channels = scheduled
+				if siestaActive(cfg.Siesta, at, shift) {
+					applySiesta(&channels, cfg.Siesta.Intensity)
+				}
+				applyMaster(&channels, cfg.MasterBrightness)
+				applyLunar(&channels, cfg.Model, cfg.Lunar.MaxIntensity, at)
+				source = "lunar"
+			}
 		}
 	}
 	next := nextEvaluation(in, at, loc, source)
@@ -221,6 +234,10 @@ func (e Engine) StartLunar(in contracts.AutomationInput) (LunarActionResult, err
 		return LunarActionResult{}, err
 	}
 	action := LunarActionResult{Runtime: in.Runtime, Output: output}
+	if in.Config.Lunar.Astronomical {
+		action.Apply = output.Source == "lunar"
+		return action, nil
+	}
 	loc, err := inputLocation(in)
 	if err != nil {
 		return LunarActionResult{}, err
@@ -249,6 +266,10 @@ func (e Engine) StopLunar(in contracts.AutomationInput) (LunarActionResult, erro
 		return LunarActionResult{}, err
 	}
 	action := LunarActionResult{Runtime: in.Runtime, Output: output}
+	if in.Config.Lunar.Astronomical {
+		action.Apply = output.Source == "auto" || output.Source == "ramp"
+		return action, nil
+	}
 	loc, err := inputLocation(in)
 	if err != nil {
 		return LunarActionResult{}, err
@@ -470,7 +491,9 @@ func maintenanceChannels(model domain.DeviceModel, intensity uint8) domain.Chann
 }
 
 func applyLunar(ch *domain.Channels, model domain.DeviceModel, maximum uint8, at time.Time) {
-	pct := lunarIntensity(maximum, at)
+	applyMoonlight(ch, model, lunarIntensity(maximum, at))
+}
+func applyMoonlight(ch *domain.Channels, model domain.DeviceModel, pct int) {
 	if pct <= 0 {
 		return
 	}
@@ -710,7 +733,16 @@ func nextEvaluation(in contracts.AutomationInput, at time.Time, loc *time.Locati
 	manualLunarMayChange := source == "manual" && !in.Runtime.LunarStopped &&
 		(in.Runtime.LunarActive || in.Config.Lunar.Enabled)
 	lunarPath := source == "auto" || source == "ramp" || source == "lunar" || manualLunarMayChange
-	if (lunarMayChange && lunarPath || in.Config.Daylight.Enabled && source == "auto") && !isRamp {
+	astroTick := false
+	if isRamp && lunarMayChange && in.Config.Lunar.Astronomical {
+		for offset := 0; offset <= in.Config.RampMinutes(); offset++ {
+			if lunarWindowActive(in.Config.Lunar, local.Add(time.Duration(offset)*time.Minute)) {
+				astroTick = true
+				break
+			}
+		}
+	}
+	if astroTick || ((lunarMayChange && lunarPath || in.Config.Daylight.Enabled && source == "auto") && !isRamp) {
 		minute := nextLocalMinute(local)
 		if minute.Before(base) {
 			base = minute

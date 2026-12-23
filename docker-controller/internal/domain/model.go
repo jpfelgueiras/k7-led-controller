@@ -48,14 +48,18 @@ type ScheduleRow struct {
 type Schedule [ScheduleRows]ScheduleRow
 
 type LunarSettings struct {
-	Enabled       bool   `json:"enabled"`
-	Start         string `json:"start"`
-	End           string `json:"end"`
-	ClampStart    string `json:"clamp_start"`
-	ClampEnd      string `json:"clamp_end"`
-	MaxIntensity  uint8  `json:"max_intensity"`
-	DayThreshold  uint8  `json:"day_threshold"`
-	TrackMoonrise bool   `json:"track_moonrise"`
+	Astronomical   bool   `json:"astronomical"`
+	ScaleElevation bool   `json:"scale_elevation"`
+	DarkStart      string `json:"dark_start"`
+	DarkMinutes    uint16 `json:"dark_minutes"`
+	Enabled        bool   `json:"enabled"`
+	Start          string `json:"start"`
+	End            string `json:"end"`
+	ClampStart     string `json:"clamp_start"`
+	ClampEnd       string `json:"clamp_end"`
+	MaxIntensity   uint8  `json:"max_intensity"`
+	DayThreshold   uint8  `json:"day_threshold"`
+	TrackMoonrise  bool   `json:"track_moonrise"`
 }
 
 type SiestaSettings struct {
@@ -363,6 +367,19 @@ func (c ControllerConfig) Validate() error {
 	}
 	if c.ScheduleShiftMinutes < -720 || c.ScheduleShiftMinutes > 720 {
 		return fmt.Errorf("schedule shift must be between -720 and 720 minutes")
+	}
+	if c.Lunar.DarkMinutes > MinutesPerDay {
+		return fmt.Errorf("lunar darkness cannot exceed a day")
+	}
+	if c.Lunar.Astronomical {
+		if c.Lunar.TrackMoonrise || c.Lunar.Start == c.Lunar.End {
+			return fmt.Errorf("astronomical Lunar needs a distinct night window and tracking off")
+		}
+		for _, v := range []string{c.Lunar.Start, c.Lunar.End, c.Lunar.DarkStart} {
+			if parsed, err := time.Parse("15:04", v); err != nil || parsed.Format("15:04") != v {
+				return fmt.Errorf("astronomical Lunar requires HH:MM times")
+			}
+		}
 	}
 	if c.Lunar.MaxIntensity > MaxBrightness || c.Lunar.DayThreshold > MaxBrightness {
 		return fmt.Errorf("lunar settings are outside supported ranges")
