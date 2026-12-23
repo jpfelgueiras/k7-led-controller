@@ -1,6 +1,8 @@
 package k7tcp
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -68,12 +70,7 @@ func (c Client) ReadAll() (LampState, error) {
 		return LampState{}, err
 	}
 
-	_, _ = recv(conn, 32, time.Second, false)
-	data, err := recv(conn, 256, 5*time.Second, true)
-	if err != nil {
-		return LampState{}, err
-	}
-	return decodeState(data)
+	return readState(conn)
 }
 
 func (c Client) PreviewBrightness(ch [Channels]uint8) error {
@@ -222,50 +219,64 @@ func drainAck(conn net.Conn) {
 	_, _ = recv(conn, 32, 150*time.Millisecond, false)
 }
 
-func decodeState(data []byte) (LampState, error) {
-	if len(data) < 10 {
-		return LampState{}, fmt.Errorf("short read-all response: %d bytes", len(data))
+func readState(conn net.Conn) (LampState, error) {
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return LampState{}, err
 	}
-	if data[0] != respMagic[0] || data[1] != respMagic[1] {
-		return LampState{}, fmt.Errorf("bad response magic: %02x %02x", data[0], data[1])
+	const (
+		header     = 4 + Channels + 1
+		maxName    = 11
+		paddedName = 17
+	)
+	var data [header + Slots*8 + 1]byte
+	// Bound ReadSlice to the longest name field plus its terminator.
+	r := bufio.NewReaderSize(conn, paddedName+1)
+	// State bytes 2–3 are opaque. Strip the four-byte prelude only
+	// when it is immediately followed by another state marker.
+	prefix, err := r.Peek(6)
+	if err != nil {
+		return LampState{}, err
 	}
-	if data[len(data)-1] != pktEnd {
-		return LampState{}, fmt.Errorf("bad response terminator: %02x", data[len(data)-1])
+	if bytes.Equal(prefix, []byte{0xab, 0xaa, 0xa5, 0xa1, 0xab, 0xaa}) {
+		r.Discard(4)
+	}
+	if _, err := io.ReadFull(r, data[:header]); err != nil {
+		return LampState{}, err
+	}
+	if !bytes.Equal(data[:2], respMagic) {
+		return LampState{}, fmt.Errorf("bad response magic: %x", data[:2])
+	}
+	rows := int(data[header-1])
+	if rows > Slots {
+		return LampState{}, fmt.Errorf("invalid schedule slot count: %d", rows)
+	}
+	mode := header + rows*8
+	if _, err := io.ReadFull(r, data[header:mode+1]); err != nil {
+		return LampState{}, err
 	}
 
-	var out LampState
-	pos := 4
-	if pos+Channels+1 > len(data) {
-		return LampState{}, fmt.Errorf("response missing manual channels")
+	// Only look for the terminator after the row-dependent mode byte.
+	field, err := r.ReadSlice(pktEnd)
+	if err != nil {
+		return LampState{}, fmt.Errorf("read state name and terminator: %w", err)
 	}
-	for i := 0; i < Channels; i++ {
-		out.Manual[i] = int(data[pos+i])
+	name := field[:len(field)-1]
+	if len(name) > maxName && len(name) != paddedName {
+		return LampState{}, fmt.Errorf("invalid wire name length: %d", len(name))
 	}
-	pos += Channels
+	name = bytes.TrimRight(name, "\x00")
+	if len(name) > maxName || bytes.IndexByte(name, 0) >= 0 {
+		return LampState{}, fmt.Errorf("invalid state name padding")
+	}
 
-	timeNum := int(data[pos])
-	pos++
-	if timeNum > Slots {
-		return LampState{}, fmt.Errorf("invalid schedule slot count: %d", timeNum)
+	out := LampState{Valid: true, Name: string(name), AutoMode: data[mode] != 0}
+	for i, b := range data[4 : header-1] {
+		out.Manual[i] = int(b)
 	}
-	if pos+timeNum*8+2 > len(data) {
-		return LampState{}, fmt.Errorf("response missing schedule data")
-	}
-	for i := 0; i < timeNum; i++ {
-		for j := 0; j < 8; j++ {
-			out.Schedule[i][j] = int(data[pos+j])
+	for i := 0; i < rows; i++ {
+		for j := range out.Schedule[i] {
+			out.Schedule[i][j] = int(data[header+i*8+j])
 		}
-		pos += 8
 	}
-
-	out.AutoMode = data[pos] != 0
-	pos++
-
-	nameEnd := pos
-	for nameEnd < len(data)-1 && nameEnd < pos+11 && data[nameEnd] != 0 {
-		nameEnd++
-	}
-	out.Name = string(data[pos:nameEnd])
-	out.Valid = true
 	return out, nil
 }
