@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the K7 Docker controller",
+        "description": "Use the controller HTTPS origin, for example https://reef.example.org:8443. Brightness control starts disabled.",
+        "data": {"url": "Controller URL", "password": "Controller password"}
+      },
+      "reauth_confirm": {
+        "title": "Sign in to the K7 controller again",
+        "data": {"password": "Controller password"}
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTPS origin without credentials, path, query or fragment.",
+      "invalid_auth": "The controller rejected authentication.",
+      "cannot_connect": "Check controller availability, TLS trust and API compatibility."
+    },
+    "abort": {
+      "already_configured": "This controller is already configured.",
+      "reauth_successful": "Authentication updated."
+    }
+  }
+}
