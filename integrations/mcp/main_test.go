@@ -38,6 +38,8 @@ func TestStdioProcess(t *testing.T) {
 type fixture struct {
 	origin                string
 	writes, logins, reads atomic.Int32
+	previews              atomic.Int32
+	untrusted             atomic.Bool
 }
 
 func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
@@ -95,6 +97,9 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		fmt.Fprint(w, "secret-password secret-cookie secret-token")
+		return
+	}
+	if f.reefResponse(w, r) {
 		return
 	}
 	if r.Method != "GET" {
@@ -186,7 +191,7 @@ func invoke(t *testing.T, s *mcp.ClientSession, name string, args map[string]any
 func TestReadOnly(t *testing.T) {
 	s, f, stop := launch(t, "")
 	list, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(list.Tools) != 5 {
+	if err != nil || len(list.Tools) != 9 {
 		t.Fatal(list, err)
 	}
 	for _, tool := range list.Tools {
@@ -210,7 +215,7 @@ func TestReadOnly(t *testing.T) {
 func TestWrite(t *testing.T) {
 	s, f, _ := launch(t, "1")
 	list, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(list.Tools) != 6 {
+	if err != nil || len(list.Tools) != 10 {
 		t.Fatal(list, err)
 	}
 	const name = "set_master_brightness"

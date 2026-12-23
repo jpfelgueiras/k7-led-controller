@@ -94,6 +94,7 @@ func (c *controller) request(ctx context.Context, path string, body, out any) (i
 }
 
 func (c *controller) call(ctx context.Context, path string, body, out any) error {
+	mutation := body != nil && path != "/api/reef/preview"
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for attempt := 0; attempt < 2; attempt++ {
@@ -113,12 +114,12 @@ func (c *controller) call(ctx context.Context, path string, body, out any) error
 		code, err := c.request(ctx, path, body, out)
 		if code == 401 || code == 403 {
 			c.csrf = ""
-			if code == 401 && body == nil && attempt == 0 {
+			if code == 401 && !mutation && attempt == 0 {
 				continue
 			}
 			return fmt.Errorf("authentication or CSRF rejected (HTTP %d)", code)
 		}
-		if body != nil && err != nil {
+		if mutation && err != nil {
 			if code >= 400 && code < 500 && code != 408 {
 				return fmt.Errorf("master change rejected (HTTP %d)", code)
 			}
