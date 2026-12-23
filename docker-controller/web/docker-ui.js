@@ -19,6 +19,21 @@
         <div class="auth-error" id="dockerAuthError" role="status"></div>
         <button type="submit" class="btn-primary-custom" style="width:100%">Sign in</button>
       </form>
+    </dialog>
+    <dialog class="auth-dialog" id="dockerPasswordDialog" aria-labelledby="dockerPasswordTitle">
+      <form id="dockerPasswordForm">
+        <h2 id="dockerPasswordTitle">Change administrator password</h2>
+        <p>Saving signs you out on all devices.</p>
+        <label for="dockerCurrentPassword">Current password</label>
+        <input id="dockerCurrentPassword" type="password" autocomplete="current-password" required>
+        <label for="dockerNewPassword">New password</label>
+        <input id="dockerNewPassword" type="password" autocomplete="new-password" required>
+        <label for="dockerConfirmPassword">Confirm new password</label>
+        <input id="dockerConfirmPassword" type="password" autocomplete="new-password" required>
+        <div class="auth-error" id="dockerPasswordError" role="status"></div>
+        <button type="submit" class="btn-primary-custom">Save password</button>
+        <button type="button" class="btn-secondary-custom" id="dockerPasswordCancel">Cancel</button>
+      </form>
     </dialog>`;
   const template = `
     <section id="operationPolicyPanel" hidden>
@@ -39,12 +54,15 @@
         <button id="readLampSchedule" type="button" class="btn-secondary-custom">Read lamp schedule</button>
         <button id="writeLampSchedule" type="button" class="btn-secondary-custom">Write saved schedule to lamp</button>
       </div>
-    </section>`;
+    </section>
+    <button id="dockerChangePassword" type="button" class="btn-secondary-custom" hidden>Change password</button>`;
   const previewControls = '<button type="button" class="btn-primary-custom" data-cap="manual_preview" onclick="cancelActivePreview()">Cancel Preview</button>';
 
   function showAuth(message, error = '') {
     const dialog = document.getElementById('dockerAuthDialog');
     if (!dialog) return;
+    document.getElementById('dockerPasswordDialog').close();
+    document.getElementById('dockerChangePassword').hidden = true;
     document.getElementById('dockerAuthMessage').textContent = message;
     document.getElementById('dockerAuthError').textContent = error;
     if (!dialog.open) dialog.showModal();
@@ -79,6 +97,19 @@
     const logout = document.getElementById('dockerLogout');
     logout.addEventListener('click', logoutSession);
     document.getElementById('dockerAuthForm').addEventListener('submit', submitLogin);
+    const change = document.getElementById('dockerChangePassword');
+    const passwordDialog = document.getElementById('dockerPasswordDialog');
+    const passwordForm = document.getElementById('dockerPasswordForm');
+    change.addEventListener('click', () => passwordDialog.showModal());
+    document.getElementById('dockerPasswordCancel').addEventListener('click', () => passwordDialog.close());
+    passwordDialog.addEventListener('cancel', event => {
+      if (passwordForm.querySelector('button').disabled) event.preventDefault();
+    });
+    passwordDialog.addEventListener('close', () => {
+      passwordForm.reset();
+      document.getElementById('dockerPasswordError').textContent = '';
+    });
+    passwordForm.addEventListener('submit', submitPasswordChange);
     document.getElementById('operationPolicy').addEventListener('change', saveOutputPolicy);
     document.getElementById('restoreNativeBtn').addEventListener('click', event => restoreNativeAuto(event.currentTarget));
     document.getElementById('importLampSchedule').addEventListener('click', event => importLampSchedule(event.currentTarget));
@@ -100,6 +131,7 @@
     }
     if (response.ok && data.csrf_token) {
       csrfToken = data.csrf_token;
+      change.hidden = false;
       authMode = 'required';
       return true;
     }
@@ -145,6 +177,43 @@
     } catch (error) {
       input.value = '';
       document.getElementById('dockerAuthError').textContent = error.message;
+    }
+  }
+  async function submitPasswordChange(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const save = form.querySelector('button[type="submit"]');
+    if (save.disabled) return;
+    const message = document.getElementById('dockerPasswordError');
+    const current = document.getElementById('dockerCurrentPassword');
+    const next = document.getElementById('dockerNewPassword');
+    const confirm = document.getElementById('dockerConfirmPassword');
+    if (next.value !== confirm.value) {
+      message.textContent = 'New passwords do not match.';
+      confirm.focus();
+      return;
+    }
+    message.textContent = '';
+    save.textContent = 'Saving…';
+    for (const control of form.elements) control.disabled = true;
+    try {
+      const result = await request({method:'POST', url:'/auth/password',
+        body:{current_password:current.value, new_password:next.value}});
+      if (!result.value.ok) throw new Error('Password change could not be confirmed.');
+      csrfToken = null;
+      showAuth('Password changed. Sign in with your new password.');
+    } catch (error) {
+      if (error.status === 409 || (error.status === 403 && error.message === 'CSRF validation failed')) {
+        csrfToken = null;
+        showAuth('Session changed. Sign in again.');
+      } else {
+        current.value = '';
+        if (error.status === 429) message.textContent = 'Too many attempts. Wait a moment and try again.';
+        else message.textContent = error.status ? error.message : 'Could not confirm the change. Check your connection and sign in again.';
+      }
+    } finally {
+      for (const control of form.elements) control.disabled = false;
+      save.textContent = 'Save password';
     }
   }
   async function logoutSession() {
@@ -274,7 +343,7 @@
     const data = await responseJSON(response);
     if (response.status === 401) {
       csrfToken = null;
-      showAuth('Your session expired. Sign in again to continue.');
+      if (!document.getElementById('dockerAuthDialog').open) showAuth('Your session expired. Sign in again to continue.');
       throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});

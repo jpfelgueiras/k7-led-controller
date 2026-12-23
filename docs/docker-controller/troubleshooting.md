@@ -10,7 +10,7 @@ For data directory errors, check DATA_PATH resolves to a real directory owned by
 
 Confirm the certificate covers HTTP_HOST, the key is readable by UID 10001 and mode 0400 or 0600, and both mounted paths exist. In trusted-proxy mode, confirm TRUSTED_PROXY_CIDRS identifies immediate proxy peers, the proxy replaces forwarded headers, and firewall rules block direct access. The bootstrap password is used only if /data/auth.json does not exist.
 
-If the administrator credential must be reset, stop the service, update the protected bootstrap file, and remove only /data/auth.json before restart. Do not remove controller.json. Treat old backups containing auth.json as credentials. This is an offline recovery process because the current UI has no password-change form.
+If you know the current password, use [Change password](security.md#change-the-administrator-password). If you forgot it, stop the service, update the protected bootstrap file, and remove only /data/auth.json before restart. Do not remove controller.json. Treat old backups containing auth.json as credentials.
 
 ## The lamp is offline
 

@@ -22,3 +22,6 @@ dialog.auth-dialog .auth-error { color:#f85149; min-height:1.3em; font-size:.82r
 #operationPolicyPanel select, #operationPolicyPanel button { margin: 4px; }
 #operationPolicyStatus, #operationPolicyError { font-size: .82rem; color: var(--muted); }
 #operationPolicyError { color: #f85149; }
+#dockerChangePassword { margin-top:12px; }
+#dockerPasswordForm input { font-size:1rem; }
+#dockerPasswordForm button { min-height:44px; }

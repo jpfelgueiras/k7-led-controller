@@ -108,6 +108,7 @@ func (s *Server) routesHandler() http.Handler {
 	mux.HandleFunc("/auth/login", s.login)
 	mux.HandleFunc("/auth/csrf", s.csrf)
 	mux.HandleFunc("/auth/logout", s.logout)
+	mux.HandleFunc("/auth/password", s.security.changePassword)
 	mux.HandleFunc("/api/controller/status", s.controllerStatus)
 	paths := make(map[string]struct{})
 	for _, route := range routes {

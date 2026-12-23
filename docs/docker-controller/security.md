@@ -6,7 +6,15 @@ Standalone mode requires HTTPS and application login. Trusted-proxy mode also re
 
 Passwords are stored as PBKDF2-SHA256 verifiers; the bootstrap file is read only when authentication state is absent. Signed sessions expire and use HttpOnly, SameSite=Lax cookies; Secure is enabled outside loopback development. Mutating API requests require same-origin checks and a CSRF token. Login work and request bodies are bounded. Logout rotates the session-signing key and revokes existing sessions.
 
-There is no in-app password-change route. To rotate the administrator credential, stop the container, set a new password-manager value in the bootstrap file, remove only /data/auth.json, then restart. This reinitializes authentication without erasing lighting configuration and invalidates existing sessions. Keep a protected copy of the full data directory before recovery. Do not remove controller.json. Old backups containing auth.json remain sensitive credentials and must be protected under the same policy.
+## Change the administrator password
+
+Sign in and select **Change password** under **Presets** on desktop or **Profiles & Presets** on mobile. Enter the current password, enter a different password twice and select **Save password**. Save the new password in your password manager. Each password must contain 1–1024 UTF-8 bytes.
+
+The controller verifies the current password and atomically replaces the verifier and session-signing key in `/data/auth.json`. All devices must sign in again, including the one that made the change. The bootstrap file stays unchanged. Login and password changes share per-client and global limits. A change reserves two derivations in one work slot. If two changes overlap, the first successful save invalidates the other request.
+
+## Offline recovery
+
+If you forget the password, stop the container and back up the data directory securely. Set a new password-manager value in the bootstrap file, remove only `/data/auth.json`, then restart. This reinitializes authentication without erasing lighting configuration and invalidates existing sessions. Do not remove controller.json. Old backups containing auth.json remain sensitive credentials and must be protected under the same policy.
 
 ## Reverse proxies
 
