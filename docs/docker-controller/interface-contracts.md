@@ -48,6 +48,7 @@ Authentication routes:
 - POST /auth/login
 - GET /auth/csrf
 - POST /auth/logout
+- POST /auth/password requires a valid session, same-origin request, `X-CSRF-Token` and an `application/json` body with string fields `current_password` and `new_password`. Success returns `{"ok":true}` and revokes all sessions. An incorrect current password returns 403. A session invalidated during verification returns 409. Rate-limited requests return 429 with `Retry-After`.
 
 Every /api/* route, including /api/controller/status, requires application authentication. Mutations also require CSRF and same-origin validation. Standalone mode requires HTTPS. Trusted-proxy mode still requires application login and only accepts forwarding metadata from configured peers. Insecure-development mode is authenticated, loopback-only and visibly reported.
 

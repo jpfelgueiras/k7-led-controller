@@ -38,8 +38,8 @@ const (
 	loginRefillPerMinute     = 10
 	maxLoginSources          = 4096
 	// One API instance can run at most two expensive password derivations at
-	// once. Its global token bucket allows ten attempts immediately, then
-	// refills at thirty attempts per minute, regardless of client source.
+	// once. Its global token bucket allows ten derivations immediately, then
+	// refills at thirty derivations per minute, regardless of client source.
 	maxConcurrentPasswordChecks = 2
 	globalLoginBurst            = 10
 	globalLoginRefillPerMinute  = 30
@@ -257,14 +257,7 @@ func (s *securityManager) login(w http.ResponseWriter, r *http.Request) {
 		methodNotAllowed(w, http.MethodPost)
 		return
 	}
-	clientIP, err := s.clientAddress(r)
-	if err != nil {
-		writeError(w, http.StatusForbidden, "Forbidden")
-		return
-	}
-	if !s.limiter.Allow(clientIP.String(), s.now()) {
-		w.Header().Set("Retry-After", "6")
-		writeError(w, http.StatusTooManyRequests, "Too many authentication attempts")
+	if !s.allowPasswordAttempt(w, r) {
 		return
 	}
 	if err := s.validateOrigin(r); err != nil {
@@ -307,17 +300,12 @@ func (s *securityManager) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Authentication failed")
 		return
 	}
-	if s.workBudget == nil || s.verifyPassword == nil {
-		writeError(w, http.StatusServiceUnavailable, "Authentication unavailable")
-		return
-	}
-	if ok, retryAfter := s.workBudget.TryStart(s.now()); !ok {
-		w.Header().Set("Retry-After", retryAfterHeader(retryAfter))
-		writeError(w, http.StatusTooManyRequests, "Too many authentication attempts")
+	if !s.startPasswordWork(w, 1) {
 		return
 	}
 	defer s.workBudget.Finish()
-	if !s.verifyPassword(s.passwordHash, []byte(credentials.Password)) {
+	hash := s.currentPasswordHash()
+	if !s.verifyPassword(hash, []byte(credentials.Password)) {
 		writeError(w, http.StatusUnauthorized, "Authentication failed")
 		return
 	}
@@ -326,12 +314,119 @@ func (s *securityManager) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Authentication unavailable")
 		return
 	}
+	// A change during verification must never grant a session signed with
+	// the replacement key. After signing, any later rotation revokes this token.
+	if hash != s.currentPasswordHash() {
+		writeError(w, http.StatusUnauthorized, "Authentication failed")
+		return
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name: s.cookieName(), Value: token, Path: "/", Expires: time.Unix(claims.ExpiresAt, 0),
 		MaxAge: int(sessionDuration.Seconds()), HttpOnly: true, Secure: s.mode != contracts.SecurityInsecureDevelopment,
 		SameSite: http.SameSiteLaxMode,
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf_token": claims.CSRF, "expires_at": time.Unix(claims.ExpiresAt, 0).UTC().Format(time.RFC3339)})
+}
+
+func (s *securityManager) allowPasswordAttempt(w http.ResponseWriter, r *http.Request) bool {
+	clientIP, err := s.clientAddress(r)
+	if err != nil {
+		writeError(w, http.StatusForbidden, "Forbidden")
+		return false
+	}
+	if !s.limiter.Allow(clientIP.String(), s.now()) {
+		w.Header().Set("Retry-After", "6")
+		writeError(w, http.StatusTooManyRequests, "Too many authentication attempts")
+		return false
+	}
+	return true
+}
+
+func (s *securityManager) startPasswordWork(w http.ResponseWriter, cost int) bool {
+	if s.workBudget == nil || s.verifyPassword == nil {
+		writeError(w, http.StatusServiceUnavailable, "Authentication unavailable")
+		return false
+	}
+	if ok, retryAfter := s.workBudget.TryStart(s.now(), cost); !ok {
+		w.Header().Set("Retry-After", retryAfterHeader(retryAfter))
+		writeError(w, http.StatusTooManyRequests, "Too many authentication attempts")
+		return false
+	}
+	return true
+}
+
+func (s *securityManager) currentPasswordHash() string {
+	s.keyMu.RLock()
+	defer s.keyMu.RUnlock()
+	return s.passwordHash
+}
+
+func (s *securityManager) changePassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	if !hasJSONContentType(r) {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return
+	}
+	if !s.allowPasswordAttempt(w, r) {
+		return
+	}
+	var input struct {
+		Current string `json:"current_password"`
+		New     string `json:"new_password"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
+		len(input.Current) == 0 || len(input.Current) > maxLoginPasswordBytes ||
+		len(input.New) == 0 || len(input.New) > maxLoginPasswordBytes {
+		writeError(w, http.StatusBadRequest, "Enter both passwords (up to 1024 bytes each).")
+		return
+	}
+	if input.Current == input.New {
+		writeError(w, http.StatusBadRequest, "Choose a different new password.")
+		return
+	}
+	// Reserve both derivations up front, running sequentially in one slot.
+	if !s.startPasswordWork(w, 2) {
+		return
+	}
+	defer s.workBudget.Finish()
+	hash := s.currentPasswordHash()
+	if !s.verifyPassword(hash, []byte(input.Current)) {
+		writeError(w, http.StatusForbidden, "Current password is incorrect.")
+		return
+	}
+	state, err := makeAuthSnapshot(input.New, s.now())
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "Password change unavailable.")
+		return
+	}
+	defer clear(state.SessionKey)
+	if err = s.commitPasswordChange(r, hash, state); errors.Is(err, errStaleSession) {
+		writeError(w, http.StatusConflict, "Session changed. Sign in again.")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "Could not save password. Try again.")
+		return
+	}
+	s.clearCookie(w)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+var errStaleSession = errors.New("session changed during password verification")
+
+func (s *securityManager) commitPasswordChange(r *http.Request, hash string, state contracts.SecuritySnapshot) error {
+	s.keyMu.Lock()
+	defer s.keyMu.Unlock()
+	// Recheck the original cookie under the commit lock. Logout or a
+	// competing change may have rotated the key since middleware ran.
+	if _, err := s.authenticateWithKey(r, s.sessionKey); err != nil || hash != s.passwordHash {
+		return errStaleSession
+	}
+	return s.saveAuthLocked(state)
 }
 
 func (s *Server) csrf(w http.ResponseWriter, r *http.Request) {
@@ -366,8 +461,12 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "Session revocation unavailable")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: s.security.cookieName(), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.security.mode != contracts.SecurityInsecureDevelopment, SameSite: http.SameSiteLaxMode})
+	s.security.clearCookie(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *securityManager) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.mode != contracts.SecurityInsecureDevelopment, SameSite: http.SameSiteLaxMode})
 }
 
 func (s *securityManager) newSession(expires time.Time) (string, sessionClaims, error) {
@@ -398,6 +497,12 @@ func (s *securityManager) newSession(expires time.Time) (string, sessionClaims, 
 }
 
 func (s *securityManager) authenticateRequest(r *http.Request) (sessionClaims, error) {
+	key := s.currentSessionKey()
+	defer clear(key)
+	return s.authenticateWithKey(r, key)
+}
+
+func (s *securityManager) authenticateWithKey(r *http.Request, key []byte) (sessionClaims, error) {
 	var cookie *http.Cookie
 	for _, candidate := range r.Cookies() {
 		if candidate.Name == s.cookieName() {
@@ -418,9 +523,7 @@ func (s *securityManager) authenticateRequest(r *http.Request) (sessionClaims, e
 	if err != nil {
 		return sessionClaims{}, errors.New("invalid session")
 	}
-	key := s.currentSessionKey()
 	mac := hmac.New(sha256.New, key)
-	clear(key)
 	_, _ = mac.Write([]byte(parts[0]))
 	if !hmac.Equal(sig, mac.Sum(nil)) {
 		return sessionClaims{}, errors.New("invalid session")
@@ -458,13 +561,18 @@ func (s *securityManager) rotateSessionKey() error {
 		SessionKey:    key,
 		UpdatedAt:     s.now().UTC(),
 	}
+	defer clear(key)
+	return s.saveAuthLocked(state)
+}
+
+// Publish the verifier and signing key together only after atomic persistence.
+func (s *securityManager) saveAuthLocked(state contracts.SecuritySnapshot) error {
 	if err := s.authStore.SaveAuthState(context.Background(), state); err != nil {
-		clear(key)
 		return err
 	}
 	clear(s.sessionKey)
-	s.sessionKey = append([]byte(nil), key...)
-	clear(key)
+	s.sessionKey = append([]byte(nil), state.SessionKey...)
+	s.passwordHash = state.PasswordHash
 	return nil
 }
 
@@ -657,7 +765,7 @@ func newLoginWorkBudget(now time.Time) *loginWorkBudget {
 // TryStart atomically checks the global rate and concurrency budgets. It does
 // not reserve a token when concurrency is already full, so rejected waiters
 // cannot drain the work-rate budget while another verifier is running.
-func (b *loginWorkBudget) TryStart(now time.Time) (bool, time.Duration) {
+func (b *loginWorkBudget) TryStart(now time.Time, cost int) (bool, time.Duration) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -665,15 +773,15 @@ func (b *loginWorkBudget) TryStart(now time.Time) (bool, time.Duration) {
 	if b.active >= maxConcurrentPasswordChecks {
 		return false, time.Second
 	}
-	if b.tokens < 1 {
-		wait := time.Duration(float64(time.Minute) * (1 - b.tokens) / globalLoginRefillPerMinute)
+	if b.tokens < float64(cost) {
+		wait := time.Duration(float64(time.Minute) * (float64(cost) - b.tokens) / globalLoginRefillPerMinute)
 		retryAfter := ((wait + time.Second - 1) / time.Second) * time.Second
 		if retryAfter < time.Second {
 			retryAfter = time.Second
 		}
 		return false, retryAfter
 	}
-	b.tokens--
+	b.tokens -= float64(cost)
 	b.active++
 	return true, 0
 }
