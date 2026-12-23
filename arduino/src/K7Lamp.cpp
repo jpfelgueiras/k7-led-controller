@@ -74,49 +74,58 @@ size_t K7Lamp::_recv(uint8_t* buf, size_t maxLen, bool drain) {
 bool K7Lamp::readAll(LampState& out) {
     _sendPkt(CMD_ALL_READ[0], CMD_ALL_READ[1]);
 
-    // Discard the model-ID echo (short, ~1 s timeout)
-    uint32_t saved = _timeoutMs;
-    _timeoutMs = 1000;
-    uint8_t echo[32];
-    _recv(echo, sizeof(echo), false);
+    constexpr size_t header = 4 + K7_CHANNELS + 1;
+    constexpr size_t maxName = sizeof(out.name) - 1;
+    constexpr size_t paddedName = 17;
+    uint8_t data[header + K7_SLOTS * 8 + 1 + paddedName + 1];
+    size_t len = 0;
+    const uint32_t start = millis();
+    auto readTo = [&](size_t target) {
+        if (target > sizeof(data)) return false;
+        while (len < target) {
+            if (millis() - start >= 5000) return false;
+            int avail = _client.available();
+            if (avail <= 0) {
+                if (!_client.connected()) return false;
+                delay(10);
+                continue;
+            }
+            int n = _client.read(data + len, min(size_t(avail), target - len));
+            if (n <= 0) return false;
+            len += n;
+        }
+        return true;
+    };
 
-    // Read the full state response (drain until timeout)
-    _timeoutMs = 5000;
-    uint8_t data[256];
-    size_t len = _recv(data, sizeof(data), true);
-    _timeoutMs = saved;
-
-    // Validate framing
-    if (len < 10) return false;
-    if (data[0] != RESP_MAGIC[0] || data[1] != RESP_MAGIC[1]) return false;
-    if (data[len - 1] != PKT_END) return false;
-
-    // Decode state from offset 4
-    size_t pos = 4;
-    if (pos + K7_CHANNELS + 1 > len) return false;
-
-    memcpy(out.manual, data + pos, K7_CHANNELS);
-    pos += K7_CHANNELS;
-
-    uint8_t timeNum = data[pos++];
-    if (timeNum > K7_SLOTS) return false;
-    if (pos + timeNum * 8 + 2 > len) return false;
-
-    for (uint8_t i = 0; i < timeNum && i < K7_SLOTS; i++) {
-        memcpy(out.schedule[i], data + pos, 8);
-        pos += 8;
+    // Both headers start with AB AA. Only strip the prelude when another
+    // marker follows it, since bytes 2 and 3 of a direct state are opaque.
+    if (!readTo(header) || memcmp(data, RESP_MAGIC, 2)) return false;
+    if (data[2] == 0xA5 && data[3] == 0xA1 && !memcmp(data + 4, RESP_MAGIC, 2)) {
+        len -= 4;
+        memmove(data, data + 4, len);
+        if (!readTo(header)) return false;
     }
 
-    out.autoMode = (data[pos++] != 0);
+    const uint8_t rows = data[header - 1];
+    if (rows > K7_SLOTS) return false;
+    const size_t mode = header + rows * 8;
+    const size_t name = mode + 1;
+    if (!readTo(name)) return false;
 
-    // Device name — 11 bytes, null-padded ASCII
-    size_t nameAvail = len - pos - 1;   // -1 for END byte
-    size_t nameLen   = min((size_t)11, nameAvail);
-    memcpy(out.name, data + pos, nameLen);
-    out.name[nameLen] = '\0';
-    for (int i = (int)nameLen - 1; i >= 0 && out.name[i] == '\0'; i--)
-        out.name[i] = '\0';
+    // BB is only a terminator after the row-dependent mode byte.
+    do {
+        if (!readTo(len + 1)) return false;
+    } while (data[len - 1] != PKT_END);
+    size_t nameLen = len - name - 1;
+    if (nameLen > maxName && nameLen != paddedName) return false;
+    while (nameLen && !data[name + nameLen - 1]) --nameLen;
+    if (nameLen > maxName || memchr(data + name, 0, nameLen)) return false;
 
+    out = LampState{};
+    memcpy(out.manual, data + 4, K7_CHANNELS);
+    memcpy(out.schedule, data + header, rows * 8);
+    out.autoMode = data[mode] != 0;
+    memcpy(out.name, data + name, nameLen);
     out.valid = true;
     return true;
 }
