@@ -46,10 +46,27 @@ func moonTarget(l domain.LunarSettings, scheduled domain.Channels, at time.Time,
 	dark, _ := parseMinute(l.DarkStart)
 	now := at.Hour()*60 + at.Minute()
 	elapsed, length := wrap(now-start), wrap(end-start)
-	if elapsed >= length || l.DarkMinutes == 1440 {
+	if elapsed >= length {
 		return 0
 	}
 	edge := min(elapsed, length-elapsed)
+	fade, darkNow := darkBoundary(l, at, dark)
+	if darkNow {
+		return 0
+	}
+	edge = min(edge, fade)
+	scale := min(1.0, float64(edge)/15, m.altitude/3)
+	if l.ScaleElevation {
+		scale *= math.Sin(m.altitude * math.Pi / 180)
+	}
+	return round(float64(l.MaxIntensity) * m.fraction * scale)
+}
+
+func darkBoundary(l domain.LunarSettings, at time.Time, dark int) (int, bool) {
+	if l.DarkMinutes == 1440 {
+		return 0, true
+	}
+	edge := 1440
 	if l.DarkMinutes > 0 {
 		for day := -1; day <= 1; day++ {
 			begin := darkStart(at, dark, day)
@@ -57,17 +74,13 @@ func moonTarget(l domain.LunarSettings, scheduled domain.Channels, at time.Time,
 			if at.Before(begin) {
 				edge = min(edge, int(begin.Sub(at)/time.Minute))
 			} else if at.Before(endDark) {
-				return 0
+				return 0, true
 			} else {
 				edge = min(edge, int(at.Sub(endDark)/time.Minute))
 			}
 		}
 	}
-	scale := min(1.0, float64(edge)/15, m.altitude/3)
-	if l.ScaleElevation {
-		scale *= math.Sin(m.altitude * math.Pi / 180)
-	}
-	return round(float64(l.MaxIntensity) * m.fraction * scale)
+	return edge, false
 }
 
 func AstronomicalStatus(cfg domain.ControllerConfig, at time.Time) (LunarStatusSnapshot, error) {

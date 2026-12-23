@@ -582,3 +582,42 @@ test('astronomical lunar timing and calendar persist across reloads', async ({pa
   await expect(page.locator('#moonScale')).toBeChecked();
   await expect(page.locator('#moonDays article').last()).toContainText('20:00–24:00');
 });
+
+test('Effective Today plots minute predictions, events and darkness without editing the saved curve', async ({page,controller}) => {
+  await login(page,controller);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const points = Array.from({length:1440}, (_,i) => i >= 480 && i < 1260 ? [17,50,50,39,50,11] :
+    [0,i<57 || i>=1275 ? 2 : 0,0,0,0,0]);
+  const events = ['Moonset','Sunrise','Moonrise','Sunset'].map((name,i) => ({name,minute:[386,475,1226,1264][i]}));
+  let unavailable = false;
+  await page.route('**/api/schedule/forecast', route => {
+    expect(route.request().method()).toBe('GET');
+    return unavailable ? route.fulfill({status:503,json:{error:'Clock unavailable'}}) :
+      route.fulfill({json:{points,events,device:'k7pro',managed:true,now:615,timezone:'Europe/Lisbon',
+        start:'2026-12-23T00:00:00Z',darkness:[[60,300]]}});
+  });
+  const original = (await api(page,'/api/state')).data.schedule;
+  await page.locator('#chartEffectiveBtn').click();
+  await expect(page.locator('#forecastChart')).toBeVisible();
+  await expect(page.locator('#schedChart')).toBeHidden();
+  await expect(page.getByText(/Predicted lamp output/i).first()).toBeVisible();
+  await expect(page.getByText(/PC bridge pushes hourly/i)).toHaveCount(0);
+  await expect(page.locator('#forecastEvents span')).toHaveText(['Moonset 06:26','Sunrise 07:55','Moonrise 20:26','Sunset 21:04','Lunar dark 01:00–05:00']);
+  const view = await page.evaluate(() => {
+    const chart = Chart.getChart('forecastChart');
+    const blue = chart.data.datasets[1];
+    return {curve:blue.data.slice(0,1440),tension:blue.tension,stepped:blue.stepped,
+      label:chart.data.labels[1275],tooltip:chart.options.plugins.tooltip.callbacks.label({dataset:blue,parsed:{y:blue.data[1275]}})};
+  });
+  expect(view).toEqual({curve:points.map(p=>p[1]),tension:0,stepped:'before',label:'21:15',tooltip:'Royal Blue 2%'});
+  await page.locator('#chartBaseBtn').click();
+  await expect(page.locator('#schedChart')).toBeVisible();
+  await expect(page.locator('#forecast')).toBeHidden();
+  unavailable = true;
+  await page.locator('#chartEffectiveBtn').click();
+  await expect(page.locator('#forecastInfo')).toContainText('Prediction unavailable');
+  await expect(page.locator('#forecastChart')).toBeHidden();
+  expect((await api(page,'/api/state')).data.schedule).toEqual(original);
+  expect(errors).toEqual([]);
+});

@@ -230,6 +230,179 @@
     };
   }
 
+  let refreshForecast = () => {};
+
+  function installForecast() {
+    const base = document.getElementById('schedChart').parentElement;
+    const panel = base.parentElement;
+    const desktop = !!document.getElementById('chartEffectiveBtn');
+    const title = desktop ? document.getElementById('chartTitle') : panel.querySelector('.card-hd > span');
+    const baseTitle = title.innerHTML;
+    panel.classList.add('forecast-panel');
+    if (!desktop) {
+      base.insertAdjacentHTML('beforebegin', `<div class="forecast-modes">
+        <button type="button" class="hdr-btn" id="chartBaseBtn" aria-pressed="true">Base</button>
+        <button type="button" class="hdr-btn" id="chartEffectiveBtn" aria-pressed="false">Effective Today</button>
+      </div>`);
+    }
+    const effectiveButton = document.getElementById('chartEffectiveBtn');
+    const baseButton = document.getElementById('chartBaseBtn');
+    const note = panel.querySelector('.channels-note');
+    if (note) {
+      note.removeAttribute('data-cap');
+      note.classList.remove('cap-hidden');
+      note.textContent = 'Save to Controller updates the base schedule. Effective Today uses saved settings.';
+    }
+    base.insertAdjacentHTML('afterend', `<section id="forecast" hidden>
+      <div id="forecastInfo" role="status"></div>
+      <div id="forecastEvents"></div>
+      <div id="forecastPlot" hidden><canvas id="forecastChart" aria-label="Predicted lamp output by minute"></canvas></div>
+      <div class="forecast-note">Saved schedule · one-minute targets. Delivery intervals, overrides and connection loss can affect lamp output. Shading suppresses lunar light only.</div>
+    </section>`);
+    const section = panel.querySelector('#forecast');
+    const plot = section.querySelector('#forecastPlot');
+    const info = section.querySelector('#forecastInfo');
+    const events = section.querySelector('#forecastEvents');
+    let chart, timer, version = 0;
+
+    function display(data) {
+      const {points, timezone, darkness} = data;
+      const count = points.length;
+      const start = Date.parse(data.start);
+      const clock = new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezone, hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+        ...(count === 1440 ? {} : {timeZoneName:'short'})
+      });
+      const labels = Array.from({length:count}, (_,i) => clock.format(start + i * 60000));
+      labels.push('24:00');
+      const notices = [data.start.slice(0,10), timezone, 'Now ' + labels[data.now]];
+      if (!data.managed) notices.push('Native control · managed schedule shown for reference');
+      if (data.override) notices.push('Current override: ' + data.override + ' (excluded)');
+      if (data.fallback) notices.push('Reef daylight inactive: ' + data.fallback);
+      info.textContent = notices.join(' · ');
+      const light = document.documentElement.dataset.theme === 'light';
+      const text = light ? '#42516a' : '#b8c5d6';
+      const markers = data.events.map(e => ({...e, color:e.name.startsWith('Sun') ?
+        (light ? '#975300' : '#ffbd62') : (light ? '#455ec1' : '#a9baff')}));
+      events.replaceChildren();
+      function badge(label, color) {
+        const item = document.createElement('span');
+        item.textContent = label;
+        item.style.color = color;
+        events.append(item);
+      }
+      markers.forEach(e => badge(e.name + ' ' + labels[e.minute], e.color));
+      darkness.forEach(([a,b]) => badge('Lunar dark ' + labels[a] + '–' + labels[b], text));
+      const overlay = {
+        id:'reefTimes',
+        beforeDatasetsDraw({ctx,chartArea,scales}) {
+          const x = i => scales.x.getPixelForValue(i);
+          const {top,bottom} = chartArea;
+          ctx.save();
+          ctx.fillStyle = light ? 'rgba(57,62,137,.12)' : 'rgba(139,149,232,.16)';
+          for (const [a,b] of darkness) ctx.fillRect(x(a),top,x(b)-x(a),bottom-top);
+          for (const e of [...markers,{minute:data.now,color:light?'#007967':'#57dec6'}]) {
+            ctx.setLineDash(e.name ? [4,4] : []);
+            ctx.strokeStyle = e.color;
+            ctx.beginPath();
+            ctx.moveTo(x(e.minute),top);
+            ctx.lineTo(x(e.minute),bottom);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      };
+      const datasets = DEVICES[data.device].channels.flatMap((name,i) => {
+        if (hiddenChannels.has(name)) return [];
+        const channel = CH[name];
+        const values = points.map(row => row[i]);
+        values.push(values[count-1]);
+        return [{label:channel.label,data:values,borderColor:light ? channel.darkCss || channel.css : channel.css,
+          borderWidth:1.75,pointRadius:0,pointHoverRadius:3,tension:0,stepped:'before',fill:false}];
+      });
+      chart?.destroy();
+      plot.hidden = false;
+      chart = new Chart(plot.querySelector('canvas'), {
+        type:'line', data:{labels,datasets}, plugins:[overlay],
+        options:{
+          responsive:true, maintainAspectRatio:false, animation:false,
+          interaction:{mode:'index',axis:'x',intersect:false},
+          plugins:{
+            dragData:false,
+            legend:{position:'bottom',labels:{color:text,boxWidth:12,boxHeight:3,padding:12}},
+            tooltip:{callbacks:{
+              title:items => labels[Math.min(count-1,items[0].dataIndex)],
+              label:item => item.dataset.label + ' ' + item.parsed.y + '%'
+            }}
+          },
+          scales:{
+            x:{ticks:{color:text,maxRotation:0,autoSkip:false,callback:(_,i) => {
+              if (i===count) return '24:00';
+              const interval = plot.clientWidth < 500 ? 360 : 180;
+              return i%interval===0 && count-i>interval/2 ? labels[i] : '';
+            }},grid:{display:false}},
+            y:{min:0,max:100,ticks:{color:text,stepSize:20,callback:v => v+'%'},
+              grid:{color:light?'#e1e6ee':'#303844'}}
+          }
+        }
+      });
+    }
+
+    async function load(id) {
+      if (section.hidden || id!==version || !csrfToken) return;
+      try {
+        const data = await window.api('GET','/api/schedule/forecast');
+        if (id===version) display(data);
+      } catch (err) {
+        if (id!==version) return;
+        chart?.destroy();
+        chart = null;
+        plot.hidden = true;
+        events.replaceChildren();
+        info.textContent = 'Prediction unavailable. Check the saved schedule, controller clock and connection. ' + err.message;
+      }
+    }
+    refreshForecast = () => {
+      if (section.hidden) return;
+      clearTimeout(timer);
+      const id = ++version;
+      timer = setTimeout(() => load(id),150);
+    };
+    function select(active) {
+      if (active) {
+        const heading = 'Effective Today · Predicted lamp output';
+        if (title.textContent !== heading) title.textContent = heading;
+      } else if (!desktop) title.innerHTML = baseTitle;
+      if (active === !section.hidden) return;
+      panel.classList.toggle('show-forecast',active);
+      section.hidden = !active;
+      base.hidden = active;
+      effectiveButton.setAttribute('aria-pressed',String(active));
+      baseButton.setAttribute('aria-pressed',String(!active));
+      version++;
+      if (active) {
+        info.textContent = 'Calculating predicted lamp output…';
+        refreshForecast();
+      } else {
+        chart?.destroy();
+        chart = null;
+        plot.hidden = true;
+        events.replaceChildren();
+      }
+    }
+    if (desktop) {
+      const modeObserver = new MutationObserver(() => select(effectiveButton.classList.contains('active')));
+      modeObserver.observe(title,{childList:true});
+      modeObserver.observe(effectiveButton,{attributes:true,attributeFilter:['class']});
+    } else {
+      effectiveButton.onclick = () => select(true);
+      baseButton.onclick = () => select(false);
+    }
+    new MutationObserver(refreshForecast).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshForecast(); });
+    setInterval(() => { if (!document.hidden) refreshForecast(); },60000);
+  }
+
   async function initialize() {
     installReefSettings();
     if (typeof Chart === 'undefined') {
@@ -244,6 +417,7 @@
     settings.innerHTML = template;
     preview.innerHTML = previewControls;
     installMoonCalendar();
+    installForecast();
     document.body.insertAdjacentHTML('beforeend', authDialog);
     const logout = document.getElementById('dockerLogout');
     logout.addEventListener('click', logoutSession);
@@ -568,6 +742,7 @@
       throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+    if (method === 'POST' && url !== '/api/reef/preview') refreshForecast();
     if (url === '/api/seasonal/status') showDaylightState(!!data.reef_daylight);
     if (url === '/api/lunar/status' || url === '/api/lunar/schedule') {
       const row = document.getElementById('lmTrackMoonrise').parentElement.parentElement;
@@ -849,6 +1024,7 @@
     prefs.caps[device] = {...(prefs.caps[device] || {}), ...caps};
     localStorage.setItem('k7-channelCaps', JSON.stringify(prefs.caps));
     localStorage.setItem('k7-hiddenChannels', JSON.stringify(hidden));
+    if (JSON.stringify(hidden) !== JSON.stringify(prefs.hidden)) refreshForecast();
   }
 
   window.K7UIExtensions.register({

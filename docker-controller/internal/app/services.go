@@ -25,6 +25,7 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 	}
 	a.mu.RLock()
 	snapshot := a.snapshot
+	previewing := a.preview != nil
 	firstRun, lampName, lastRead, lastPushed := a.firstRun, a.lampName, a.lastReadAt, a.lastPushedAt
 	warnings := append([]string(nil), a.lastWarnings...)
 	timed := timedStatusFor(snapshot.Runtime.TimedMode, a.timedSuspended)
@@ -39,6 +40,24 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		return map[string]any{"name": lampName, "device": snapshot.Config.Model, "mode": modeOf(snapshot.Runtime), "active_preset": snapshot.Config.ActivePreset, "first_run": firstRun, "schedule_shift_minutes": snapshot.Config.ScheduleShiftMinutes, "schedule": scheduleRows(snapshot.Config.BaseSchedule), "manual": snapshot.ManualChannels, "clock_set": clockStatus.Validity == contracts.ClockValid, "schedule_known": snapshot.ScheduleKnown, "last_read_at": optionalTime(lastRead), "last_pushed_at": optionalTime(lastPushed)}, nil
 	case "master":
 		return map[string]any{"value": snapshot.Config.MasterBrightness}, nil
+	case "schedule.forecast":
+		if !snapshot.ScheduleKnown {
+			return nil, apiUnavailable(errors.New("save a schedule to predict output"))
+		}
+		if clockStatus.Validity != contracts.ClockValid {
+			return nil, apiUnavailable(automation.ErrClockUntrusted)
+		}
+		forecast, err := automation.Forecast(ctx, contracts.AutomationInput{Config: snapshot.Config, Runtime: snapshot.Runtime, At: now, Clock: clockStatus})
+		if err != nil {
+			return nil, apiUnavailable(err)
+		}
+		if previewing {
+			forecast.Override = "preview"
+		}
+		if snapshot.NativeRamp != nil {
+			forecast.Override = "native ramp"
+		}
+		return forecast, nil
 	case "lunar.calendar":
 		if clockStatus.Validity != contracts.ClockValid || !snapshot.ScheduleKnown {
 			return nil, apiUnavailable(errors.New("a trusted clock and a known schedule are required"))
