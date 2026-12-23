@@ -81,7 +81,157 @@
     if (response.ok && data.csrf_token) { csrfToken = data.csrf_token; return true; }
     return false;
   }
+  function showDaylightState(enabled) {
+    document.getElementById('reefOpen').textContent = 'Reef location & daylight' + (enabled ? ' · On' : '');
+    for (const id of ['seasonalBtn','ssEnabled','ssMaxShift']) {
+      const field = document.getElementById(id);
+      field.disabled = enabled;
+      if (enabled) field.title = 'Disable reef daylight before using fixed Seasonal Shift';
+      else if (field.title.startsWith('Disable reef')) field.removeAttribute('title');
+    }
+  }
+
+  function installReefSettings() {
+    const opener = document.createElement('button');
+    opener.className = 'btn-secondary-custom';
+    opener.id = 'reefOpen';
+    opener.textContent = 'Reef location & daylight';
+    document.querySelector('#seasonalBtn').closest('[data-cap]').after(opener);
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="reefDialog" aria-labelledby="reefTitle">
+        <button type="button" id="reefClose" aria-label="Close reef settings">×</button>
+        <h2 id="reefTitle">Reef location</h2>
+        <p>Shared with astronomical Lunar. Each effect can run independently.</p>
+        <form id="reefForm">
+          <div class="reefFields">
+            <label>Reef site<select name="site"></select></label>
+            <label>IANA time zone<input required name="timezone" placeholder="Pacific/Fiji"></label>
+            <label>Latitude<input required name="latitude" type="number" step="any" min="-90" max="90"></label>
+            <label>Longitude<input required name="longitude" type="number" step="any" min="-180" max="180"></label>
+            <label>Alignment<select name="alignment"><option value="local">Aquarium time</option><option value="realtime">Real time</option></select></label>
+            <label>Solar noon<input required type="time" name="noon"></label>
+          </div>
+          <h3>Seasonal daylight</h3>
+          <label>Maximum change from saved day (± minutes)
+            <input required type="number" min="0" max="1440" name="limit">
+          </label>
+          <label><input type="checkbox" name="compensate"> Compensate relative dose within channel limits</label>
+          <p id="reefContext"></p>
+          <button type="submit" class="btn-secondary-custom">Preview 12 months</button>
+          <p id="reefMessage" role="status"></p>
+          <div id="reefPreview" hidden>
+            <table><thead><tr><th>Month</th><th>Sunrise</th><th>Sunset</th><th>Day</th><th>Dose</th></tr></thead><tbody></tbody></table>
+            <p>* Day length limited. † Shorter days keep saved peaks. — No solar pair or usable curve. Dose estimates relative channel-hours before other effects. Saved day = 100%. No PAR calibration.</p>
+          </div>
+          <label><input type="checkbox" name="enabled"> Enable reef daylight</label>
+          <p>Requires controller-managed output. Turn off fixed Seasonal Shift first. The saved schedule stays intact.</p>
+          <button type="button" id="reefSave" class="btn-primary-custom">Save reef settings</button>
+        </form>
+      </dialog>`);
+    const dialog = document.getElementById('reefDialog');
+    const form = dialog.querySelector('form');
+    const fields = form.elements;
+    const message = dialog.querySelector('#reefMessage');
+    const preview = dialog.querySelector('#reefPreview');
+    const save = dialog.querySelector('#reefSave');
+    const duration = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+    let status, version = 0;
+    function coordinates(site) {
+      for (const key of ['latitude','longitude','timezone']) {
+        fields[key].readOnly = fields.site.value !== 'custom';
+        if (site) fields[key].value = site[key];
+      }
+    }
+    function payload() {
+      const [hour, minute] = fields.noon.value.split(':').map(Number);
+      return {
+        reef:{site:fields.site.value, latitude:fields.latitude.valueAsNumber, longitude:fields.longitude.valueAsNumber,
+          timezone:fields.timezone.value.trim(), alignment:fields.alignment.value, noon_minutes:hour * 60 + minute},
+        daylight:{enabled:fields.enabled.checked, limit_minutes:fields.limit.valueAsNumber, compensate:fields.compensate.checked}
+      };
+    }
+    function invalidate() {
+      version++;
+      preview.hidden = true;
+      save.disabled = true;
+      message.textContent = '';
+    }
+    async function showPreview() {
+      invalidate();
+      const id = version;
+      try {
+        const data = await window.api('POST','/api/reef/preview',payload());
+        if (id !== version) return;
+        const table = preview.querySelector('tbody');
+        table.replaceChildren();
+        data.months.forEach((p, i) => {
+          const row = table.insertRow();
+          const name = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i];
+          for (const value of [name, p.sunrise || '—', p.sunset || '—',
+            p.natural ? duration(p.duration || p.natural) + (p.limited ? '*' : '') : '—',
+            p.duration ? Math.round(p.dose) + '%' + (p.capped ? '†' : '') : '—']) {
+            row.insertCell().textContent = value;
+          }
+        });
+        const p = data.today;
+        fields.enabled.disabled = (!data.clock_valid || status.fixed) && !fields.enabled.checked;
+        message.textContent = '21st of each month, ' + data.year + '. ' + (!data.clock_valid
+          ? 'Reference year only. Clock untrusted. Daylight activation and scheduled output unavailable. ' + p.fallback
+          : p.fallback
+          ? p.fallback + '. Saved curve applies. Showing available solar events.'
+          : 'Saved day ' + duration(p.original) + ' · Today ' + p.sunrise + '–' + p.sunset + ' · Solar noon ' + p.noon);
+        preview.hidden = false;
+        save.disabled = false;
+      } catch (error) {
+        if (id === version) message.textContent = 'Check the reef settings, controller clock and fixed Seasonal Shift. ' + error.message;
+      }
+    }
+    form.oninput = event => {
+      if (event.target !== fields.enabled) invalidate();
+    };
+    fields.site.onchange = () => coordinates(status.sites.find(p => p.site === fields.site.value));
+    fields.alignment.onchange = () => { fields.noon.disabled = fields.alignment.value === 'realtime'; };
+    form.onsubmit = event => { event.preventDefault(); showPreview(); };
+    opener.onclick = async () => {
+      invalidate();
+      form.hidden = true;
+      dialog.showModal();
+      try {
+        status = await window.api('GET','/api/reef/status');
+        const {reef, daylight} = status;
+        fields.site.replaceChildren(...status.sites.map(p => new Option(p.site,p.site)),new Option('Custom','custom'));
+        fields.site.value = reef.site;
+        coordinates(reef);
+        fields.alignment.value = reef.alignment;
+        fields.noon.value = duration(reef.noon_minutes).padStart(5,'0');
+        fields.alignment.onchange();
+        fields.limit.value = daylight.limit_minutes;
+        fields.compensate.checked = daylight.compensate;
+        fields.enabled.checked = daylight.enabled;
+        fields.enabled.disabled = false;
+        dialog.querySelector('#reefContext').textContent = status.timezone + ' · Manual shift ' + status.shift + ' min. ' +
+          (status.fixed ? 'Fixed Seasonal Shift is on.' : 'Sunset before sunrise means the day crosses midnight.');
+        form.hidden = false;
+        await showPreview();
+      } catch (error) { dialog.close(); window.setErr(error.message); }
+    };
+    dialog.querySelector('#reefClose').onclick = () => dialog.close();
+    save.onclick = async () => {
+      if (!form.reportValidity()) return;
+      save.disabled = true;
+      try {
+        const saved = await window.api('POST','/api/reef/config',payload());
+        showDaylightState(saved.daylight.enabled);
+        dialog.close();
+      } catch (error) {
+        message.textContent = 'Could not save. Check the settings and disable fixed Seasonal Shift before enabling daylight. ' + error.message;
+        save.disabled = false;
+      }
+    };
+  }
+
   async function initialize() {
+    installReefSettings();
     if (typeof Chart === 'undefined') {
       await loadScript('/static/vendor/chart.umd.min.js');
       await loadScript('/static/vendor/chartjs-plugin-dragdata.min.js');
@@ -347,6 +497,7 @@
       throw Object.assign(new Error(data.error || 'Authentication required.'), {status:401});
     }
     if (!response.ok || data.error) throw Object.assign(new Error(data.error || response.statusText), {status:response.status});
+    if (url === '/api/seasonal/status') showDaylightState(!!data.reef_daylight);
     if (url === '/api/ramp/status') {
       nativeRamp = data;
       showRampInterval(data.interval_minutes);

@@ -79,6 +79,23 @@ After editing the lamp in the official app, leave it in Auto. The chart uses the
 
 Use **Interval** beside **Smooth Ramp** to choose 2 (default), 5, 10 or 15 minutes between normal updates. The setting persists across restarts and backup export/import. Changing it does not enable the ramp or take control of the lamp. The standard controller-managed ramp uses live Manual levels. Hour boundaries, effect transitions and reconnections can trigger earlier updates.
 
+### Reef location and seasonal daylight
+
+Open **Reef location & daylight** beside Seasonal Shift on desktop or mobile. Choose a representative site or enter latitude (−90 to 90), longitude (−180 to 180, east positive) and an IANA zone such as `Australia/Brisbane`. The location and alignment are shared with astronomical Lunar. Saving a location alone leaves daylight off. Both settings travel in controller backups. Older backups leave reef daylight off.
+
+**Aquarium time** aligns solar noon to your chosen local time (default 14:30). For the same calendar date at the reef, all solar and lunar events move by the same elapsed offset. **Real time** follows the actual instants, so a Great Barrier Reef sunrise may fall on the previous evening in Lisbon. The controller applies your manual schedule shift to the daytime curve afterwards. Set it to zero for unshifted solar events. The controller uses local NOAA solar equations with a standard 90.833° zenith and IANA zone rules. Terrain and weather can change observed times.
+
+1. Save a schedule with a lit period and at least two consecutive zero points. The longest continuous dark gap separates days. Its two edges define the original day, including ramps.
+2. Set the maximum change in total day length (default ±120 minutes). Zero keeps the original length centred around solar noon. **Preview 12 months** shows the 21st of each month in aquarium time. An asterisk marks a limited day. The chart outside the preview continues to show the original schedule.
+3. Review the relative dose. A 12-hour curve stretched to 13 hours gives about 108% of its original channel-hours. Compensation scales all channels together by 12/13 in this example. Shorter days keep the saved peaks and show a dagger when compensation cannot reach 100%. This estimate excludes rounding, master brightness, other effects and hardware response. It is not a calibrated PAR or DLI measurement.
+4. Turn off fixed **Seasonal Shift** before enabling reef daylight. Save settings and use **Controller-managed output** for live operation. Disabling daylight restores the original curve with the other effects still applied. Keeping the location allows Lunar to continue independently.
+
+The controller recomputes the plan on each evaluation. Managed Auto checks each minute. Smooth Ramp uses its selected interval. Acclimation scales the adapted curve, Siesta keeps its aquarium window plus manual shift, and Lunar checks the adapted levels. With no sunrise or sunset, or no usable dark gap, the original schedule applies and automation reports a warning. A missing solar pair shows dashes in the preview. With an untrusted clock only a labelled 2024 reference preview is available. Daylight activation and scheduled output are blocked. The lamp can retain its last output.
+
+Reef settings never publish a native schedule or set the lamp clock. Experimental native Auto ramp requires reef daylight off. Saving or restoring these settings does not grant permission to write a schedule. The native fallback remains the separately verified lamp schedule.
+
+For API clients, read `GET /api/reef/status` and submit both complete `reef` and `daylight` objects to `POST /api/reef/preview` (read-only) or `POST /api/reef/config` (save). Use the supplied site names or `custom`, alignment `local` or `realtime`, solar noon in minutes from midnight and a daylight limit of 0–1440 minutes. The shared Go helper `automation.ReefTime(config.Reef, aquariumTime)` takes an instant in the aquarium zone and returns the mapped reef instant independently of daylight activation.
+
 ### Experimental native Auto ramp
 
 For schedule-based ramping, leave **Lamp output control** on **Native**. First finish any pending Auto restoration. Check that the saved schedule matches physical Auto, uses 24 whole-hour rows interpreted as UTC, and has no shift. Set master to 100% and disable other effects. Choose the interval, select **Start native Auto ramp** under Smooth Ramp and review the confirmation. This is independent of the standard ramp and off by default.

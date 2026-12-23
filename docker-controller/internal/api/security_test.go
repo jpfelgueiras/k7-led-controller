@@ -223,7 +223,7 @@ func validMutationBody(path string) []byte {
 		return []byte(`{"consent":true}`)
 	case "/api/feed/start", "/api/maintenance/start":
 		return []byte(`{}`)
-	case "/api/config", "/api/siesta/schedule", "/api/acclimation/config", "/api/seasonal/config", "/api/lunar/schedule":
+	case "/api/reef/config", "/api/reef/preview", "/api/config", "/api/siesta/schedule", "/api/acclimation/config", "/api/seasonal/config", "/api/lunar/schedule":
 		return []byte(`{}`)
 	default:
 		return nil

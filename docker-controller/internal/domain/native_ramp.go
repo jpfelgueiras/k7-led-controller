@@ -23,7 +23,7 @@ func (s Snapshot) ValidateNativeRamp() error {
 		runtime.LunarActive || runtime.TimedMode != nil {
 		return errors.New("native ramp requires idle native Auto with a known schedule and no pending restore")
 	}
-	if config.MasterBrightness != 100 || config.ScheduleShiftMinutes != 0 || config.Seasonal.Enabled ||
+	if config.MasterBrightness != 100 || config.ScheduleShiftMinutes != 0 || config.Seasonal.Enabled || config.Daylight.Enabled ||
 		config.Siesta.Enabled || config.Acclimation.Enabled || config.Lunar.Enabled {
 		return errors.New("native ramp requires an unmodified schedule, 100% master and other effects disabled")
 	}

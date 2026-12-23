@@ -528,3 +528,30 @@ test('official schedule import requires confirmation and only sends reviewed rev
   await expect(page.locator('#operationPolicyError')).toContainText('Imported the lamp schedule');
   expect(posts).toEqual([revisions]);
 });
+
+test('reef daylight previews twelve months without enabling or changing the saved curve', async ({page, controller}) => {
+  await login(page, controller);
+  const original = Array.from({length:24}, (_, h) => [h, 0, h > 8 && h < 16 ? 50 : 0, 0, 0, 0, 0, 0]);
+  expect((await api(page, '/api/push', {schedule:original, manual:zero, mode:'auto'})).status).toBe(200);
+  await page.locator('#reefOpen').click();
+  const dialog = page.locator('#reefDialog');
+  await expect(dialog.locator('tbody tr')).toHaveCount(12);
+  await expect(dialog.locator('tbody tr').first()).toContainText('10:00*');
+  await expect(dialog.locator('tbody tr').first()).toContainText('125%');
+  await expect(dialog.getByLabel('Solar noon')).toHaveValue('14:30');
+  await dialog.getByLabel('Reef site').selectOption('Hawaii');
+  await dialog.getByLabel('Compensate relative dose').check();
+  await expect(dialog.getByLabel('IANA time zone')).toHaveValue('Pacific/Honolulu');
+  await expect(dialog.locator('#reefSave')).toBeDisabled();
+  await dialog.getByRole('button',{name:'Preview 12 months'}).click();
+  await expect(dialog.locator('tbody')).toBeVisible();
+  await expect(dialog.locator('tbody tr').first()).toContainText('100%');
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await api(page,'/api/reef/status')).data.reef.site).toBe('Great Barrier Reef');
+  await dialog.locator('#reefSave').click();
+  await expect(dialog).not.toBeVisible();
+  const saved = (await api(page,'/api/reef/status')).data;
+  expect(saved.reef.site).toBe('Hawaii');
+  expect(saved.daylight.enabled).toBe(false);
+  expect((await api(page,'/api/state')).data.schedule).toEqual(original);
+});

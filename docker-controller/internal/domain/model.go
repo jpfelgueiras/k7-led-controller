@@ -122,6 +122,8 @@ type ControllerConfig struct {
 	Lunar             LunarSettings       `json:"lunar"`
 	Siesta            SiestaSettings      `json:"siesta"`
 	Acclimation       AcclimationSettings `json:"acclimation"`
+	Reef              ReefSettings        `json:"reef"`
+	Daylight          DaylightSettings    `json:"daylight"`
 	Seasonal          SeasonalSettings    `json:"seasonal"`
 	TimedModes        TimedModeSettings   `json:"timed_modes"`
 }
@@ -370,6 +372,12 @@ func (c ControllerConfig) Validate() error {
 	}
 	if c.Acclimation.StartPercent > MaxBrightness || c.Acclimation.DurationDays > 180 {
 		return fmt.Errorf("acclimation settings are outside supported ranges")
+	}
+	if _, err := c.Reef.Resolve(); err != nil {
+		return err
+	}
+	if c.Daylight.LimitMinutes < 0 || c.Daylight.LimitMinutes > MinutesPerDay || c.Daylight.Enabled && (c.Seasonal.Enabled || c.Reef == (ReefSettings{})) {
+		return errors.New("invalid daylight limit, missing reef or conflicting seasonal shift")
 	}
 	if c.Seasonal.MaxShiftMinutes > 180 {
 		return fmt.Errorf("seasonal shift must be between 0 and 180 minutes")

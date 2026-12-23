@@ -80,15 +80,17 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		}
 		pct, remaining := acclimationStatus(snapshot.Config.Acclimation, now)
 		return map[string]any{"enabled": snapshot.Config.Acclimation.Enabled, "start_percent": snapshot.Config.Acclimation.StartPercent, "duration_days": snapshot.Config.Acclimation.DurationDays, "start_epoch": snapshot.Config.Acclimation.StartEpoch, "current_percent": pct, "days_remaining": remaining, "status_available": true, "clock_valid": true}, nil
+	case "reef":
+		return reefStatus(snapshot.Config), nil
 	case "seasonal":
 		if clockStatus.Validity != contracts.ClockValid {
-			return map[string]any{"enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": nil, "status_available": false, "clock_valid": false, "clock_fault": clockStatus.Fault}, nil
+			return map[string]any{"reef_daylight": snapshot.Config.Daylight.Enabled, "enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": nil, "status_available": false, "clock_valid": false, "clock_fault": clockStatus.Fault}, nil
 		}
 		shift, err := automation.SeasonalShift(snapshot.Config.Seasonal, now, snapshot.Config.Timezone)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": shift, "status_available": true, "clock_valid": true}, nil
+		return map[string]any{"reef_daylight": snapshot.Config.Daylight.Enabled, "enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": shift, "status_available": true, "clock_valid": true}, nil
 	case "ramp":
 		return rampStatus(snapshot), nil
 	case "feed":
@@ -183,6 +185,8 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 
 func (a *Application) Update(ctx context.Context, resource string, body map[string]json.RawMessage) (any, error) {
 	switch resource {
+	case "reef", "reef.preview":
+		return a.updateReef(ctx, body, resource == "reef.preview")
 	case "config":
 		if _, exists := body["ramp_interval_minutes"]; exists {
 			minutes, err := integer(body, "ramp_interval_minutes")
