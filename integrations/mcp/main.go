@@ -86,7 +86,8 @@ func readTool[T any](s *mcp.Server, name, description string, get func(context.C
 }
 
 func server(c *controller, write bool) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "k7-controller", Version: "1.0.0"}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "k7-controller", Version: "1.1.0"}, nil)
+	registerReefTools(s, c)
 	readTool(s, "controller_status", "Lamp connection and last successful exchange, distinct from command attempts and desired channels. Actual output is unknown.", func(ctx context.Context) (status, error) {
 		var v status
 		err := c.call(ctx, "/api/controller/status", nil, &v)

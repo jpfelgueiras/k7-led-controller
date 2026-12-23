@@ -79,6 +79,29 @@ After MCP initialization, use `tools/list` to discover schemas. Example
 - `capabilities` lists controller features. MCP permissions are determined by
   the tools actually listed.
 
+## Reef daylight and lunar timing
+
+These four read-only tools use the Docker controller API from v0.1.0-rc.4.
+Each takes an empty arguments object. They work with master writes disabled.
+
+| Ask | Tool | What to check |
+|---|---|---|
+| Which reef and alignment am I using? | `reef_daylight` | Site, coordinates, reef and aquarium time zones, local noon in minutes after midnight, manual shift, daylight limit and dose compensation. The older fixed shift and reef daylight are mutually exclusive. |
+| When is sunset today and how does December compare with June? | `daylight_preview` | Today and the 21st of each month in January–December order. Durations are minutes. Dose is a relative percentage of the saved curve. Check `fallback`, `limited`, `capped` and `enabled` before interpreting the preview. |
+| Is astronomical timing enabled and is Lunar active right now? | `lunar_status` | Compare `enabled`, `stopped` and `active`. Check `astronomical`, approximate tracking, elevation scaling, phase, illumination, intensity cap, daytime cutoff and dark period. |
+| When will moonlight run tonight? | `lunar_calendar` | Read tonight and the next morning together in aquarium time. Each of 30 dates includes mapped rise and set, midday phase, potential windows, darkness and peak lunar percent. An empty window list means no scheduled moonlight. |
+
+The daylight preview submits the saved reef and daylight fields to
+`POST /api/reef/preview` with session and CSRF protection. This calculation
+does not save settings or send lamp commands. With an untrusted clock,
+the preview omits today and returns a reference year. Lunar status omits
+current activity and phase. The calendar requires a trusted clock, a known
+schedule and astronomical timing selected.
+
+The calendar describes potential lunar contributions. Check the stop override
+and auto-schedule separately. Darkness suppresses only lunar light. Other
+lighting, overrides and connectivity can affect physical output.
+
 ## Optional master change
 
 Add `"K7_ALLOW_MASTER": "1"` to the server's environment and restart the
