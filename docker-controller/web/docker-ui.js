@@ -837,6 +837,7 @@
       ].join(' · ');
       document.getElementById('nativeRestorePanel').hidden = operation.restoration !== 'restoration_pending';
       renderNativeRamp();
+      if (typeof window.refreshLunarOutputStatus === 'function') await window.refreshLunarOutputStatus();
       return operation;
     } catch (_) {
       document.getElementById('nativeRestorePanel').hidden = true;

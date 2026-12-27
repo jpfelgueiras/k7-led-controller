@@ -691,7 +691,7 @@ func TestUIRouteResponseSchemasPassThroughServiceFields(t *testing.T) {
 		{"/api/seasonal/status", "seasonal", []string{"enabled", "max_shift_minutes", "current_shift_minutes"}},
 		{"/api/lunar/status", "lunar", []string{"active", "phase", "illumination", "phase_name", "enabled", "start", "end", "clamp_start", "clamp_end", "max_intensity", "day_threshold", "track_moonrise", "effective_start", "effective_end", "shift_minutes"}},
 		{"/api/warnings/status", "warnings", []string{"items", "count"}},
-		{"/api/output/status", "output", []string{"source", "last_write_ok", "target_age_ms", "sent_age_ms", "has_target", "has_sent", "target", "sent"}},
+		{"/api/output/status", "output", []string{"source", "last_write_ok", "last_attempt_at", "target_age_ms", "sent_age_ms", "has_target", "has_sent", "target", "sent"}},
 	}
 	f := &fakeServices{getResults: make(map[string]any)}
 	for _, fixture := range fixtures {

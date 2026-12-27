@@ -145,6 +145,9 @@ body {
 .out-dot.out-pending { background:#d29922; box-shadow:0 0 4px rgba(210,153,34,0.8); }
 .out-dot.out-fail    { background:#f85149; box-shadow:0 0 4px rgba(248,81,73,0.8); }
 .out-dot.out-est     { background:var(--muted); opacity:0.45; }
+.lunar-output-status { margin-top:7px; padding:7px 9px; border-radius:6px; border:1px solid var(--border); color:var(--muted); font-size:0.72rem; line-height:1.45; }
+.lunar-output-status[hidden] { display:none; }
+.lunar-output-warning { margin-bottom:5px; color:#f0b429; font-weight:600; }
 
 /* ── chart (fills col-mid) ── */
 #autoPanel {
@@ -437,7 +440,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
       <div class="chart-canvas-wrap">
         <canvas id="schedChart"></canvas>
       </div>
-      <div class="channels-note" data-cap="siesta_baked_schedule|fixed_lunar">Chart curves are a visual preview. PC bridge pushes hourly points to the lamp, so real schedule, siesta, and moonlight transitions may happen as hourly steps unless the lamp firmware smooths them internally.</div>
+      <div class="channels-note" data-cap="siesta_baked_schedule|fixed_lunar">Chart curves show predicted brightness, not measured lamp output. PC bridge pushes hourly points to the lamp, so real schedule, siesta, and moonlight transitions may happen as hourly steps unless the lamp firmware smooths them internally.</div>
       <div class="color-strip" id="colorStrip"></div>
     </div>
 
@@ -614,6 +617,7 @@ dialog.fr-dialog .fr-skip { padding:7px 12px; background:none; border:1px solid 
           <button class="fx-cog" id="lunarCfgBtn" onclick="toggleFlyout('lunar')" title="Lunar cycle settings">⚙</button>
           <button class="fx-tog" id="lunarBtn" onclick="toggleLunar()" title="Vary royal blue intensity with the lunar cycle">OFF</button>
         </div>
+        <div class="lunar-output-status" id="lunarOutputStatus" role="status" aria-live="polite"></div>
         <div class="fx-flyout" id="lunarFlyout">
           <div class="fx-flyout-row">
             <label class="ls-label" title="Auto-run the lunar effect each night">
@@ -1002,6 +1006,7 @@ async function readFromDevice() {
     activePresetKey = rawPreset.startsWith('profile:') ? 'saved:' + rawPreset.slice(8) : rawPreset;
     lastLampReadAt = s.last_read_at || lastLampReadAt;
     outputStatusState = outputStatus;
+    updateLunarOutputStatus();
     if (rampStatus.active && mode === 'manual') mode = 'auto';
     setRampBtn(rampStatus.active, rampStatus.last_tick);
     applyModeUI();
@@ -1287,6 +1292,61 @@ function outputStatusClass() {
   return 'out-est';
 }
 
+function formatOutputChannels(values) {
+  if (!Array.isArray(values)) return 'unavailable';
+  return (DEVICES[cfg.device]?.channels || []).map((channel, index) => {
+    const value = Number(values[index]);
+    return `${CH[channel].label} ${Number.isFinite(value) ? Math.round(value) : '—'}%`;
+  }).join(' · ');
+}
+
+function updateLunarOutputStatus() {
+  const status = document.getElementById('lunarOutputStatus');
+  if (!status) return;
+  const lunarActive = !!lunarState?.active;
+  const nativeFirst = window.K7UIExtensions.call('nativeFirst') === true;
+  const warning = lunarActive && nativeFirst
+    ? 'Native Auto policy is selected, so moonlight is calculated only. No Lunar command is sent. To send moonlight, select Controller-managed output under Lamp output control.'
+    : '';
+  const output = outputStatusState;
+  const target = output?.has_target === true && Array.isArray(output.target)
+    ? `Predicted target (not measured): ${formatOutputChannels(output.target)}`
+    : 'Predicted target: unavailable';
+  let attempted = 'Last attempted command: No command attempted';
+  if (output?.has_sent === true && Array.isArray(output.sent)) {
+    const statusText = output.attempt_status === 'failed' ? 'failed'
+      : output.attempt_status === 'sent_unacknowledged' ? 'sent, unacknowledged'
+        : (output.attempt_status || 'status unknown').replaceAll('_', ' ');
+    const stamp = output.last_attempt_at ? new Date(output.last_attempt_at) : null;
+    const when = stamp && !Number.isNaN(stamp.valueOf()) ? ` · ${stamp.toLocaleString()}` : '';
+    attempted = `Last attempted command (${statusText}${when}): ${formatOutputChannels(output.sent)}`;
+  }
+  status.hidden = !warning && !output;
+  status.replaceChildren();
+  if (warning) {
+    const note = document.createElement('div');
+    note.className = 'lunar-output-warning';
+    note.textContent = warning;
+    status.appendChild(note);
+  }
+  if (output) {
+    const predicted = document.createElement('div');
+    predicted.textContent = target;
+    const command = document.createElement('div');
+    command.textContent = attempted;
+    const measurement = document.createElement('div');
+    measurement.textContent = 'Physical lamp brightness is not measured by this controller.';
+    status.append(predicted, command, measurement);
+  }
+}
+
+async function refreshLunarOutputStatus() {
+  if (cap('output_status')) {
+    try { outputStatusState = await api('GET', '/api/output/status'); } catch (_) { /* Keep the last known display until polling recovers. */ }
+  }
+  updateLunarOutputStatus();
+}
+
 // ── Chart ─────────────────────────────────────────────────────────────────────
 const nowLinePlugin = {
   id: 'nowLine',
@@ -1377,7 +1437,7 @@ function setChartMode(mode) {
   document.getElementById('chartEffectiveBtn')?.classList.toggle('active', chartMode === 'effective');
   const title = document.getElementById('chartTitle');
   if (title) title.textContent = chartMode === 'effective'
-    ? 'Effective Today · curves show actual lamp output after shift, siesta and lunar are applied'
+    ? 'Effective Today · predicted output after shift, siesta and lunar'
     : '24-Hour Schedule · drag points to edit';
   localStorage.setItem('k7-chartMode', chartMode);
   updateChart();
@@ -2303,6 +2363,7 @@ function setLunarBtn(active) {
   btn.title = btn.disabled ? 'Switch Lamp output control to Controller-managed output to activate Lunar'
     : active ? 'Lunar cycle enabled — click to stop'
       : 'Vary royal blue channel intensity with the lunar cycle';
+  updateLunarOutputStatus();
 }
 
 function applyLunarUI(d) {
@@ -2399,6 +2460,7 @@ async function pollEffectStates() {
       cap('output_status') ? api('GET', '/api/output/status').catch(() => null) : Promise.resolve(null),
     ]);
     outputStatusState = outputStatus;
+    updateLunarOutputStatus();
     const masterSlider = document.getElementById('masterSlider');
     if (document.activeElement !== masterSlider && !_masterDirty && master.value !== masterBrightness) {
       masterBrightness = master.value;

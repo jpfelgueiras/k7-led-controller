@@ -190,7 +190,8 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 			"connection":    status.Lamp.Connection, "attempt_status": attemptStatus,
 			"actual_known": false, "actual": nil, "acknowledged": false,
 			"has_target": hasTarget, "has_sent": status.Output.LastAttempted != nil,
-			"target_age_ms": targetAge, "sent_age_ms": sentAge, "target": target, "sent": sent,
+			"last_attempt_at": status.Output.LastAttemptAt,
+			"target_age_ms":   targetAge, "sent_age_ms": sentAge, "target": target, "sent": sent,
 			"unknown": true, "last_error": status.Output.LastError,
 			"clock_valid": clockStatus.Validity == contracts.ClockValid, "clock_fault": clockStatus.Fault,
 		}, nil
