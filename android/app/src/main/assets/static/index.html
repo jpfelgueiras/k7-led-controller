@@ -1303,10 +1303,10 @@ function formatOutputChannels(values) {
 function updateLunarOutputStatus() {
   const status = document.getElementById('lunarOutputStatus');
   if (!status) return;
-  const lunarActive = !!lunarState?.active;
+  const lunarEnabled = !!(lunarState?.enabled || lunarState?.active);
   const nativeFirst = window.K7UIExtensions.call('nativeFirst') === true;
-  const warning = lunarActive && nativeFirst
-    ? 'Native Auto policy is selected, so moonlight is calculated only. No Lunar command is sent. To send moonlight, select Controller-managed output under Lamp output control.'
+  const warning = lunarEnabled && nativeFirst
+    ? 'Lunar is enabled, but the lamp is following its Native Auto schedule. Moonlight is calculated only; no Lunar command is sent. To apply moonlight, select Controller-managed output under Lamp output control.'
     : '';
   const output = outputStatusState;
   const target = output?.has_target === true && Array.isArray(output.target)
