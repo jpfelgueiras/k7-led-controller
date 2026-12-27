@@ -200,6 +200,51 @@ test('mocked sent output remains pending and unverified', async ({ page, control
   await expect(page.locator('#nowBars .now-pct').first()).toHaveText('12%');
 });
 
+test('Lunar explains Native Auto and separates prediction from the last command', async ({ page, controller }) => {
+  let managed = false;
+  const attemptedAt = '2026-12-27T18:12:34Z';
+  await page.route('**/api/controller/status', async route => {
+    if (!(await route.request().headers()).cookie) return route.fulfill({ status: 401, json: {error: 'unauthorized'} });
+    return route.fulfill({ json: {
+      operation: {policy: managed ? 'controller' : 'native', intended_mode: 'auto', physical_mode: 'auto', configuration_sync: 'matches', restoration: 'none', autonomous_fallback: 'available'},
+      lamp: {connection: 'connected'}, clock: {validity: 'valid'},
+    } });
+  });
+  await page.route('**/api/lunar/status', route => route.fulfill({ json: {
+    active: true, enabled: true, status_available: true, phase: 0.5, illumination: 100, phase_name: 'Full Moon',
+    start: '18:30', end: '06:30', max_intensity: 15, day_threshold: 2,
+  } }));
+  await page.route('**/api/output/status', route => route.fulfill({ json: managed ? {
+    connection: 'connected', clock_valid: true, attempt_status: 'sent_unacknowledged', last_attempt_at: attemptedAt,
+    has_target: true, has_sent: true, target: [0, 12, 0, 0, 8, 0], sent: [0, 10, 0, 0, 7, 0],
+    acknowledged: false, actual_known: false, actual: null, unknown: true,
+  } : {
+    connection: 'connected', clock_valid: true, attempt_status: 'not_attempted', last_attempt_at: null,
+    has_target: true, has_sent: false, target: [0, 12, 0, 0, 8, 0], sent: null,
+    acknowledged: false, actual_known: false, actual: null, unknown: true,
+  } }));
+  await login(page, controller);
+  const status = page.locator('#lunarOutputStatus');
+  await expect(status).toContainText('Native Auto policy is selected');
+  await expect(status).toContainText('moonlight is calculated only');
+  await expect(status).toContainText('Predicted target (not measured):');
+  await expect(status).toContainText('Last attempted command: No command attempted');
+  await expect(status).toContainText('Physical lamp brightness is not measured');
+  const effective = page.locator('#chartEffectiveBtn');
+  if (await page.locator('#chartTitle').count() && await effective.count()) {
+    await effective.click();
+    await expect(page.locator('#chartTitle')).toContainText(/predicted .*output/i);
+  }
+
+  managed = true;
+  await page.evaluate(() => window.K7UIExtensions.call('refreshControllerStatus'));
+  await expect(status).not.toContainText('Moonlight is calculated only');
+  await expect(status).toContainText('sent, unacknowledged');
+  await expect(status).toContainText('Royal Blue 10%');
+  const formattedAttempt = await page.evaluate(value => new Date(value).toLocaleString(), attemptedAt);
+  await expect(status).toContainText(formattedAttempt);
+});
+
 for (const timing of ['after', 'before']) {
   test('Cancel Preview ' + timing + ' mocked lease arrival sends the exact generation', async ({ page, controller }) => {
     await login(page, controller);

@@ -274,6 +274,13 @@ func TestOutputStatusEncodesChannelArraysAndUnknownState(t *testing.T) {
 			t.Errorf("%s = %v, want %v", key, got, want)
 		}
 	}
+	var gotAttemptAt time.Time
+	if err := json.Unmarshal(status["last_attempt_at"], &gotAttemptAt); err != nil {
+		t.Fatalf("last_attempt_at is not a JSON timestamp: %s (%v)", status["last_attempt_at"], err)
+	}
+	if !gotAttemptAt.Equal(attemptedAt) {
+		t.Errorf("last_attempt_at = %s, want %s", gotAttemptAt, attemptedAt)
+	}
 	var unknown bool
 	if err := json.Unmarshal(status["unknown"], &unknown); err != nil || !unknown {
 		t.Fatalf("output status unknown=%t err=%v", unknown, err)
