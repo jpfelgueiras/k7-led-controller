@@ -200,7 +200,7 @@ test('mocked sent output remains pending and unverified', async ({ page, control
   await expect(page.locator('#nowBars .now-pct').first()).toHaveText('12%');
 });
 
-test('Lunar explains Native Auto and separates prediction from the last command', async ({ page, controller }) => {
+test('enabled Lunar explains Native Auto and separates prediction from the last command', async ({ page, controller }) => {
   let managed = false;
   const attemptedAt = '2026-12-27T18:12:34Z';
   await page.route('**/api/controller/status', async route => {
@@ -211,7 +211,7 @@ test('Lunar explains Native Auto and separates prediction from the last command'
     } });
   });
   await page.route('**/api/lunar/status', route => route.fulfill({ json: {
-    active: true, enabled: true, status_available: true, phase: 0.5, illumination: 100, phase_name: 'Full Moon',
+    active: false, enabled: true, status_available: true, phase: 0.5, illumination: 100, phase_name: 'Full Moon',
     start: '18:30', end: '06:30', max_intensity: 15, day_threshold: 2,
   } }));
   await page.route('**/api/output/status', route => route.fulfill({ json: managed ? {
@@ -225,8 +225,8 @@ test('Lunar explains Native Auto and separates prediction from the last command'
   } }));
   await login(page, controller);
   const status = page.locator('#lunarOutputStatus');
-  await expect(status).toContainText('Native Auto policy is selected');
-  await expect(status).toContainText('moonlight is calculated only');
+  await expect(status).toContainText('lamp is following its Native Auto schedule');
+  await expect(status).toContainText('Moonlight is calculated only');
   await expect(status).toContainText('Predicted target (not measured):');
   await expect(status).toContainText('Last attempted command: No command attempted');
   await expect(status).toContainText('Physical lamp brightness is not measured');
