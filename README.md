@@ -39,7 +39,7 @@ The Linux service runs the automation engine without a browser session, serves t
 
 Native-first operation reads and stores the lamp schedule without silently taking control of output. Controller-managed output is an explicit opt-in and is required for continuous automation and timed effects. If lamp connectivity fails during managed operation, the lamp may keep its last manual output, and a timed stop or return to Auto may be delayed. Readbacks and TCP replies do not prove that the lamp applied a command.
 
-See the [Docker operator guide](docker-controller/README.md), [architecture](docs/docker-controller/architecture.md), [networking](docs/docker-controller/networking.md), [security](docs/docker-controller/security.md), [backup and recovery](docs/docker-controller/backup-and-recovery.md), [feature parity](docs/docker-controller/feature-parity.md), [release notes](docs/docker-controller/release-notes.md), and [known limitations](docs/docker-controller/known-limitations.md). Temperature Adaptive Lighting, DLI, MQTT, and Home Assistant integrations are outside this release scope.
+See the [Docker operator guide](docker-controller/README.md), [architecture](docs/docker-controller/architecture.md), [networking](docs/docker-controller/networking.md), [security](docs/docker-controller/security.md), [backup and recovery](docs/docker-controller/backup-and-recovery.md), [feature parity](docs/docker-controller/feature-parity.md), [release notes](docs/docker-controller/release-notes.md), [known limitations](docs/docker-controller/known-limitations.md), and [protocol acknowledgement evidence](docs/docker-controller/protocol-acknowledgement-evidence.md). Temperature Adaptive Lighting, DLI, MQTT, and Home Assistant integrations are outside this release scope.
 
 <div align="center">
 <img src="docs/screenshot-pc-bridge.png" alt="K7 PC Bridge" width="90%">
@@ -152,7 +152,7 @@ The controller uses a **static IP of 192.168.4.200** so the address never change
 - Normal firmware updates and LittleFS web UI flashes no longer erase saved profiles and config; only a full erase/factory reset clears them
 - After updating firmware, reselect and push a built-in preset once if you want the controller to replace an older saved schedule with the latest preset definition
 - Dino Suppression is a temporary light-reduction preset for Ostreopsis/Prorocentrum pressure management; it disables Lunar/moonlight when pushed so nights remain fully dark
-- **Applying a change takes approximately 1 second to take effect on the lamp.** This is normal — each change requires a full TCP round-trip to the lamp (connect, send schedule + brightness, wait for acknowledgement, disconnect). Rapid successive changes are batched: only the latest value is sent. This is a constraint of the K7 lamp's TCP protocol, not a bug in the controller.
+- **A change can take approximately 1 second to send.** The controller connects, writes the command and closes the TCP connection. This timing describes the controller's transport path; it does not prove that the lamp applied the change. Rapid successive changes are batched: only the latest value is sent. See [protocol acknowledgement evidence](docs/docker-controller/protocol-acknowledgement-evidence.md).
 
 For Linux Docker controller behavior, command uncertainty, connectivity risks, backup handling, and safe recovery, see the Docker documentation linked above. Do not treat the Linux pre-release as an unattended safety system.
 
@@ -167,7 +167,7 @@ For Linux Docker controller behavior, command uncertainty, connectivity risks, b
 
 ## Protocol
 
-The lamp communicates over TCP on port 8266 using a simple binary framing protocol (`AA A5 [CMD] [data] BB`). The full implementation is in `arduino/src/K7Lamp.cpp`.
+The lamp communicates over TCP on port 8266 using a simple binary framing protocol (`AA A5 [CMD] [data] BB`). The controller-side client implementation is in `arduino/src/K7Lamp.cpp`; the lamp firmware is closed. See [protocol acknowledgement evidence](docs/docker-controller/protocol-acknowledgement-evidence.md) for what the checked-in evidence establishes and what remains unknown.
 
 ## Disclaimer
 

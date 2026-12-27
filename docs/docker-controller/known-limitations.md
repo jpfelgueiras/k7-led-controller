@@ -12,7 +12,7 @@ This is a pre-release for supervised evaluation, not a safety-certified aquarium
 - **Simulator evidence:** protocol framing, timeout/retry behavior, partial and invalid responses, command serialization, schedule reconciliation, persistence, browser flows and failure injection. Linux veth checks validate simulated route choice, interface loss/recovery and firewall behavior only.
 - **Inherited behavior:** ESP32-derived schedule/effect calculations, defaults and precedence implemented from upstream source. Inheritance is not physical validation of Linux transport or a particular firmware.
 - **Not physically verified:** K7 Mini, other K7 Pro revisions, firmware versions beyond the observed unit, Feed, Acclimation, Lunar activation, Smooth Ramp, long-duration lamp operation and unattended recovery. No optical PAR/lux measurement was made.
-- **Unknown protocol behavior:** lamp ACK semantics and whether readback proves a command was applied remain unverified. TCP success is transport evidence only.
+- **Unknown protocol behavior:** lamp ACK semantics and whether readback proves a command was applied remain unverified. TCP success is transport evidence only. See the [protocol acknowledgement evidence](protocol-acknowledgement-evidence.md) for the source-by-source assessment.
 
 ## Connectivity-dependent operation
 
