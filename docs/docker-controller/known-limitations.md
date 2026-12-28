@@ -8,6 +8,8 @@ This is a pre-release for supervised evaluation, not a safety-certified aquarium
 
 ## Evidence classes
 
+See the [K7 compatibility and validation matrix](compatibility-matrix.md) for per-model software, simulator, community-report, and physical evidence, including missing firmware, host, adapter, and release identity details.
+
 - **Supervised physical evidence:** one K7 Pro IV unit. RC7 guarded Auto restoration completed one supervised run: saved Auto schedule and six manual values matched later readback and pending state cleared. RC7 Siesta completed one supervised run with a 25% reduction, followed by disable and guarded restoration. Earlier supervised checks included a brief Preview, Maintenance expiry, schedule read/write and a short power cycle/reconnect. This evidence covers only those operations and that unit.
 - **Simulator evidence:** protocol framing, timeout/retry behavior, partial and invalid responses, command serialization, schedule reconciliation, persistence, browser flows and failure injection. Linux veth checks validate simulated route choice, interface loss/recovery and firewall behavior only.
 - **Inherited behavior:** ESP32-derived schedule/effect calculations, defaults and precedence implemented from upstream source. Inheritance is not physical validation of Linux transport or a particular firmware.
