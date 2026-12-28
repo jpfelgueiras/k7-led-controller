@@ -69,6 +69,8 @@ docker compose --project-directory docker-controller -f docker-controller/docker
 
 The build-only overlay is docker-controller/docker-compose.build.yml. Routine start, stop, logs and health commands use docker-controller/docker-compose.yml and do not need build metadata.
 
+The proposed same-source OCI artifact guarantees and comparison procedure are documented in [OCI reproducibility](../docs/docker-controller/oci-reproducibility.md). They remain a proposal pending maintainer agreement; the current build has not been shown to meet every layer's guarantee.
+
 Open the configured HTTPS address and log in with the bootstrap password. GET /health/live and GET /health/ready are local liveness/readiness checks. Authenticated GET /api/controller/status reports lamp, output, clock, model and automation status. Lamp disconnection does not fail local liveness or readiness.
 
 ## Operating modes
