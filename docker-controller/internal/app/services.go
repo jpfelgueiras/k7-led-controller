@@ -116,6 +116,27 @@ func (a *Application) Get(ctx context.Context, resource string) (any, error) {
 		return map[string]any{"enabled": snapshot.Config.Acclimation.Enabled, "start_percent": snapshot.Config.Acclimation.StartPercent, "duration_days": snapshot.Config.Acclimation.DurationDays, "start_epoch": snapshot.Config.Acclimation.StartEpoch, "current_percent": pct, "days_remaining": remaining, "status_available": true, "clock_valid": true}, nil
 	case "reef":
 		return reefStatus(snapshot.Config), nil
+	case "reef.forecast":
+		if clockStatus.Validity != contracts.ClockValid {
+			return map[string]any{"status_available": false, "clock_valid": false, "clock_fault": clockStatus.Fault}, nil
+		}
+		loc, err := time.LoadLocation(snapshot.Config.Timezone)
+		if err != nil {
+			return nil, apiUnavailable(err)
+		}
+		localNow := now.In(loc)
+		months := make([]automation.DaylightPlan, 12)
+		for i := range months {
+			months[i] = automation.PlanDaylight(snapshot.Config, time.Date(localNow.Year(), time.Month(i+1), 21, 12, 0, 0, 0, loc))
+		}
+		return map[string]any{
+			"status_available": true,
+			"clock_valid":      true,
+			"year":             localNow.Year(),
+			"timezone":         loc.String(),
+			"today":            automation.PlanDaylight(snapshot.Config, localNow),
+			"months":           months,
+		}, nil
 	case "seasonal":
 		if clockStatus.Validity != contracts.ClockValid {
 			return map[string]any{"reef_daylight": snapshot.Config.Daylight.Enabled, "enabled": snapshot.Config.Seasonal.Enabled, "max_shift_minutes": snapshot.Config.Seasonal.MaxShiftMinutes, "current_shift_minutes": nil, "status_available": false, "clock_valid": false, "clock_fault": clockStatus.Fault}, nil

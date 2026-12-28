@@ -23,6 +23,31 @@ ENTITIES = (
     ),
     ("recovery", "Native ramp recovery pending", BinarySensorDeviceClass.PROBLEM, ()),
     ("conflict", "Native ramp conflict", BinarySensorDeviceClass.PROBLEM, ()),
+    ("lunar_enabled", "Lunar enabled", None, ("lunar_astronomical",)),
+    (
+        "lunar_active",
+        "Lunar active",
+        BinarySensorDeviceClass.RUNNING,
+        ("lunar_status_available",),
+    ),
+    (
+        "native_auto_blocks_lunar",
+        "Native Auto blocks Lunar commands",
+        BinarySensorDeviceClass.PROBLEM,
+        ("output_policy", "lunar_enabled", "lunar_active"),
+    ),
+    (
+        "reef_daylight_enabled",
+        "Reef Daylight enabled",
+        None,
+        ("reef_daylight_limit_minutes", "reef_daylight_compensate"),
+    ),
+    (
+        "seasonal_shift_enabled",
+        "Fixed Seasonal Shift enabled",
+        None,
+        ("seasonal_shift_current_minutes", "seasonal_shift_max_minutes"),
+    ),
 )
 
 
@@ -41,7 +66,11 @@ class K7Binary(K7Entity, BinarySensorEntity):
 
     @property
     def available(self):
-        return super().available and self.key in self.coordinator.data
+        return (
+            super().available
+            and self.key in self.coordinator.data
+            and self.coordinator.data[self.key] is not None
+        )
 
     @property
     def is_on(self):

@@ -15,13 +15,58 @@ Home Assistant stores the password in the config entry. Protect its storage and 
 
 ## What the entities mean
 
-A shared 30-second poll reads `/api/controller/status`, `/api/master` and, when supported by `/api/capabilities`, `/api/ramp/status`. Each request has a six-second timeout and a 64 KiB response limit. The whole poll has an 18-second deadline. A failed poll makes the entities unavailable until a successful read.
+A shared 30-second poll reads controller status, master brightness, output policy and attempt status, Lunar status, reef and Seasonal Shift settings, the current daily schedule forecast, and supported ramp status. Each request has a six-second timeout and a 64 KiB response limit. The whole poll has an 18-second deadline. Long Lunar and reef daylight forecasts are cached for up to one hour and refreshed when their source settings or saved schedule change. Unsupported optional endpoints leave their forecast entities unavailable without taking existing monitoring entities offline.
 
 - **Lamp connectivity** stays visible when the controller is reachable. Off means disconnected or connection unknown. **Last successful communication** shows the last reported exchange and remains unknown until one occurs.
 - **Automation running** reports the controller's running flag with a `current_mode` attribute.
 - **Configured master brightness** reports the stored setting. Successful communication or configuration changes cannot establish physical light output or firmware acknowledgement.
+- **Output policy**, **Predicted _channel_ target**, and **Last attempted _channel_** are separate. Target sensors follow the controller's current target; the daily forecast below is a separate schedule prediction. Last-attempt channel sensors stay unknown until a command has been attempted. **Last output attempt** reports the API status and timestamp, with `physical_output_known` and `output_acknowledged` attributes. `sent_unacknowledged` means a send attempt was recorded without a proven protocol acknowledgement; it does not prove that the lamp applied the values.
+- **Lunar enabled** and **Lunar active** report configuration and runtime separately. **Native Auto blocks Lunar commands** turns on when Lunar is enabled or active while Native output policy is selected, including when Lunar is enabled but currently inactive. Phase, illumination, configured dark period and the 30-day calendar are separate sensors. Calendar attributes include moonrise, moonset, predicted lunar windows, peak intensity and configured darkness windows. The configured dark period suppresses the predicted Lunar contribution; it cannot guarantee physical darkness.
+- **Selected reef**, **Reef Daylight enabled**, and **Fixed Seasonal Shift enabled** are separate. The reef sensor includes aquarium timezone, coordinates and alignment. Daylight sensors show today's predicted sunrise, sunset and photoperiod in aquarium time. The monthly forecast sensor carries 12 monthly daylight plans in its attributes, with the current year's plan and timezone. These values are forecasts from saved settings.
+- **Predicted daily output** has a `forecast_points` attribute sampled every 15 minutes, plus event markers, darkness ranges, policy and override context. Its channel values include the controller's modeled Reef Daylight and Lunar effects. They are schedule predictions, not physical measurements. A Native Auto block can make the Lunar portion a prediction only; check **Native Auto blocks Lunar commands** and output policy before interpreting it.
 - **Native ramp** tracks the experimental native Auto session, including restoration. Its attributes include `stopping` and, when reported, `attempts`, `temporary_hour` and `pending_hour` (UTC hours 0–23). Controllers without `native_auto` omit these ramp entities.
 - **Native ramp recovery pending** can briefly turn on during verification. **Native ramp conflict** signals a conflict requiring review. Inspect the controller UI before taking action. Only the controller handles lamp reconnection, reconciliation and guarded restoration. Home Assistant never publishes schedules, starts or stops ramps, selects Manual mode or replays missed commands.
+
+## Predicted daily output chart
+
+The daily forecast sensor samples the controller's minute-by-minute forecast every 15 minutes to keep Home Assistant state attributes compact. Timestamps use the aquarium's IANA timezone and preserve DST gaps and repeated hours. For a multi-channel line chart, install the optional [ApexCharts Card](https://github.com/RomRider/apexcharts-card) and add a card like this. The example uses a K7 Pro; use `sensor.k7_mini_predicted_daily_output` and its three supported channels for a Mini.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Predicted K7 target by channel (not measured output)
+graph_span: 24h
+span:
+  start: day
+series:
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: White
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.white]);
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: Royal Blue
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.royal_blue]);
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: Green
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.green]);
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: UV
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.uv]);
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: Cyan
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.cyan]);
+  - entity: sensor.k7_pro_predicted_daily_output
+    name: Red
+    data_generator: |
+      return (entity.attributes.forecast_points || []).map((p) => [new Date(p.time).getTime(), p.channels.red]);
+```
+
+Set Home Assistant's timezone to the aquarium timezone for a full local-day view. The graph shows the modeled saved schedule with Reef Daylight and Lunar calculations. It does not show measured lamp output or prove that a command was sent.
 
 ## Optional dashboard control
 

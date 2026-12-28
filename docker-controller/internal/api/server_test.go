@@ -689,6 +689,7 @@ func TestUIRouteResponseSchemasPassThroughServiceFields(t *testing.T) {
 		{"/api/siesta/status", "siesta", []string{"enabled", "start", "end", "duration", "intensity", "active", "ramp_active", "requires_ramp", "effective_start", "effective_end", "schedule_shift_minutes"}},
 		{"/api/acclimation/status", "acclimation", []string{"enabled", "start_percent", "duration_days", "start_epoch", "current_percent", "days_remaining"}},
 		{"/api/seasonal/status", "seasonal", []string{"enabled", "max_shift_minutes", "current_shift_minutes"}},
+		{"/api/reef/forecast", "reef.forecast", []string{"status_available", "clock_valid", "year", "timezone", "today", "months"}},
 		{"/api/lunar/status", "lunar", []string{"active", "phase", "illumination", "phase_name", "enabled", "start", "end", "clamp_start", "clamp_end", "max_intensity", "day_threshold", "track_moonrise", "effective_start", "effective_end", "shift_minutes"}},
 		{"/api/warnings/status", "warnings", []string{"items", "count"}},
 		{"/api/output/status", "output", []string{"source", "last_write_ok", "last_attempt_at", "target_age_ms", "sent_age_ms", "has_target", "has_sent", "target", "sent"}},
