@@ -589,11 +589,7 @@ func (s *Server) serveAsset(w http.ResponseWriter, name, contentType string) {
 	}
 	defer f.Close()
 	w.Header().Set("Content-Type", contentType)
-	if strings.HasPrefix(name, "vendor/") || strings.HasSuffix(name, ".png") {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-	} else {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
+	w.Header().Set("Cache-Control", "no-store")
 	if _, err := io.Copy(w, f); err != nil {
 		return
 	}
