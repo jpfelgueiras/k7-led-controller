@@ -317,12 +317,12 @@ func TestMalformedAndOversizedJSONAreRejected(t *testing.T) {
 	}
 }
 
-func TestDashboardRevalidatesUnversionedAssets(t *testing.T) {
+func TestDashboardAssetsAreNotCached(t *testing.T) {
 	handler := newTestHandler(&fakeServices{})
-	for _, path := range []string{"/", "/?view=mobile", "/static/docker-ui.js", "/static/docker-ui.css"} {
+	for _, path := range []string{"/", "/?view=mobile", "/static/docker-ui.js", "/static/docker-ui.css", "/static/vendor/bootstrap.min.css", "/static/vendor/chart.umd.min.js", "/static/favicon.png"} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
-		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-cache" {
+		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s: status=%d cache=%q", path, response.Code, response.Header().Get("Cache-Control"))
 		}
 	}
